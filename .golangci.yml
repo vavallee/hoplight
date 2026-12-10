@@ -1,0 +1,38 @@
+version: "2"
+
+linters:
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - unused
+    - ineffassign
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - sqlclosecheck
+    - rowserrcheck
+  settings:
+    gosec:
+      excludes:
+        - G101 # false positives on SQL column lists and test strings
+        - G104 # duplicates errcheck
+        - G115 # fixed-width wire-format conversions
+        - G117 # config structs with secret fields are marshalled on purpose
+        - G118 # integration workers outlive the request that reloads them
+        - G202 # only formatted integers and constants are concatenated into SQL
+        - G704 # healthcheck calls the server's own listen address
+    errcheck:
+      exclude-functions:
+        - (io.Closer).Close
+        - (*database/sql.DB).Close
+        - (*database/sql.Rows).Close
+        - (*database/sql.Tx).Rollback
+        - (*os.File).Close
+        - (io.ReadCloser).Close
+        - (github.com/vavallee/hoplight/internal/meshcore/transport.Conn).Close
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [errcheck, gosec]

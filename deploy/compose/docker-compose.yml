@@ -1,0 +1,27 @@
+# HopLight with a TCP-attached companion radio (WiFi firmware) and local
+# accounts. Copy .env.example to .env and edit before `docker compose up -d`.
+services:
+  hoplight:
+    image: ghcr.io/vavallee/hoplight:edge
+    container_name: hoplight
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8080:8080"
+    volumes:
+      - hoplight-data:/data
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # USB serial radio instead of TCP: set HOPLIGHT_RADIO_TRANSPORT=serial
+    # and HOPLIGHT_RADIO_SERIAL_PORT=/dev/ttyUSB0, then uncomment. The group
+    # id must own the device on the host (`stat -c %g /dev/ttyUSB0`).
+    # devices:
+    #   - /dev/ttyUSB0:/dev/ttyUSB0
+    # group_add:
+    #   - "20"
+
+volumes:
+  hoplight-data:

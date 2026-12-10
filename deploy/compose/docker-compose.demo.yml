@@ -1,0 +1,19 @@
+# Try HopLight without hardware: a simulated mesh with background traffic.
+#   docker compose -f docker-compose.demo.yml up
+# then open http://localhost:8080 and sign in as admin / hoplight-demo-admin
+services:
+  hoplight:
+    image: ghcr.io/vavallee/hoplight:edge
+    ports:
+      - "8080:8080"
+    environment:
+      HOPLIGHT_RADIO_TRANSPORT: sim
+      HOPLIGHT_TX_MIN_SPACING: 2s
+      HOPLIGHT_AUTH_MODE: local
+      HOPLIGHT_BOOTSTRAP_ADMIN_PASSWORD: hoplight-demo-admin
+      HOPLIGHT_LOG_FORMAT: text
+    read_only: true
+    tmpfs:
+      - /data:uid=65532,gid=65532,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

@@ -1,0 +1,24 @@
+# build output
+/hoplight
+/bin/
+web/node_modules/
+web/dist/
+internal/webui/dist/*
+!internal/webui/dist/.gitkeep
+coverage.out
+
+# local data / secrets
+/data/
+*.db
+*.db-shm
+*.db-wal
+secret.key
+.env
+.env.*
+!.env.example
+
+# editors
+.vscode/
+.idea/
+.DS_Store
+.claude/settings.local.json

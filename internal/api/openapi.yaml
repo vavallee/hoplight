@@ -1,0 +1,854 @@
+openapi: 3.1.0
+info:
+  title: HopLight API
+  version: "1"
+  description: |
+    REST API for HopLight. Authenticate with a session cookie (browser; unsafe
+    methods also need the X-CSRF-Token header) or `Authorization: Bearer hl_...`
+    personal API tokens. `x-permission` names the permission each operation needs.
+    Errors are `{"error": "...", "code": "..."}`; mesh operations that time out
+    waiting for a node return 504 with code `no_response`; radio offline is 503.
+  license: {name: MIT}
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+  - session: []
+paths:
+  /auth/config:
+    get:
+      tags: [auth]
+      summary: "Login methods available (public)"
+      security: []
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: "Local login; sets the session cookie"
+      security: []
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/LoginRequest"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: "End the session; returns idp_logout_url for OIDC"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: "Current user, permissions and CSRF token"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /auth/password:
+    post:
+      tags: [auth]
+      summary: "Change own password (local accounts)"
+      x-permission: "read"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/PasswordChange"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /tokens:
+    get:
+      tags: [auth]
+      summary: "List own API tokens (all=1 for every user's, admin)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+    post:
+      tags: [auth]
+      summary: "Create an API token; the value is returned once"
+      x-permission: "read"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/TokenCreate"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /tokens/{id}:
+    parameters:
+      - {name: id, in: path, required: true, description: "numeric id", schema: {type: integer}}
+    delete:
+      tags: [auth]
+      summary: "Revoke a token"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/users:
+    get:
+      tags: [admin]
+      summary: "List users"
+      x-permission: "admin"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+    post:
+      tags: [admin]
+      summary: "Create a local user"
+      x-permission: "admin"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/UserCreate"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/users/{id}:
+    parameters:
+      - {name: id, in: path, required: true, description: "numeric id", schema: {type: integer}}
+    patch:
+      tags: [admin]
+      summary: "Update role / disabled / password"
+      x-permission: "admin"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/UserPatch"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [admin]
+      summary: "Delete a user"
+      x-permission: "admin"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/audit:
+    get:
+      tags: [admin]
+      summary: "Audit log (before=, action= prefix, limit=)"
+      x-permission: "admin"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio:
+    get:
+      tags: [radio]
+      summary: "Connection state, device/self info and last stats sample"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/config:
+    patch:
+      tags: [radio]
+      summary: "Change radio settings (only fields sent are applied)"
+      x-permission: "radio:config"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/RadioConfig"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/advanced:
+    get:
+      tags: [radio]
+      summary: "Tuning params, custom vars, auto-add config, battery/storage"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/samples:
+    get:
+      tags: [radio]
+      summary: "Radio stats history (since=24h)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/self-telemetry:
+    get:
+      tags: [radio]
+      summary: "Companion's own LPP sensors"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/advert:
+    post:
+      tags: [radio]
+      summary: "Send a self advert ({flood: bool})"
+      x-permission: "network:diagnose"
+      requestBody:
+        content: {application/json: {schema: {type: object}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/clock-sync:
+    post:
+      tags: [radio]
+      summary: "Set the radio clock from the server"
+      x-permission: "radio:config"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/reboot:
+    post:
+      tags: [radio]
+      summary: "Reboot the radio"
+      x-permission: "radio:config"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/reconnect:
+    post:
+      tags: [radio]
+      summary: "Drop and re-establish the session"
+      x-permission: "radio:config"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/disconnect:
+    post:
+      tags: [radio]
+      summary: "Release the radio until reconnect"
+      x-permission: "radio:config"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/cli:
+    post:
+      tags: [radio]
+      summary: "Run a companion CLI command (firmware v14+)"
+      x-permission: "radio:config"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/Command"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/private-key/export:
+    post:
+      tags: [radio]
+      summary: "Export the 64-byte identity key (audited)"
+      x-permission: "radio:secrets"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/private-key/import:
+    post:
+      tags: [radio]
+      summary: "Replace the identity key (audited)"
+      x-permission: "radio:secrets"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/PrivateKey"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/export:
+    get:
+      tags: [radio]
+      summary: "Own signed contact card (meshcore:// URI)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts:
+    get:
+      tags: [contacts]
+      summary: "List contacts (type=, q=, on_radio=, seen_within=, limit=)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+    post:
+      tags: [contacts]
+      summary: "Add a contact by key or meshcore:// URI"
+      x-permission: "messages:send"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ContactCreate"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Get a contact"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+    patch:
+      tags: [contacts]
+      summary: "Set favorite / blocked / notes"
+      x-permission: "messages:send"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ContactPatch"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [contacts]
+      summary: "Delete from radio and database"
+      x-permission: "radio:config"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/export:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Signed contact card"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/adverts:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Advert observations with paths (since=7d)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/history:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Stored status (kind=status) or telemetry (kind=lpp) samples"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/neighbours:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Latest stored neighbour snapshot"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+    post:
+      tags: [repeaters]
+      summary: "Fetch the full neighbour table"
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/reset-path:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    post:
+      tags: [contacts]
+      summary: "Forget the learned route (next send floods)"
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/path:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    put:
+      tags: [contacts]
+      summary: "Set a manual route ({hops: [hex]})"
+      x-permission: "network:diagnose"
+      requestBody:
+        content: {application/json: {schema: {type: object}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/discover-path:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    post:
+      tags: [contacts]
+      summary: "Path discovery; returns out and in paths"
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/status:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    post:
+      tags: [repeaters]
+      summary: "Request repeater/room status"
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/telemetry:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    post:
+      tags: [repeaters]
+      summary: "Request LPP telemetry"
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/owner-info:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    post:
+      tags: [repeaters]
+      summary: "Firmware version, name and owner"
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/login:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    post:
+      tags: [repeaters]
+      summary: "Log in ({password, use_saved, save})"
+      x-permission: "repeater:admin"
+      requestBody:
+        content: {application/json: {schema: {type: object}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/saved-password:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    delete:
+      tags: [repeaters]
+      summary: "Forget the saved password"
+      x-permission: "repeater:admin"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/acl:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    post:
+      tags: [repeaters]
+      summary: "Access list"
+      x-permission: "repeater:admin"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/cli:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    post:
+      tags: [repeaters]
+      summary: "Run a remote CLI command (audited)"
+      x-permission: "repeater:admin"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/Command"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /channels:
+    get:
+      tags: [channels]
+      summary: "List channels (reveal=1 with radio:secrets shows keys)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+    post:
+      tags: [channels]
+      summary: "Add a channel ({name, secret?}; #name derives the hashtag key)"
+      x-permission: "radio:config"
+      requestBody:
+        content: {application/json: {schema: {type: object}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /channels/{id}:
+    parameters:
+      - {name: id, in: path, required: true, description: "numeric id", schema: {type: integer}}
+    patch:
+      tags: [channels]
+      summary: "Mute / flood scope"
+      x-permission: "messages:send"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [channels]
+      summary: "Delete a channel"
+      x-permission: "radio:config"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /conversations:
+    get:
+      tags: [messages]
+      summary: "Threads with unread counts for the caller"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /conversations/read:
+    post:
+      tags: [messages]
+      summary: "Mark read ({conversation: dm:<key>|ch:<id>, last_id} or {all: true})"
+      x-permission: "read"
+      requestBody:
+        content: {application/json: {schema: {type: object}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /messages:
+    get:
+      tags: [messages]
+      summary: "Messages (kind=, conversation=, before=, after=, q=, limit=)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /messages/dm:
+    post:
+      tags: [messages]
+      summary: "Send a DM; delivery updates arrive as message.updated events"
+      x-permission: "messages:send"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /messages/channel:
+    post:
+      tags: [messages]
+      summary: "Send a channel message"
+      x-permission: "messages:send"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /packets:
+    get:
+      tags: [packets]
+      summary: "Captured packets (before=, type=, hash=, undecrypted=1, since=, limit=)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /packets/{id}:
+    parameters:
+      - {name: id, in: path, required: true, description: "numeric id", schema: {type: integer}}
+    get:
+      tags: [packets]
+      summary: "Packet with dissection"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /packets/decode:
+    post:
+      tags: [packets]
+      summary: "Dissect a pasted packet ({hex})"
+      x-permission: "read"
+      requestBody:
+        content: {application/json: {schema: {type: object}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /diag/trace:
+    post:
+      tags: [diagnostics]
+      summary: "Trace a path ({hops, hash_size})"
+      x-permission: "network:diagnose"
+      requestBody:
+        content: {application/json: {schema: {type: object}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /diag/traces:
+    get:
+      tags: [diagnostics]
+      summary: "Trace history (run_id=, limit=)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /diag/discover:
+    post:
+      tags: [diagnostics]
+      summary: "Zero-hop neighbour discovery ({type_filter, window_secs})"
+      x-permission: "network:diagnose"
+      requestBody:
+        content: {application/json: {schema: {type: object}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /diag/link-test:
+    post:
+      tags: [diagnostics]
+      summary: "Start a repeater link test"
+      x-permission: "network:diagnose"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/LinkTest"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /diag/repeat-trace:
+    post:
+      tags: [diagnostics]
+      summary: "Start a repeated trace"
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /diag/runs:
+    get:
+      tags: [diagnostics]
+      summary: "Diagnostic runs"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /diag/runs/{id}:
+    parameters:
+      - {name: id, in: path, required: true, description: "numeric id", schema: {type: integer}}
+    get:
+      tags: [diagnostics]
+      summary: "One run with its result and log"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /diag/runs/{id}/cancel:
+    parameters:
+      - {name: id, in: path, required: true, description: "numeric id", schema: {type: integer}}
+    post:
+      tags: [diagnostics]
+      summary: "Cancel the running run"
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /diag/policy:
+    get:
+      tags: [diagnostics]
+      summary: "Transmission spacing, trace cap and CLI allowlist"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /network/topology:
+    get:
+      tags: [network]
+      summary: "Inferred graph (since=24h)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /network/adverts:
+    get:
+      tags: [network]
+      summary: "Advert observations (since=, key=)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /network/neighbours:
+    get:
+      tags: [network]
+      summary: "Latest neighbour snapshots of all repeaters"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /stats/overview:
+    get:
+      tags: [network]
+      summary: "Dashboard counters and 24h activity"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /integrations:
+    get:
+      tags: [integrations]
+      summary: "List integrations (secrets redacted)"
+      x-permission: "admin"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+    post:
+      tags: [integrations]
+      summary: "Create an integration"
+      x-permission: "admin"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/Integration"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /integrations/events:
+    get:
+      tags: [integrations]
+      summary: "Available event selectors and types"
+      x-permission: "admin"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /integrations/{id}:
+    parameters:
+      - {name: id, in: path, required: true, description: "numeric id", schema: {type: integer}}
+    put:
+      tags: [integrations]
+      summary: "Replace an integration (send ******** to keep a secret)"
+      x-permission: "admin"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/Integration"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [integrations]
+      summary: "Delete an integration"
+      x-permission: "admin"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /integrations/{id}/test:
+    parameters:
+      - {name: id, in: path, required: true, description: "numeric id", schema: {type: integer}}
+    post:
+      tags: [integrations]
+      summary: "Send a test event"
+      x-permission: "admin"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /ws:
+    get:
+      tags: [events]
+      summary: "WebSocket event stream (see docs/api.md)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, description: "Personal API token (hl_...)"}
+    session: {type: apiKey, in: cookie, name: __Host-hoplight_session}
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties: {error: {type: string}, code: {type: string}}
+  schemas:
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        username: {type: string}
+        password: {type: string}
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      properties:
+        current: {type: string}
+        new: {type: string}
+    TokenCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        scopes: {type: array, items: {type: string}}
+        expires_in_days: {type: integer}
+    UserCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        username: {type: string}
+        password: {type: string}
+        role: {type: string}
+    UserPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        role: {type: string}
+        disabled: {type: boolean}
+        password: {type: string}
+    RadioConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        lat: {type: number}
+        lon: {type: number}
+        tx_power: {type: integer}
+        freq_khz: {type: integer}
+        bandwidth_hz: {type: integer}
+        sf: {type: integer}
+        cr: {type: integer}
+        client_repeat: {type: boolean}
+        manual_add_contacts: {type: boolean}
+        telemetry_base: {type: integer}
+        telemetry_loc: {type: integer}
+        telemetry_env: {type: integer}
+        advert_loc_share: {type: boolean}
+        multi_acks: {type: integer}
+        path_hash_mode: {type: integer}
+    Command:
+      type: object
+      additionalProperties: false
+      properties:
+        command: {type: string}
+    PrivateKey:
+      type: object
+      additionalProperties: false
+      properties:
+        private_key: {type: string}
+    ContactCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        public_key: {type: string}
+        name: {type: string}
+        type: {type: integer}
+        uri: {type: string}
+    ContactPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        favorite: {type: boolean}
+        blocked: {type: boolean}
+        notes: {type: string}
+    LinkTest:
+      type: object
+      additionalProperties: false
+      properties:
+        repeater: {type: string}
+        target: {type: string}
+        traces_a: {type: integer}
+        traces_b: {type: integer}
+        spacing_secs: {type: integer}
+        discover_wait_secs: {type: integer}
+        skip_cli: {type: boolean}
+        no_clock_sync: {type: boolean}
+        login: {type: boolean}
+    Integration:
+      type: object
+      additionalProperties: false
+      properties:
+        type: {type: string}
+        name: {type: string}
+        enabled: {type: boolean}
+        config: {type: object}

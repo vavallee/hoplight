@@ -1,0 +1,437 @@
+import { Pencil, Plug, Plus, Send, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '../../api/client'
+import { useChannels } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
+import {
+  REDACTED,
+  type AppriseConfig,
+  type Integration,
+  type IntegrationConfig,
+  type IntegrationRequest,
+  type IntegrationType,
+  type MQTTConfig,
+  type WebhookConfig,
+} from '../../api/types'
+import { Badge } from '../../components/Badge'
+import { Button, IconButton } from '../../components/Button'
+import { Card } from '../../components/Card'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { EmptyState } from '../../components/EmptyState'
+import { ErrorBox } from '../../components/ErrorBox'
+import { Checkbox, Field, Input, Select, Switch, Textarea } from '../../components/Field'
+import { Modal } from '../../components/Modal'
+import { RelativeTime } from '../../components/RelativeTime'
+import { LoadingBlock } from '../../components/Spinner'
+import { Table, TableContainer, TBody, Td, Th, THead, Tr } from '../../components/Table'
+import { errorMessage, useToast } from '../../components/Toast'
+
+const EVENT_HINTS: Record<string, string> = {
+  'message.dm': 'Incoming direct message',
+  'message.channel': 'Incoming channel message',
+  'node.new': 'A node is heard for the first time',
+  'radio.status': 'Radio connection state changes',
+  'packet.rx': 'Every received packet (high volume)',
+  'diag.finished': 'A diagnostic run finished',
+}
+
+const TYPE_LABEL: Record<IntegrationType, string> = { webhook: 'Webhook', apprise: 'Apprise', mqtt: 'MQTT' }
+
+/** Form state for one integration; secrets are tracked separately so the
+ * redaction placeholder can be sent back to keep the stored value. */
+interface FormState {
+  type: IntegrationType
+  name: string
+  enabled: boolean
+  events: string[]
+  channels: string[]
+  url: string
+  urls: string
+  tag: string
+  broker: string
+  username: string
+  client_id: string
+  topic_prefix: string
+  qos: number
+  insecure: boolean
+  /** New secret/password typed by the user ('' = untouched). */
+  secret: string
+  /** A secret is stored server-side (came back redacted). */
+  hasStoredSecret: boolean
+  clearSecret: boolean
+}
+
+function emptyForm(type: IntegrationType = 'webhook'): FormState {
+  return {
+    type,
+    name: '',
+    enabled: true,
+    events: ['message.dm'],
+    channels: [],
+    url: '',
+    urls: '',
+    tag: '',
+    broker: '',
+    username: '',
+    client_id: '',
+    topic_prefix: '',
+    qos: 0,
+    insecure: false,
+    secret: '',
+    hasStoredSecret: false,
+    clearSecret: false,
+  }
+}
+
+function formFrom(i: Integration): FormState {
+  const f = emptyForm(i.type)
+  const c = i.config as Partial<WebhookConfig & AppriseConfig & MQTTConfig>
+  const stored = i.type === 'mqtt' ? c.password : i.type === 'webhook' ? c.secret : undefined
+  return {
+    ...f,
+    name: i.name,
+    enabled: i.enabled,
+    events: c.events ?? [],
+    channels: c.channels ?? [],
+    url: c.url ?? '',
+    urls: (c.urls ?? []).join('\n'),
+    tag: c.tag ?? '',
+    broker: c.broker ?? '',
+    username: c.username ?? '',
+    client_id: c.client_id ?? '',
+    topic_prefix: c.topic_prefix ?? '',
+    qos: c.qos ?? 0,
+    insecure: !!c.insecure_skip_verify,
+    hasStoredSecret: !!stored,
+  }
+}
+
+/** The secret value to send: a new value, the placeholder (keep), or empty (clear). */
+export function secretToSend(f: Pick<FormState, 'secret' | 'hasStoredSecret' | 'clearSecret'>): string | undefined {
+  if (f.secret) return f.secret
+  if (f.hasStoredSecret && !f.clearSecret) return REDACTED
+  return undefined
+}
+
+function buildConfig(f: FormState): IntegrationConfig {
+  const common = { events: f.events, ...(f.channels.length ? { channels: f.channels } : {}) }
+  const secret = secretToSend(f)
+  switch (f.type) {
+    case 'webhook':
+      return { ...common, url: f.url.trim(), ...(secret ? { secret } : {}) }
+    case 'apprise': {
+      const urls = f.urls
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean)
+      return { ...common, url: f.url.trim(), ...(urls.length ? { urls } : {}), ...(f.tag.trim() ? { tag: f.tag.trim() } : {}) }
+    }
+    case 'mqtt':
+      return {
+        ...common,
+        broker: f.broker.trim(),
+        ...(f.username ? { username: f.username } : {}),
+        ...(secret ? { password: secret } : {}),
+        ...(f.client_id.trim() ? { client_id: f.client_id.trim() } : {}),
+        ...(f.topic_prefix.trim() ? { topic_prefix: f.topic_prefix.trim() } : {}),
+        ...(f.qos ? { qos: f.qos } : {}),
+        ...(f.insecure ? { insecure_skip_verify: true } : {}),
+      }
+  }
+}
+
+function SecretField({ f, set, label }: { f: FormState; set: (p: Partial<FormState>) => void; label: string }) {
+  return (
+    <div className="space-y-2">
+      <Field label={label} hint={f.hasStoredSecret ? 'A value is stored. Leave blank to keep it unchanged; type a new one to replace it.' : 'Optional.'}>
+        {(id, d) => (
+          <Input
+            id={id}
+            aria-describedby={d}
+            type="password"
+            autoComplete="new-password"
+            placeholder={f.hasStoredSecret ? '•••••••• (unchanged)' : ''}
+            value={f.secret}
+            disabled={f.clearSecret}
+            onChange={(e) => set({ secret: e.target.value })}
+          />
+        )}
+      </Field>
+      {f.hasStoredSecret && <Checkbox label={`Remove the stored ${label.toLowerCase()}`} checked={f.clearSecret} onChange={(v) => set({ clearSecret: v, secret: '' })} />}
+    </div>
+  )
+}
+
+function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; onClose: () => void }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const meta = useQuery({ queryKey: qk.integrationEvents, queryFn: api.integrationEvents, staleTime: Infinity })
+  const channels = useChannels()
+  const [f, setF] = useState<FormState>(() => (editing === 'new' ? emptyForm() : formFrom(editing)))
+  const set = (p: Partial<FormState>) => setF((x) => ({ ...x, ...p }))
+  const m = useMutation({
+    mutationFn: () => {
+      const body: IntegrationRequest = { type: f.type, name: f.name.trim(), enabled: f.enabled, config: buildConfig(f) }
+      return editing === 'new' ? api.createIntegration(body) : api.updateIntegration(editing.id, body)
+    },
+    onSuccess: () => {
+      toast.success(editing === 'new' ? 'Integration created' : 'Integration saved')
+      void qc.invalidateQueries({ queryKey: qk.integrations })
+      onClose()
+    },
+  })
+  const types = meta.data?.types ?? (['webhook', 'apprise', 'mqtt'] as IntegrationType[])
+  const events = meta.data?.events ?? Object.keys(EVENT_HINTS)
+  const toggleIn = (list: string[], v: string, on: boolean) => (on ? [...list, v] : list.filter((x) => x !== v))
+  const valid = f.name.trim() && f.events.length > 0 && (f.type === 'mqtt' ? f.broker.trim() : f.url.trim())
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="lg"
+      title={editing === 'new' ? 'New integration' : `Edit ${editing.name}`}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" loading={m.isPending} disabled={!valid} onClick={() => m.mutate()}>
+            {editing === 'new' ? 'Create' : 'Save'}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Type" hint={editing !== 'new' ? 'The type cannot be changed.' : undefined}>
+            {(id, d) => (
+              <Select id={id} aria-describedby={d} value={f.type} disabled={editing !== 'new'} onChange={(e) => set({ type: e.target.value as IntegrationType })}>
+                {types.map((t) => (
+                  <option key={t} value={t}>
+                    {TYPE_LABEL[t] ?? t}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Name">{(id) => <Input id={id} maxLength={80} value={f.name} onChange={(e) => set({ name: e.target.value })} data-autofocus />}</Field>
+        </div>
+        <div className="flex items-center gap-2">
+          <Switch checked={f.enabled} onChange={(v) => set({ enabled: v })} label="Enabled" />
+          <span className="text-sm text-zinc-300">Enabled</span>
+        </div>
+
+        {f.type === 'webhook' && (
+          <>
+            <Field label="URL" hint="HTTPS endpoint that receives a JSON POST per event.">
+              {(id, d) => <Input id={id} aria-describedby={d} type="url" placeholder="https://example.com/hooks/hoplight" value={f.url} onChange={(e) => set({ url: e.target.value })} />}
+            </Field>
+            <SecretField f={f} set={set} label="Signing secret" />
+            <div className="rounded-md border border-zinc-800 bg-zinc-950 p-3 text-xs text-zinc-400">
+              <p className="mb-1 font-medium text-zinc-300">Verifying deliveries</p>
+              <p>
+                With a secret set, each request carries <code className="font-mono text-zinc-200">X-HopLight-Timestamp</code> (Unix seconds) and{' '}
+                <code className="font-mono text-zinc-200">X-HopLight-Signature: sha256=HMAC_SHA256(secret, "&lt;X-HopLight-Timestamp&gt;.&lt;body&gt;")</code> in hex. Recompute it over the raw
+                body, compare in constant time and reject old timestamps to stop replays. <code className="font-mono text-zinc-200">X-HopLight-Event</code> and{' '}
+                <code className="font-mono text-zinc-200">X-HopLight-Delivery</code> identify the event and delivery.
+              </p>
+            </div>
+          </>
+        )}
+        {f.type === 'apprise' && (
+          <>
+            <Field label="Apprise API URL" hint="Stateful: http://apprise:8000/notify/<config-key>. Stateless: http://apprise:8000/notify plus target URLs below.">
+              {(id, d) => <Input id={id} aria-describedby={d} type="url" value={f.url} onChange={(e) => set({ url: e.target.value })} />}
+            </Field>
+            <Field label="Target URLs (stateless mode)" hint="One apprise:// style URL per line. Leave empty for stateful configs.">
+              {(id, d) => <Textarea id={id} aria-describedby={d} rows={3} className="font-mono text-xs" value={f.urls} onChange={(e) => set({ urls: e.target.value })} />}
+            </Field>
+            <Field label="Tag" hint="Optional Apprise tag filter.">
+              {(id, d) => <Input id={id} aria-describedby={d} value={f.tag} onChange={(e) => set({ tag: e.target.value })} />}
+            </Field>
+          </>
+        )}
+        {f.type === 'mqtt' && (
+          <>
+            <Field label="Broker" hint="tcp://host:1883 or ssl://host:8883">
+              {(id, d) => <Input id={id} aria-describedby={d} placeholder="tcp://mqtt.lan:1883" value={f.broker} onChange={(e) => set({ broker: e.target.value })} />}
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Username">{(id) => <Input id={id} autoComplete="off" value={f.username} onChange={(e) => set({ username: e.target.value })} />}</Field>
+              <SecretField f={f} set={set} label="Password" />
+              <Field label="Client ID" hint="Default: hoplight-<random>">
+                {(id, d) => <Input id={id} aria-describedby={d} value={f.client_id} onChange={(e) => set({ client_id: e.target.value })} />}
+              </Field>
+              <Field label="Topic prefix" hint="Default: hoplight (e.g. hoplight/message/dm)">
+                {(id, d) => <Input id={id} aria-describedby={d} value={f.topic_prefix} onChange={(e) => set({ topic_prefix: e.target.value })} />}
+              </Field>
+              <Field label="QoS">
+                {(id) => (
+                  <Select id={id} value={f.qos} onChange={(e) => set({ qos: Number(e.target.value) })}>
+                    <option value={0}>0 (at most once)</option>
+                    <option value={1}>1 (at least once)</option>
+                    <option value={2}>2 (exactly once)</option>
+                  </Select>
+                )}
+              </Field>
+            </div>
+            <Checkbox label="Skip TLS certificate verification" hint="Only for brokers with self-signed certificates on a trusted network." checked={f.insecure} onChange={(v) => set({ insecure: v })} />
+          </>
+        )}
+
+        <fieldset>
+          <legend className="mb-1.5 text-xs font-medium text-zinc-300">Events</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {events.map((ev) => (
+              <Checkbox key={ev} label={<span className="font-mono text-xs">{ev}</span>} hint={EVENT_HINTS[ev]} checked={f.events.includes(ev)} onChange={(v) => set({ events: toggleIn(f.events, ev, v) })} />
+            ))}
+          </div>
+        </fieldset>
+        {f.events.includes('message.channel') && (
+          <fieldset>
+            <legend className="mb-1 text-xs font-medium text-zinc-300">Channels</legend>
+            <p className="mb-1.5 text-xs text-zinc-400">None selected = every unmuted channel.</p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {(channels.data ?? []).map((ch) => (
+                <Checkbox key={ch.id} label={ch.name} checked={f.channels.includes(String(ch.id))} onChange={(v) => set({ channels: toggleIn(f.channels, String(ch.id), v) })} />
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <p className="text-xs text-zinc-400">
+          Targets on private or LAN addresses are blocked by the egress policy unless the server sets <code className="font-mono text-zinc-200">HOPLIGHT_EGRESS_ALLOW</code> to the
+          permitted CIDR ranges.
+        </p>
+        <ErrorBox error={m.error} title="Not saved" />
+      </div>
+    </Modal>
+  )
+}
+
+function targetOf(i: Integration): string {
+  const c = i.config as Partial<WebhookConfig & MQTTConfig>
+  return (i.type === 'mqtt' ? c.broker : c.url) ?? ''
+}
+
+export function IntegrationsPanel() {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const q = useQuery({ queryKey: qk.integrations, queryFn: api.integrations })
+  const [editing, setEditing] = useState<Integration | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<Integration | null>(null)
+  const invalidate = () => qc.invalidateQueries({ queryKey: qk.integrations })
+  const test = useMutation({
+    mutationFn: (id: number) => api.testIntegration(id),
+    onSuccess: () => toast.success('Test delivered'),
+    onError: (e) => toast.error('Test delivery failed', errorMessage(e)),
+    onSettled: () => void invalidate(),
+  })
+  const toggle = useMutation({
+    mutationFn: (i: Integration) => api.updateIntegration(i.id, { type: i.type, name: i.name, enabled: !i.enabled, config: i.config }),
+    onSuccess: () => void invalidate(),
+    onError: (e) => toast.error('Update failed', e),
+  })
+  const del = useMutation({
+    mutationFn: (id: number) => api.deleteIntegration(id),
+    onSuccess: () => {
+      toast.success('Integration deleted')
+      void invalidate()
+    },
+    onError: (e) => toast.error('Delete failed', e),
+    onSettled: () => setDeleting(null),
+  })
+  return (
+    <Card
+      title="Integrations"
+      subtitle="Forward mesh events to webhooks, Apprise or MQTT"
+      flush
+      actions={
+        <Button size="sm" variant="primary" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setEditing('new')}>
+          New integration
+        </Button>
+      }
+    >
+      {q.isLoading ? (
+        <LoadingBlock />
+      ) : q.error ? (
+        <div className="p-4">
+          <ErrorBox error={q.error} title="Integrations unavailable" />
+        </div>
+      ) : !q.data?.length ? (
+        <EmptyState icon={<Plug className="h-6 w-6" />} title="No integrations" hint="Send incoming messages, new nodes or radio status changes to other systems." />
+      ) : (
+        <TableContainer label="Integrations">
+          <Table>
+            <THead>
+              <tr>
+                <Th>Enabled</Th>
+                <Th>Name</Th>
+                <Th>Type</Th>
+                <Th>Target</Th>
+                <Th>Events</Th>
+                <Th>Last success</Th>
+                <Th>Last error</Th>
+                <Th className="w-28">
+                  <span className="sr-only">Actions</span>
+                </Th>
+              </tr>
+            </THead>
+            <TBody>
+              {q.data.map((i) => (
+                <Tr key={i.id}>
+                  <Td>
+                    <Switch checked={i.enabled} onChange={() => toggle.mutate(i)} label={`${i.enabled ? 'Disable' : 'Enable'} ${i.name}`} disabled={toggle.isPending} />
+                  </Td>
+                  <Td className="font-medium">{i.name}</Td>
+                  <Td>
+                    <Badge tone="sky">{TYPE_LABEL[i.type] ?? i.type}</Badge>
+                  </Td>
+                  <Td className="max-w-56 truncate font-mono text-xs text-zinc-400" title={targetOf(i)}>
+                    {targetOf(i)}
+                  </Td>
+                  <Td>
+                    <div className="flex flex-wrap gap-1">
+                      {(i.config.events ?? []).map((e) => (
+                        <Badge key={e}>{e}</Badge>
+                      ))}
+                    </div>
+                  </Td>
+                  <Td className="text-xs text-zinc-400">{i.last_ok_at ? <RelativeTime secs={i.last_ok_at} /> : 'never'}</Td>
+                  <Td className="max-w-64 truncate text-xs text-red-400" title={i.last_error}>
+                    {i.last_error || <span className="text-zinc-500">—</span>}
+                  </Td>
+                  <Td>
+                    <div className="flex justify-end gap-1">
+                      <IconButton
+                        label={`Send test to ${i.name}`}
+                        loading={test.isPending && test.variables === i.id}
+                        onClick={() => test.mutate(i.id)}
+                        icon={<Send className="h-3.5 w-3.5" />}
+                      />
+                      <IconButton label={`Edit ${i.name}`} onClick={() => setEditing(i)} icon={<Pencil className="h-3.5 w-3.5" />} />
+                      <IconButton label={`Delete ${i.name}`} onClick={() => setDeleting(i)} icon={<Trash2 className="h-3.5 w-3.5 text-red-400" />} />
+                    </div>
+                  </Td>
+                </Tr>
+              ))}
+            </TBody>
+          </Table>
+        </TableContainer>
+      )}
+      {editing && <IntegrationModal key={editing === 'new' ? 'new' : editing.id} editing={editing} onClose={() => setEditing(null)} />}
+      <ConfirmDialog
+        open={!!deleting}
+        title="Delete integration"
+        body={
+          <>
+            Delete <strong>{deleting?.name}</strong>? Deliveries stop immediately.
+          </>
+        }
+        confirmLabel="Delete"
+        danger
+        busy={del.isPending}
+        onConfirm={() => deleting && del.mutate(deleting.id)}
+        onCancel={() => setDeleting(null)}
+      />
+    </Card>
+  )
+}

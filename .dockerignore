@@ -1,0 +1,9 @@
+.git
+**/node_modules
+web/dist
+internal/webui/dist/assets
+*.db
+*.db-*
+data/
+.env
+.claude

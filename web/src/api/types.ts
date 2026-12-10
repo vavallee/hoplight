@@ -1,0 +1,829 @@
+// Handwritten types for the HopLight REST/WebSocket API. Source of truth is
+// the Go code under internal/ (json tags). Time units vary by field and are
+// noted on each: "s" = Unix seconds, "ms" = Unix milliseconds, ISO = RFC 3339.
+
+export type Permission =
+  | 'read'
+  | 'messages:send'
+  | 'network:diagnose'
+  | 'repeater:admin'
+  | 'radio:config'
+  | 'radio:secrets'
+  | 'admin'
+
+export const ALL_PERMISSIONS: Permission[] = [
+  'read',
+  'messages:send',
+  'network:diagnose',
+  'repeater:admin',
+  'radio:config',
+  'radio:secrets',
+  'admin',
+]
+
+export type Role = 'viewer' | 'operator' | 'admin'
+
+export interface ApiErrorBody {
+  error: string
+  code?: string
+}
+
+// --- auth / identity ---------------------------------------------------------
+
+export interface AuthConfig {
+  mode: string
+  oidc: boolean
+  local: boolean
+}
+
+export interface User {
+  id: number
+  username: string
+  email: string
+  display_name: string
+  source: string // local | oidc | proxy
+  role: Role
+  disabled: boolean
+  created_at: number // s
+  last_login_at: number // s
+}
+
+export interface Me {
+  user: User
+  via: 'session' | 'token' | 'proxy'
+  permissions: Permission[]
+  csrf_token?: string
+}
+
+export interface ApiToken {
+  id: number
+  user_id: number
+  username?: string
+  name: string
+  prefix: string
+  scopes: Permission[]
+  created_at: number // s
+  expires_at: number // s, 0 = never
+  last_used_at: number // s
+  revoked_at: number // s, 0 = active
+}
+
+export interface CreatedToken {
+  id: number
+  token: string
+  prefix: string
+  scopes: Permission[]
+  expires_at: number // s
+}
+
+export interface AuditEntry {
+  id: number
+  ts: number // ms
+  user_id: number | null
+  actor: string
+  action: string
+  target: string
+  detail: unknown
+  ip: string
+  outcome: string
+}
+
+// --- radio -------------------------------------------------------------------
+
+export type RadioConnState = 'disabled' | 'disconnected' | 'connecting' | 'syncing' | 'connected' | 'paused'
+
+export interface DeviceInfo {
+  firmware_ver_code: number
+  max_contacts: number
+  max_channels: number
+  build_date: string
+  model: string
+  firmware_version: string
+  client_repeat: boolean
+  path_hash_mode: number
+}
+
+export interface SelfInfo {
+  adv_type: number
+  tx_power: number
+  max_tx_power: number
+  public_key: string
+  lat: number
+  lon: number
+  multi_acks: number
+  advert_loc_share: boolean
+  telemetry_base: number
+  telemetry_loc: number
+  telemetry_env: number
+  manual_add_contacts: boolean
+  freq_khz: number
+  bandwidth_hz: number
+  sf: number
+  cr: number
+  name: string
+}
+
+export interface BattStorage {
+  battery_mv: number
+  storage_used_kb: number
+  storage_total_kb: number
+}
+
+export interface RadioState {
+  state: RadioConnState
+  endpoint: string
+  since: string // ISO
+  error?: string
+  device?: DeviceInfo
+  self?: SelfInfo
+  battery?: BattStorage
+  last_rx_at?: string // ISO
+  reconnects: number
+}
+
+export interface CoreStats {
+  battery_mv: number
+  uptime_secs: number
+  err_flags: number
+  queue_len: number
+}
+
+export interface RadioStatsBlock {
+  noise_floor: number
+  last_rssi: number
+  last_snr: number
+  tx_air_secs: number
+  rx_air_secs: number
+}
+
+export interface PacketStatsBlock {
+  recv: number
+  sent: number
+  sent_flood: number
+  sent_direct: number
+  recv_flood: number
+  recv_direct: number
+  recv_errors: number
+}
+
+export interface RadioStats {
+  core?: CoreStats
+  radio?: RadioStatsBlock
+  packets?: PacketStatsBlock
+}
+
+export interface RadioResponse {
+  state: RadioState
+  stats: RadioStats
+}
+
+export interface RadioSample {
+  ts: number // ms
+  noise_floor: number | null
+  last_rssi: number | null
+  last_snr: number | null
+  tx_air_secs: number | null
+  rx_air_secs: number | null
+  battery_mv: number | null
+  data: RadioStats | null
+}
+
+/** PATCH /radio/config: send only the fields that changed. */
+export interface RadioConfigPatch {
+  name?: string
+  lat?: number
+  lon?: number
+  tx_power?: number
+  freq_khz?: number
+  bandwidth_hz?: number
+  sf?: number
+  cr?: number
+  client_repeat?: boolean
+  manual_add_contacts?: boolean
+  telemetry_base?: number
+  telemetry_loc?: number
+  telemetry_env?: number
+  advert_loc_share?: boolean
+  multi_acks?: number
+  path_hash_mode?: number
+}
+
+export interface RadioAdvanced {
+  tuning?: { rx_delay_base: number; airtime_factor: number }
+  custom_vars?: Record<string, string> | unknown
+  autoadd?: { config: number; max_hops: number }
+  default_flood_scope?: string
+  battery?: BattStorage
+}
+
+export interface ContactExport {
+  hex: string
+  uri: string
+}
+
+export interface LPPValue {
+  channel: number
+  type: number
+  name: string
+  value: unknown
+  unit?: string
+}
+
+// --- contacts ----------------------------------------------------------------
+
+export type NodeTypeName = 'chat' | 'repeater' | 'room' | 'sensor' | 'unknown'
+
+export interface Contact {
+  public_key: string
+  name: string
+  type: number
+  type_name: NodeTypeName
+  flags: number
+  out_path_len: number // -1 = unknown (flood)
+  out_path: string // hex, hop bytes concatenated
+  last_advert: number // s (device clock)
+  lat: number | null
+  lon: number | null
+  lastmod: number // s
+  first_seen: number // s
+  last_seen: number // s
+  on_radio: boolean
+  favorite: boolean
+  blocked: boolean
+  notes: string
+  last_snr: number | null
+  last_rssi: number | null
+  last_hops: number | null
+  has_saved_password: boolean
+}
+
+export interface ContactFilter {
+  type?: number
+  q?: string
+  on_radio?: boolean
+  seen_within?: string // Go duration, e.g. "24h"
+  limit?: number
+}
+
+export interface ContactPatch {
+  favorite?: boolean
+  blocked?: boolean
+  notes?: string
+}
+
+export interface AddContactRequest {
+  public_key?: string
+  name?: string
+  type?: number
+  uri?: string
+}
+
+export interface AdvertObservation {
+  id: number
+  public_key: string
+  heard_at: number // ms
+  advert_ts: number // s (sender clock)
+  route_type: number
+  path_len: number
+  path: string // comma-separated hop hex
+  hash_size: number
+  snr: number | null
+  rssi: number | null
+}
+
+export interface TelemetryPoint<T = unknown> {
+  id: number
+  public_key: string
+  ts: number // ms
+  kind: 'status' | 'lpp'
+  data: T
+}
+
+export interface Neighbor {
+  repeater_key: string
+  neighbor: string // full key when resolved, else hex prefix
+  snr: number | null
+  heard_secs_ago: number | null
+  ts: number // ms
+}
+
+export interface RepeaterStatus {
+  battery_mv: number
+  tx_queue_len: number
+  noise_floor: number
+  last_rssi: number
+  packets_recv: number
+  packets_sent: number
+  tx_air_secs: number
+  uptime_secs: number
+  sent_flood: number
+  sent_direct: number
+  recv_flood: number
+  recv_direct: number
+  err_events: number
+  last_snr: number
+  direct_dups: number
+  flood_dups: number
+  rx_air_secs?: number
+  recv_errors?: number
+  posted?: number
+  post_push?: number
+}
+
+export interface LoginRequest {
+  password: string
+  use_saved: boolean
+  save: boolean
+}
+
+export interface LoginResult {
+  ok: boolean
+  admin: boolean
+  role: string
+  permissions: number
+  server_time: number // s
+  firmware_level: number
+}
+
+export interface ACLEntry {
+  prefix: string
+  permissions: number
+  role: string
+}
+
+export interface OwnerInfo {
+  firmware_version: string
+  name: string
+  owner: string
+}
+
+export interface PathResult {
+  public_key: string
+  out_path: string[]
+  in_path: string[]
+  hash_size: number
+}
+
+export interface CliReply {
+  reply: string
+}
+
+// --- channels ----------------------------------------------------------------
+
+export interface Channel {
+  id: number
+  name: string
+  hash: number
+  radio_index: number | null
+  muted: boolean
+  flood_scope: string
+  created_at: number // s
+  secret?: string // hex, only when revealed or public
+  public: boolean
+}
+
+// --- messages ----------------------------------------------------------------
+
+export type MessageKind = 'dm' | 'channel'
+export type MessageStatus = '' | 'received' | 'sending' | 'sent' | 'delivered' | 'failed'
+
+export interface Message {
+  id: number
+  kind: MessageKind
+  conversation: string // dm: contact key; channel: channel id as string
+  direction: 'in' | 'out'
+  sender_key: string
+  sender_name: string
+  text: string
+  txt_type: number
+  sender_timestamp: number // s (sender clock)
+  received_at: number // ms
+  snr: number | null
+  rssi: number | null
+  path_len: number | null
+  path: string
+  status: MessageStatus
+  attempt: number
+  sent_by_user_id: number | null
+  heard_count: number
+}
+
+export interface Conversation {
+  kind: MessageKind
+  conversation: string
+  last_id: number
+  last_at: number // ms
+  last_text: string
+  last_sender: string
+  count: number
+  unread: number
+}
+
+export interface MessageFilter {
+  kind?: MessageKind
+  conversation?: string
+  before?: number
+  after?: number
+  q?: string
+  limit?: number
+}
+
+// --- packets -----------------------------------------------------------------
+
+export interface Packet {
+  id: number
+  received_at: number // ms
+  snr: number | null
+  rssi: number | null
+  raw: string // hex
+  hash: string
+  route_type: number
+  payload_type: number // -1 = unparseable
+  path_len: number
+  path: string // comma-separated hop hex
+  src_hash: string
+  dst_hash: string
+  decrypted: boolean
+  summary: string
+  message_id: number | null
+  duplicate: boolean
+}
+
+/** packet.rx WebSocket payload: a Packet plus decoded names. */
+export interface PacketEvent extends Packet {
+  route: string
+  type: string
+  hops: string[]
+  hash_size: number
+  detail?: unknown
+}
+
+export interface PacketFilter {
+  before?: number
+  hash?: string
+  undecrypted?: boolean
+  limit?: number
+  since?: string
+  type?: number[]
+}
+
+export interface PacketHeader {
+  route: number
+  type: number
+  version: number
+  has_transport: boolean
+  transport: [number, number]
+  path_len_byte: number
+  path_hash_size: number
+  path_hops: number
+  hash: string
+}
+
+export interface Dissection {
+  error?: string
+  header?: PacketHeader
+  route?: string
+  type?: string
+  path?: string[]
+  payload?: string // hex
+  fields?: Record<string, unknown>
+}
+
+export interface PacketDetail {
+  packet: Packet
+  decoded: Dissection
+}
+
+// --- diagnostics -------------------------------------------------------------
+
+export interface TraceRequest {
+  hops: string[]
+  hash_size: number
+}
+
+export interface TraceResult {
+  id: number
+  ok: boolean
+  path: string[]
+  hash_size: number
+  snrs: number[] | null
+  duration_ms: number
+  error?: string
+}
+
+export interface TraceRecord {
+  id: number
+  ts: number // ms
+  user_id: number | null
+  run_id: number | null
+  hash_size: number
+  path: string[]
+  ok: boolean
+  snrs: number[] | null
+  duration_ms: number | null
+  error: string
+}
+
+export interface DiscoverRequest {
+  type_filter?: number // bitmask of 1<<adv_type; 0 = repeaters
+  window_secs?: number
+}
+
+export interface DiscoverEntry {
+  key: string
+  type: string
+  snr_them: number // SNR at which the responder heard us
+  snr_us: number | null // SNR at which we heard them
+  rssi_us: number | null
+  name?: string
+  public_key?: string
+}
+
+export interface DiagPolicy {
+  min_spacing_secs: number
+  max_traces: number
+  allowed_cli: string[]
+  running_id: number
+}
+
+export interface LinkTestParams {
+  repeater: string
+  target: string
+  traces_a: number
+  traces_b: number
+  spacing_secs: number
+  discover_wait_secs: number
+  skip_cli: boolean
+  no_clock_sync: boolean
+  login: boolean
+}
+
+export interface RepeatTraceParams {
+  hops: string[]
+  hash_size: number
+  count: number
+  spacing_secs: number
+}
+
+export type DiagRunStatus = 'running' | 'done' | 'failed' | 'cancelled'
+
+export interface DiagLogLine {
+  ts: number // ms
+  msg: string
+}
+
+export interface CLIResult {
+  ts: number // ms
+  command: string
+  reply?: string
+  error?: string
+}
+
+export interface TraceAttempt {
+  ts: number // ms
+  hash_size: number
+  path: string[]
+  ok: boolean
+  snrs?: number[]
+  rtt_ms: number
+  error?: string
+}
+
+export interface HopStats {
+  index: number
+  median: number
+  min: number
+  max: number
+  mean: number
+  n: number
+}
+
+export interface MinMedMax {
+  min: number
+  median: number
+  max: number
+}
+
+export interface TraceSummary {
+  test: string
+  attempts: number
+  successes: number
+  hop_stats: HopStats[]
+  rtt_ms?: MinMedMax
+}
+
+export interface CliNeighbor {
+  prefix: string
+  age_s: number
+  snr_db: number
+}
+
+export interface NeighborChange {
+  added: string[]
+  removed: string[]
+  snr_changed: { prefix: string; snr_before: number; snr_after: number }[]
+}
+
+/** Status snapshot taken during a run: RepeaterStatus fields + ts, or an error. */
+export type StatusSnapshot = (Partial<RepeaterStatus> & { ts?: number; error?: undefined }) | { error: string; ts?: number }
+
+/** The free-form result object of a diagnostic run. Every key is optional
+ * because runs persist partial results while in progress. */
+export interface DiagRunResult {
+  kind?: string
+  log?: DiagLogLine[]
+  error?: string
+  // link_test
+  companion?: { firmware: string; build: string; model: string }
+  login?: LoginResult | { error: string }
+  clock_sync?: CLIResult[]
+  status_before?: StatusSnapshot
+  status_after?: StatusSnapshot
+  status_delta?: Record<string, number>
+  cli?: CLIResult[]
+  neighbors_before?: CliNeighbor[]
+  neighbors_after?: CliNeighbor[]
+  neighbors_change?: NeighborChange
+  trace_a?: TraceAttempt[]
+  trace_b?: TraceAttempt[]
+  trace_hash_size?: number
+  summary?: TraceSummary[]
+  // repeat_trace
+  attempts?: TraceAttempt[]
+}
+
+export interface DiagRun {
+  id: number
+  kind: 'link_test' | 'repeat_trace' | string
+  params: LinkTestParams | RepeatTraceParams | Record<string, unknown>
+  status: DiagRunStatus
+  result: DiagRunResult | null
+  user_id: number | null
+  started_at: number // ms
+  finished_at: number // ms, 0 while running
+}
+
+// --- topology ----------------------------------------------------------------
+
+export interface TopoNode {
+  id: string // full key, or "?<prefix>" for unresolved hops
+  name: string
+  type: NodeTypeName | string
+  lat?: number
+  lon?: number
+  last_seen: number // s
+  self?: boolean
+  resolved: boolean
+  degree: number
+  relayed: number
+}
+
+export type EdgeSource = 'advert' | 'neighbor' | 'trace' | 'direct'
+
+export interface TopoEdge {
+  source: string
+  target: string
+  count: number
+  last_seen: number // ms
+  snr?: number
+  sources: EdgeSource[]
+  ambiguous?: boolean
+}
+
+export interface Topology {
+  nodes: TopoNode[]
+  edges: TopoEdge[]
+  ambiguous_prefixes: Record<string, string[]> | null
+}
+
+// --- stats -------------------------------------------------------------------
+
+export interface ContactTypeStats {
+  total: number
+  heard_1h: number
+  heard_24h: number
+  on_radio: number
+}
+
+export interface ActivityBucket {
+  ts: number // ms
+  count: number
+  avg_snr: number | null
+}
+
+export interface StatsOverview {
+  radio: RadioState
+  db_bytes: number
+  contacts: Partial<Record<NodeTypeName | '', ContactTypeStats>>
+  messages_24h: { total: number; dm: number; channel: number }
+  packets_24h: Record<string, number>
+  activity: ActivityBucket[]
+}
+
+// --- integrations ------------------------------------------------------------
+
+export type IntegrationType = 'webhook' | 'apprise' | 'mqtt'
+
+/** Placeholder the server returns for stored secrets; send it back unchanged
+ * to keep the stored value. */
+export const REDACTED = '********'
+
+export interface IntegrationCommon {
+  events: string[]
+  channels?: string[] // channel ids as strings; empty = all unmuted
+}
+
+export interface WebhookConfig extends IntegrationCommon {
+  url: string
+  secret?: string
+}
+
+export interface AppriseConfig extends IntegrationCommon {
+  url: string
+  urls?: string[]
+  tag?: string
+}
+
+export interface MQTTConfig extends IntegrationCommon {
+  broker: string
+  username?: string
+  password?: string
+  client_id?: string
+  topic_prefix?: string
+  qos?: number
+  insecure_skip_verify?: boolean
+}
+
+export type IntegrationConfig = WebhookConfig | AppriseConfig | MQTTConfig
+
+export interface Integration {
+  id: number
+  type: IntegrationType
+  name: string
+  enabled: boolean
+  config: IntegrationConfig
+  created_at: number // s
+  updated_at: number // s
+  last_error: string
+  last_ok_at: number // s, 0 = never
+}
+
+export interface IntegrationRequest {
+  type: IntegrationType
+  name: string
+  enabled: boolean
+  config: IntegrationConfig
+}
+
+export interface IntegrationEvents {
+  events: string[]
+  types: IntegrationType[]
+}
+
+// --- WebSocket ---------------------------------------------------------------
+
+export interface WsEvent<T = unknown> {
+  seq: number
+  type: string
+  ts: string // ISO
+  data: T
+}
+
+export interface HelloData {
+  radio: RadioState
+  version: string
+}
+
+export interface StatusResultData {
+  public_key: string
+  status: RepeaterStatus
+}
+
+export interface TelemetryResultData {
+  public_key: string
+  values: LPPValue[]
+}
+
+export interface RepeaterCliEventData {
+  public_key: string
+  reply: string
+  command?: string
+  name?: string
+  ts?: number
+}
+
+export interface DiagRunEventData {
+  id: number
+  status: DiagRunStatus
+  result: DiagRunResult
+}
+
+export interface LogEventData {
+  level: string
+  msg: string
+}
+
+export interface AdvertHeardData {
+  contact: Contact
+  new: boolean
+}

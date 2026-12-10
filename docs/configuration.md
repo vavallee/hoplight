@@ -1,0 +1,59 @@
+# Configuration
+
+HopLight reads its configuration from environment variables only. Any variable can also be given as `<NAME>_FILE`, pointing at a file that contains the value; use this for secrets mounted from Docker or Kubernetes secrets. Invalid configuration stops startup, and every error is listed.
+
+## General
+
+| Variable | Default | Description |
+|---|---|---|
+| `HOPLIGHT_BASE_URL` | `http://localhost:8080` | Public URL. Used for cookie security, CSRF and WebSocket origin checks, and the OIDC redirect URI. |
+| `HOPLIGHT_LISTEN` | `:8080` | HTTP listen address |
+| `HOPLIGHT_METRICS_LISTEN` | *(empty)* | Separate unauthenticated listener for `/metrics` (e.g. `:9090`). When empty, `/metrics` is served on the main listener and requires `read` permission. |
+| `HOPLIGHT_DATA_DIR` | `/data` | Database and generated key location |
+| `HOPLIGHT_SECRET_KEY` | *(generated)* | Base64-encoded 32-byte key for secrets at rest. Generated into `<data>/secret.key` if unset. |
+| `HOPLIGHT_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+| `HOPLIGHT_LOG_FORMAT` | `json` | `json` or `text` |
+| `HOPLIGHT_TRUSTED_PROXIES` | *(empty)* | CIDRs whose `X-Forwarded-For` (and, in proxy mode, identity headers) are trusted |
+| `HOPLIGHT_PACKET_RETENTION` | `720h` | How long raw packets, advert observations, telemetry, radio samples, neighbour snapshots and traces are kept |
+| `HOPLIGHT_TX_MIN_SPACING` | `30s` | Minimum gap between transmissions in diagnostic runs |
+| `HOPLIGHT_EGRESS_ALLOW` | *(empty)* | Private CIDRs that integrations may connect to |
+
+## Radio
+
+| Variable | Default | Description |
+|---|---|---|
+| `HOPLIGHT_RADIO_TRANSPORT` | `tcp` | `tcp`, `serial`, `sim` (simulated mesh) or `none` |
+| `HOPLIGHT_RADIO_TCP_ADDR` | | `host:port` of a WiFi companion (port 5000 by default). Required for `tcp`. |
+| `HOPLIGHT_RADIO_SERIAL_PORT` | `/dev/ttyUSB0` | Serial device |
+| `HOPLIGHT_RADIO_SERIAL_BAUD` | `115200` | |
+| `HOPLIGHT_RADIO_CLOCK_SYNC` | `true` | Set the radio clock from the host at connect. The protocol cannot move the clock backwards. |
+| `HOPLIGHT_SIM_SEED` | `1` | Seed for the simulated mesh |
+
+## Authentication
+
+| Variable | Default | Description |
+|---|---|---|
+| `HOPLIGHT_AUTH_MODE` | `local` | `local`, `oidc`, `oidc+local` or `proxy` |
+| `HOPLIGHT_BOOTSTRAP_ADMIN_PASSWORD` | | Creates or updates local user `admin` at startup. Required in local mode when no admin exists. |
+| `HOPLIGHT_SESSION_TTL` | `168h` | Absolute session lifetime |
+| `HOPLIGHT_SESSION_IDLE_TTL` | `24h` | Idle session lifetime |
+| `HOPLIGHT_COOKIE_SECURE` | `true` if the base URL is https | |
+| `HOPLIGHT_OIDC_ISSUER` | | Issuer URL |
+| `HOPLIGHT_OIDC_CLIENT_ID` / `_CLIENT_SECRET` | | |
+| `HOPLIGHT_OIDC_SCOPES` | `openid,profile,email,groups` | |
+| `HOPLIGHT_OIDC_GROUPS_CLAIM` | `groups` | |
+| `HOPLIGHT_OIDC_ADMIN_GROUPS` / `_OPERATOR_GROUPS` / `_VIEWER_GROUPS` | | Comma-separated group names. The highest matching role wins. These also apply in proxy mode. |
+| `HOPLIGHT_OIDC_DEFAULT_ROLE` | *(deny)* | Role for users in no mapped group |
+| `HOPLIGHT_PROXY_USER_HEADER` | `X-authentik-username` | Proxy mode |
+| `HOPLIGHT_PROXY_GROUPS_HEADER` | `X-authentik-groups` | Pipe- or comma-separated |
+| `HOPLIGHT_PROXY_EMAIL_HEADER` | `X-authentik-email` | |
+| `HOPLIGHT_PROXY_NAME_HEADER` | `X-authentik-name` | |
+
+## Commands
+
+```
+hoplight serve                    # default
+hoplight healthcheck              # container HEALTHCHECK
+hoplight import-remoteterm <db>   # one-shot import; run with the server stopped
+hoplight version
+```
