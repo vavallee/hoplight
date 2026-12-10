@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { hexDump } from '../lib/hexdump'
 
 export function HexDump({ hex, width = 16, label = 'Payload hex dump' }: { hex: string; width?: number; label?: string }) {

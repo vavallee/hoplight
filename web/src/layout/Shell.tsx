@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import clsx from 'clsx'
 import {
   Activity,
@@ -11,13 +14,13 @@ import {
   Menu,
   MessageSquare,
   Network,
-  Radio,
   RadioTower,
   Shield,
   Stethoscope,
   User as UserIcon,
   Users,
   X,
+  Radio,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'

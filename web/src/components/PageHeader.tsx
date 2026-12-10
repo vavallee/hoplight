@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { ReactNode } from 'react'
 
 export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {

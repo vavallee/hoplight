@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { Message, PathHop } from '../../api/types'
 import { hopCountLabel, hopLabel } from '../../lib/paths'
 

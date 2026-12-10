@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { beforeEach, describe, expect, it } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import { qk } from './queryKeys'

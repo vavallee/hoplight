@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package sim is an in-process simulated MeshCore companion radio. It speaks
 // the companion protocol over a transport.Conn and backs it with a synthetic
 // mesh: real Ed25519 node identities, a random repeater topology with per-link

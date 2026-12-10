@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useState, type ReactNode } from 'react'
 import { Button } from './Button'
 import { Input } from './Field'

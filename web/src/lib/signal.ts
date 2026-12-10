@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 export type SignalLevel = 'good' | 'fair' | 'poor' | 'unknown'
 
 /** SNR (dB) scale used everywhere: >= 5 good, -5..5 fair, < -5 poor. */

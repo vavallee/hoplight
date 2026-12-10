@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package client runs a session with a MeshCore companion radio over a
 // transport.Conn: it serialises commands (the firmware answers strictly in
 // order and replies carry no correlation id), routes unsolicited pushes, and

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { InfiniteData, QueryClient } from '@tanstack/react-query'
 import { qk } from './queryKeys'
 import { typeNameOf } from '../lib/nodes'

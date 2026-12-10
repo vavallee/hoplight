@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { ContactFilter, MessageKind, PacketFilter } from './types'
 
 /** Central react-query key factory. Prefix arrays let the WS layer update or

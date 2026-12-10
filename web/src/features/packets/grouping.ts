@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { Packet } from '../../api/types'
 import { hopLabel } from '../../lib/paths'
 

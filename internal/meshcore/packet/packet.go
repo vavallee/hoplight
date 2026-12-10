@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package packet decodes raw MeshCore over-the-air packets as delivered by
 // the companion's RX-log push, and implements the mesh cryptography needed to
 // decrypt them (ECDH peer datagrams, channel PSKs, advert signatures, ACK

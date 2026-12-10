@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package diag runs multi-step network diagnostics against the mesh: the
 // repeater link test (login, status, neighbours and traces) and repeated
 // traces. Every transmission HopLight originates here is spaced by at least

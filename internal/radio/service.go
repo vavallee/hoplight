@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package radio owns the session with the companion radio: it connects and
 // reconnects, synchronises contacts/channels/messages into the store, ingests
 // every packet the radio hears, and exposes the operations the API uses.

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package metrics exposes Prometheus metrics derived from the event bus, so
 // mesh health can be graphed and alerted on outside HopLight.
 package metrics

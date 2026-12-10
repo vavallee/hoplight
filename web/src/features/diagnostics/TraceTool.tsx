@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Play, RotateCcw } from 'lucide-react'
 import { useState } from 'react'

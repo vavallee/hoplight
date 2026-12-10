@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 /** Human relative time, e.g. "3m ago", "in 5s", "2d ago". */
 export function relativeTime(ms: number, now = Date.now()): string {
   if (!ms) return 'never'

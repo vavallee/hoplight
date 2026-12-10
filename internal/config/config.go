@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package config loads HopLight's runtime configuration from environment
 // variables. Every variable is prefixed HOPLIGHT_. Any variable may instead be
 // supplied as HOPLIGHT_<NAME>_FILE pointing at a file whose trimmed contents

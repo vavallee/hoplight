@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { Dissection } from '../../api/types'
 import { Badge } from '../../components/Badge'
 import { ErrorBox } from '../../components/ErrorBox'

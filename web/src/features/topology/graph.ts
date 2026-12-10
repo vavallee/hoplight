@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { ElementDefinition } from 'cytoscape'
 import type { TopoEdge, Topology } from '../../api/types'
 import { NODE_COLOR, typeNameOf } from '../../lib/nodes'

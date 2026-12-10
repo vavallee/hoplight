@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package events is an in-process publish/subscribe bus. The radio service
 // publishes; the WebSocket hub, integrations and metrics subscribe.
 package events

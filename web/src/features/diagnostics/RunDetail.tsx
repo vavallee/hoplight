@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Square } from 'lucide-react'
 import { useEffect, useRef } from 'react'

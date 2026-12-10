@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { PathHop } from '../api/types'
 
 /** The node was guessed from distance or recency, or is not known at all. */

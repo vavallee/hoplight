@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useMutation } from '@tanstack/react-query'
 import { Binary } from 'lucide-react'
 import { useState } from 'react'

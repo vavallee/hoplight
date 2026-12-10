@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { Permission } from '../api/types'
 
 export const PERMISSION_LABELS: Record<Permission, string> = {

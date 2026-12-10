@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import clsx from 'clsx'
 import type { ReactNode } from 'react'
 import { NODE_BADGE, typeLabel, typeNameOf } from '../lib/nodes'

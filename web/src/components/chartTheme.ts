@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 /** Shared recharts styling for the dark palette: recessive grid and axes,
  * text in text inks, series in the accent. */
 export const chart = {

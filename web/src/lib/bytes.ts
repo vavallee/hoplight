@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 const encoder = new TextEncoder()
 
 /** UTF-8 byte length, which is what the radio limits (not JS string length). */

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { describe, expect, it } from 'vitest'
 import { composerLimit, MAX_TEXT_LEN, truncateUtf8, utf8ByteLength } from './bytes'
 

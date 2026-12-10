@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package transport moves companion-protocol frames between HopLight and a
 // MeshCore companion radio over TCP (WiFi/Ethernet firmware) or a serial port
 // (USB CDC / UART). Both use the same framing:

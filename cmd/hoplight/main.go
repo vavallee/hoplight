@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Command hoplight is the HopLight server: a self-hosted web console for a
 // MeshCore companion radio.
 package main

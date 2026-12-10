@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package webui serves the compiled single-page frontend embedded in the
 // binary.
 package webui

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import cytoscape, { type Core, type LayoutOptions, type NodeSingular, type EdgeSingular, type StylesheetStyle } from 'cytoscape'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ExternalLink, Maximize2, Network, RefreshCw } from 'lucide-react'

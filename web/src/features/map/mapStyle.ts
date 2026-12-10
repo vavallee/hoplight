@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
 import { NODE_COLOR } from '../../lib/nodes'
 import { LEVEL_COLOR } from '../../lib/signal'

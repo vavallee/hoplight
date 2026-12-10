@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Radar } from 'lucide-react'
 import { useMemo } from 'react'

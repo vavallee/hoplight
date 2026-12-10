@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { qk } from '../api/queryKeys'

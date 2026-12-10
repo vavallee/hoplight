@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useState } from 'react'
 import type { Contact, LoginResult } from '../../api/types'
 import { AclCard, OwnerCard } from './repeater/AclOwnerCards'

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { AlertTriangle } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { errorMessage } from './Toast'

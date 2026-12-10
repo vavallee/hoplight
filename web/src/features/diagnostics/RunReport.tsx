@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import clsx from 'clsx'
 import type { ReactNode } from 'react'
 import { useContactIndex } from '../../api/hooks'

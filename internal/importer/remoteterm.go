@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package importer migrates data from a Remote Terminal for MeshCore
 // ("RemoteTerm") SQLite database into HopLight.
 package importer

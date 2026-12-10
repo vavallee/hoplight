@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { NodeTypeName } from '../api/types'
 
 export const NODE_TYPES: { value: number; name: NodeTypeName; label: string }[] = [

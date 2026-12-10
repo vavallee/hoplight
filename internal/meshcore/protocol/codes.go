@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package protocol encodes and decodes MeshCore companion-radio frames
 // (firmware v1.19 / FIRMWARE_VER_CODE 14). It is pure: no I/O, no clocks.
 //

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 export interface HexDumpRow {
   offset: string // e.g. "0010"
   bytes: string[] // two-char lowercase hex per byte

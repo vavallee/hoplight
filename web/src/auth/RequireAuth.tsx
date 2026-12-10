@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { ReactNode } from 'react'
 import { useAuth } from './AuthContext'
 import { Spinner } from '../components/Spinner'

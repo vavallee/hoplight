@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import clsx from 'clsx'
 import { AlertCircle, Check, CheckCheck, ChevronDown, Clock, Copy, Reply, RotateCw, Route } from 'lucide-react'
 import { useState, type ReactNode } from 'react'

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package secretbox encrypts small secrets (channel keys, repeater passwords,
 // integration credentials) before they are written to the database, so a
 // copied database file does not leak them on its own.

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package fanout forwards mesh events to external systems: signed webhooks,
 // Apprise notifications and MQTT. Each integration has its own bounded queue
 // and worker, so a slow or failing sink never delays the radio or the others.

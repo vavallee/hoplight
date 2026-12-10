@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package api is HopLight's HTTP layer: the versioned REST API under
 // /api/v1, the WebSocket event stream, authentication endpoints, metrics and
 // the embedded web UI.

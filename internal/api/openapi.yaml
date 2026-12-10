@@ -8,7 +8,7 @@ info:
     personal API tokens. `x-permission` names the permission each operation needs.
     Errors are `{"error": "...", "code": "..."}`; mesh operations that time out
     waiting for a node return 504 with code `no_response`; radio offline is 503.
-  license: {name: MIT}
+  license: {name: GPL-3.0-or-later, identifier: GPL-3.0-or-later}
 servers:
   - url: /api/v1
 security:

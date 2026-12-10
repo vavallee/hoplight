@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package auth implements authentication (OIDC, local passwords, forward-auth
 // proxy headers, API tokens), sessions, CSRF protection and role-based
 // authorization.

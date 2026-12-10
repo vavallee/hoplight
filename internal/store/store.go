@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package store owns HopLight's SQLite database: schema migrations and the
 // typed queries every other package uses.
 package store

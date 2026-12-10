@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import type { Permission } from '../api/types'
 import { useAuth } from './AuthContext'

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { WsEvent } from './types'
 
 export type WsStatus = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'

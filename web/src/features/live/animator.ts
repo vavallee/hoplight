@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { RoutePoint } from './routes'
 
 /** Screen position of a node, or null when the view cannot place it. */

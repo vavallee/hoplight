@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useNavigate, useParams } from 'react-router'
 import { useAuth } from '../../auth/AuthContext'
 import { EmptyState } from '../../components/EmptyState'

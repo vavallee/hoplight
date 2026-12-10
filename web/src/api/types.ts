@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Handwritten types for the HopLight REST/WebSocket API. Source of truth is
 // the Go code under internal/ (json tags). Time units vary by field and are
 // noted on each: "s" = Unix seconds, "ms" = Unix milliseconds, ISO = RFC 3339.

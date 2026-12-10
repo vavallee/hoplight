@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import clsx from 'clsx'
 import { LEVEL_PILL, rssiLevel, snrLevel } from '../lib/signal'
 

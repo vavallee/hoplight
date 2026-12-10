@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useContactIndex } from '../../api/hooks'
 import { Segmented } from '../../components/Field'

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package hops turns the short key hashes in a packet path into the repeaters
 // most likely meant. A one-byte hash often matches several, so the choice uses
 // links seen elsewhere, then distance along the path, then recency.
