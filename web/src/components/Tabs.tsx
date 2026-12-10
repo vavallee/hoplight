@@ -28,7 +28,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, idPrefix 
     }
   }
   return (
-    <div role="tablist" aria-label={label} className={clsx('flex gap-1 overflow-x-auto border-b border-zinc-800', className)}>
+    <div role="tablist" aria-label={label} className={clsx('flex flex-wrap gap-1 border-b border-zinc-800 sm:flex-nowrap sm:overflow-x-auto', className)}>
       {visible.map((t, i) => {
         const active = t.id === value
         return (
@@ -48,7 +48,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, idPrefix 
             onClick={() => onChange(t.id)}
             onKeyDown={(e) => onKey(e, i)}
             className={clsx(
-              '-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50',
+              '-mb-px inline-flex items-center gap-1.5 border-b-2 px-2 py-2 text-sm font-medium whitespace-nowrap sm:px-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50',
               active ? 'border-emerald-500 text-zinc-100' : 'border-transparent text-zinc-400 hover:border-zinc-600 hover:text-zinc-200',
             )}
           >

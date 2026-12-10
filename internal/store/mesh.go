@@ -125,6 +125,12 @@ func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, adver
 	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM contacts WHERE public_key = ?`, key).Scan(&existed); err != nil {
 		return nil, false, err
 	}
+	// A negative count means the adverts came from the radio, which does not
+	// say how far they travelled.
+	var hopCount any
+	if hops >= 0 {
+		hopCount = hops
+	}
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO contacts(public_key, name, type, last_advert, lat, lon, first_seen, last_seen, last_snr, last_rssi, last_hops)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(public_key) DO UPDATE SET
@@ -135,8 +141,8 @@ func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, adver
 			last_seen = excluded.last_seen,
 			last_snr = COALESCE(excluded.last_snr, contacts.last_snr),
 			last_rssi = COALESCE(excluded.last_rssi, contacts.last_rssi),
-			last_hops = excluded.last_hops`,
-		key, name, typ, advertTS, nullFloat(lat), nullFloat(lon), ts, ts, nullFloat(snr), nullInt(rssi), hops)
+			last_hops = COALESCE(excluded.last_hops, contacts.last_hops)`,
+		key, name, typ, advertTS, nullFloat(lat), nullFloat(lon), ts, ts, nullFloat(snr), nullInt(rssi), hopCount)
 	if err != nil {
 		return nil, false, err
 	}
@@ -454,6 +460,8 @@ type Message struct {
 	Attempt         int      `json:"attempt"`
 	SentByUserID    *int64   `json:"sent_by_user_id"`
 	HeardCount      int      `json:"heard_count"`
+	// Paths lists every copy and its relays; filled in for API responses.
+	Paths []MessagePath `json:"paths,omitempty"`
 }
 
 const messageCols = `id, kind, conversation, direction, sender_key, sender_name, text, txt_type, sender_timestamp, received_at, snr, rssi, path_len, path, status, ack_crc, attempt, sent_by_user_id, heard_count`
@@ -677,6 +685,9 @@ type Packet struct {
 	Summary     string   `json:"summary"`
 	MessageID   *int64   `json:"message_id"`
 	Duplicate   bool     `json:"duplicate"`
+	// Resolved and Origin are filled in for API responses.
+	Resolved []PathHop `json:"resolved,omitempty"`
+	Origin   string    `json:"origin,omitempty"`
 }
 
 // InsertPacket stores a packet observation (every reception is kept: the

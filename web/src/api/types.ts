@@ -406,6 +406,8 @@ export interface Message {
   attempt: number
   sent_by_user_id: number | null
   heard_count: number
+  /** Every known copy of the message and the relays it came through. */
+  paths?: MessagePath[]
 }
 
 export interface Conversation {
@@ -447,6 +449,9 @@ export interface Packet {
   summary: string
   message_id: number | null
   duplicate: boolean
+  resolved?: PathHop[]
+  /** Sender's public key, for verified adverts. */
+  origin?: string
 }
 
 /** packet.rx WebSocket payload: a Packet plus decoded names. */
@@ -509,6 +514,7 @@ export interface TraceResult {
   snrs: number[] | null
   duration_ms: number
   error?: string
+  resolved?: PathHop[]
 }
 
 export interface TraceRecord {
@@ -826,4 +832,60 @@ export interface LogEventData {
 export interface AdvertHeardData {
   contact: Contact
   new: boolean
+}
+
+// --- paths and network health ------------------------------------------------
+
+export interface PathHop {
+  hash: string
+  key?: string
+  name?: string
+  /** How the node was chosen among those sharing the hash. */
+  by: 'unique' | 'link' | 'distance' | 'recent' | 'unknown'
+  candidates?: { key: string; name: string }[]
+}
+
+export interface MessagePath {
+  packet_id?: number
+  received_at: number // ms
+  snr: number | null
+  rssi: number | null
+  hops: PathHop[] | null
+}
+
+export interface DirectSignal {
+  count: number
+  last_at: number // ms
+  last_snr: number
+  last_rssi: number | null
+  avg_snr: number
+  min_snr: number
+  max_snr: number
+  series: { ts: number; snr: number; count: number }[]
+}
+
+export interface NodeActivity {
+  id: string
+  key?: string
+  name: string
+  ambiguous: boolean
+  relayed: number
+  relayed_1h: number
+  relayed_24h: number
+  last_relayed: number // ms
+  /** Packets by hop distance of this node from the radio; 1 = heard it itself. */
+  hops_away: Record<string, number>
+  direct?: DirectSignal
+}
+
+export interface NodeClock {
+  public_key: string
+  name: string
+  type: string
+  skew_secs: number
+  status: 'ok' | 'drift' | 'wrong' | 'unset'
+  heard_at: number // ms
+  advert_ts: number // s
+  adverts: number
+  went_back: boolean
 }

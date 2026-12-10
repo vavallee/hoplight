@@ -18,7 +18,7 @@ Legend: ✅ done · 🟡 partial or different by design · ❌ not yet · ⛔ in
 | Channel slot cache | ✅ | Slots sized by firmware `max_channels`; least recently active slot evicted; slot 0 never evicted |
 | Raw packet ingest and decoding | ✅ | Adverts (signature verified), group text and data, datagram envelopes, ANON_REQ, ACK, PATH, TRACE, CONTROL/DISCOVER |
 | DM decryption from raw packets | ⛔ | Needs the radio's private key held in server memory. HopLight uses the radio's own decrypted messages instead (see security.md). |
-| Message storage and deduplication, echo counting | ✅ | Repeater echoes of your own channel messages increment `heard_count` |
+| Message storage and deduplication, echo counting | ✅ | Every heard copy of a message is shown with its relays and signal. Direct messages are matched to copies by sender, hop count and timing. |
 | DM send with ACK tracking, retries and flood fallback | ✅ | 3 attempts; the last after a path reset (flood). Late ACKs are still applied. |
 | Channel send | ✅ | Byte limit accounts for the node name. Per-channel flood-scope override is stored but not yet applied at send time. |
 | Channel resend / auto-resend watchdog | ❌ | |
@@ -49,7 +49,7 @@ Legend: ✅ done · 🟡 partial or different by design · ❌ not yet · ⛔ in
 | Regions / transport codes | ❌ | The packet parser exposes transport codes; region resolution is not implemented |
 | Discovery sweep | ✅ | Zero-hop NODE_DISCOVER with both link directions (their SNR of us, our SNR of them) |
 | Statistics | 🟡 | Overview KPIs, 24 h activity buckets with average SNR, noise floor and airtime history. No region or path-hash-width statistics. |
-| Raw packet feed and inspector | ✅ | Live feed, filters, dissection, paste-to-decode |
+| Raw packet feed and inspector | ✅ | Live feed, grouping of copies, filters by type, node, hops and SNR, dissection, paste-to-decode |
 | Map | ✅ | MapLibre, with inferred links |
 | Packet maintenance | 🟡 | Automatic retention (`HOPLIGHT_PACKET_RETENTION`); no manual prune or VACUUM button |
 | Web Push, desktop notifications | ❌ | Use Apprise (ntfy, Gotify, Pushover, …) meanwhile |
@@ -83,6 +83,9 @@ Legend: ✅ done · 🟡 partial or different by design · ❌ not yet · ⛔ in
 
 - Repeater **link test**: an automated, rate-limited, allowlisted diagnostic that runs clock check and sync, status before and after with deltas, neighbours before and after discovery, and traces in both directions with hash-size fallback and per-hop statistics.
 - **Topology inference** with link quality, observation counts and prefix-collision warnings.
+- **Path resolution** of shared hop hashes by observed links, then distance, then recency, with guesses marked.
+- **Live packet animation** on the map and topology graph.
+- **Network health**: relay activity and last-hop signal per repeater, and clock error per node.
 - Prometheus metrics: radio state, packets by type and route, SNR/RSSI histograms, DM delivery outcomes, nodes heard per window, noise floor, airtime.
 - Roles, scoped API tokens and an audit log throughout.
 - Built-in **simulated mesh** (`HOPLIGHT_RADIO_TRANSPORT=sim`) for demos and testing.

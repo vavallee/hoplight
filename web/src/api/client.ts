@@ -28,6 +28,8 @@ import type {
   Message,
   MessageFilter,
   Neighbor,
+  NodeActivity,
+  NodeClock,
   OwnerInfo,
   Packet,
   PacketDetail,
@@ -280,6 +282,8 @@ export const api = {
   networkAdverts: (since = '24h', key?: string, limit?: number) =>
     request<AdvertObservation[]>(`${V1}/network/adverts`, { query: { since, key, limit } }),
   networkNeighbours: () => request<Neighbor[]>(`${V1}/network/neighbours`),
+  repeaterActivity: (since = '24h') => request<NodeActivity[]>(`${V1}/network/repeaters`, { query: { since } }),
+  nodeClocks: (since = '168h') => request<NodeClock[]>(`${V1}/network/clocks`, { query: { since } }),
   statsOverview: () => request<StatsOverview>(`${V1}/stats/overview`),
 }
 

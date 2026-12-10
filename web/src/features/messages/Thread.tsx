@@ -1,19 +1,20 @@
 import clsx from 'clsx'
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowLeft, BellOff, Hash, Info } from 'lucide-react'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowDown, ArrowLeft, BellOff, Hash, Info, Search, X } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../api/client'
-import { useChannelMap, useContactIndex } from '../../api/hooks'
+import { useChannelMap, useContactIndex, useRadio } from '../../api/hooks'
 import { qk } from '../../api/queryKeys'
 import type { Message } from '../../api/types'
 import { Badge, NodeTypeBadge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorBox } from '../../components/ErrorBox'
+import { Input } from '../../components/Field'
 import { RelativeTime } from '../../components/RelativeTime'
 import { Spinner } from '../../components/Spinner'
-import { Composer } from './Composer'
+import { Composer, type ComposerHandle } from './Composer'
 import { convKey, type ConvRef } from './conv'
 import { MessageItem } from './MessageItem'
 
@@ -65,6 +66,17 @@ export function Thread({ conv, onBack }: { conv: ConvRef; onBack: () => void }) 
     }
     return out.sort((a, b) => a.id - b.id)
   }, [q.data])
+
+  const composer = useRef<ComposerHandle>(null)
+  const selfName = useRadio().data?.state.self?.name
+  const [searching, setSearching] = useState(false)
+  const [query, setQuery] = useState('')
+  const needle = searching ? query.trim() : ''
+  const found = useQuery({
+    queryKey: [...qk.messages(conv.kind, conv.id), 'search', needle],
+    queryFn: () => api.messages({ kind: conv.kind, conversation: conv.id, q: needle, limit: 100 }),
+    enabled: needle.length >= 2,
+  })
 
   const scroller = useRef<HTMLDivElement>(null)
   const sentinel = useRef<HTMLDivElement>(null)
@@ -169,6 +181,18 @@ export function Thread({ conv, onBack }: { conv: ConvRef; onBack: () => void }) 
             )}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            setSearching(!searching)
+            setQuery('')
+          }}
+          aria-pressed={searching}
+          aria-label="Search this conversation"
+          className="rounded-md p-1.5 text-zinc-300 hover:bg-zinc-800 aria-pressed:bg-zinc-800"
+        >
+          {searching ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+        </button>
         {contact && (
           <Link to={`/nodes/${contact.public_key}`} className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-zinc-300 hover:bg-zinc-800" title="Node details">
             <Info className="h-3.5 w-3.5" aria-hidden="true" />
@@ -177,7 +201,29 @@ export function Thread({ conv, onBack }: { conv: ConvRef; onBack: () => void }) 
         )}
       </header>
 
+      {searching && (
+        <div className="border-b border-zinc-800 p-2">
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search messages or senders" aria-label="Search messages" autoFocus />
+        </div>
+      )}
       <div className="relative min-h-0 flex-1">
+        {needle.length >= 2 && (
+          <div className="absolute inset-0 z-10 overflow-y-auto bg-zinc-950 px-2 py-3 sm:px-4">
+            {found.error ? (
+              <ErrorBox error={found.error} title="Search failed" />
+            ) : !found.data ? (
+              <Spinner label="Searching" />
+            ) : found.data.length === 0 ? (
+              <EmptyState title="No matches" />
+            ) : (
+              <ol className="space-y-1.5" aria-label="Search results">
+                {found.data.map((m) => (
+                  <MessageItem key={m.id} m={m} idx={idx} showSender={conv.kind === 'channel'} selfName={selfName} />
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto px-2 py-3 sm:px-4" role="log" aria-label={`Messages with ${title}`} aria-live="polite">
           <div ref={sentinel} />
           {q.isLoading ? (
@@ -213,7 +259,14 @@ export function Thread({ conv, onBack }: { conv: ConvRef; onBack: () => void }) 
                           <span className="h-px flex-1 bg-zinc-800" />
                         </li>
                       )}
-                      <MessageItem m={m} idx={idx} showSender={showSender} />
+                      <MessageItem
+                        m={m}
+                        idx={idx}
+                        showSender={showSender}
+                        selfName={selfName}
+                        onReply={(name) => composer.current?.mention(name)}
+                        onResend={(text) => composer.current?.fill(text)}
+                      />
                     </Fragment>
                   )
                 })}
@@ -231,7 +284,7 @@ export function Thread({ conv, onBack }: { conv: ConvRef; onBack: () => void }) 
           </button>
         )}
       </div>
-      <Composer conv={conv} label={title} />
+      <Composer ref={composer} conv={conv} label={title} />
     </div>
   )
 }

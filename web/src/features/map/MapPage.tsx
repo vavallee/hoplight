@@ -12,8 +12,9 @@ import {
   type MapLayerMouseEvent,
 } from 'maplibre-gl'
 import type { Feature, FeatureCollection, LineString, Point } from 'geojson'
+import clsx from 'clsx'
 import { useQuery } from '@tanstack/react-query'
-import { ExternalLink, Layers, MapPinOff, Network as NetworkIcon } from 'lucide-react'
+import { ChevronDown, ExternalLink, Layers, MapPinOff, Network as NetworkIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../../api/client'
@@ -32,6 +33,7 @@ import { Spinner } from '../../components/Spinner'
 import { coord, TIME_WINDOWS, windowToMs } from '../../lib/format'
 import { NODE_COLOR, NODE_TYPES, typeNameOf } from '../../lib/nodes'
 import { LEVEL_COLOR } from '../../lib/signal'
+import { LivePackets } from '../live/LivePackets'
 import { BASEMAP_STYLE, LINK_COLOR_EXPR, LINK_WIDTH_EXPR, NODE_COLOR_EXPR, NODE_OPACITY_EXPR, NODE_RADIUS_EXPR, tileRequest } from './mapStyle'
 
 setWorkerUrl(workerUrl)
@@ -63,6 +65,8 @@ export default function MapPage() {
   const [since, setSince] = useState('168h')
   const [types, setTypes] = useState<Set<NodeTypeName>>(() => new Set(['chat', 'repeater', 'room', 'sensor', 'unknown']))
   const [showLinks, setShowLinks] = useState(false)
+  // The filters would cover half of a phone screen, so start closed there.
+  const [panelOpen, setPanelOpen] = useState(() => window.matchMedia?.('(min-width: 640px)').matches ?? true)
   const [selected, setSelected] = useState<string | null>(focus)
   const [mapError, setMapError] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -138,6 +142,18 @@ export default function MapPage() {
     }
     return { type: 'FeatureCollection', features: feats }
   }, [topoQ.data, showLinks, self, byKey, nodeFc])
+
+  // Screen position of a node for the packet animation.
+  const project = useCallback(
+    (id: string): [number, number] | null => {
+      const map = mapRef.current
+      const n = id === self?.public_key ? self : byKey.get(id)
+      if (!map || !n || !hasCoords(n.lat, n.lon)) return null
+      const p = map.project([n.lon as number, n.lat])
+      return [p.x, p.y]
+    },
+    [byKey, self],
+  )
 
   // --- map lifecycle ---------------------------------------------------------
   useEffect(() => {
@@ -343,14 +359,21 @@ export default function MapPage() {
         <div ref={containerRef} className="h-full w-full" role="region" aria-label="Map of mesh nodes" />
       </div>
 
+      <LivePackets project={project} className="bottom-3 left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2" />
+
       {/* Filter panel */}
-      <div className="absolute top-3 left-3 z-10 w-60 max-w-[calc(100%-5rem)] space-y-3 rounded-lg border border-zinc-800 bg-zinc-900/95 p-3 text-sm shadow-xl backdrop-blur">
-        <div className="flex items-center justify-between">
-          <h1 className="flex items-center gap-1.5 text-sm font-semibold text-zinc-100">
-            <Layers className="h-4 w-4 text-emerald-400" aria-hidden="true" /> Map
+      <div className={clsx('absolute top-3 left-3 z-10 max-h-[calc(100%-1.5rem)] max-w-[calc(100%-5rem)] space-y-3 overflow-y-auto rounded-lg border border-zinc-800 bg-zinc-900/95 p-3 text-sm shadow-xl backdrop-blur', panelOpen && 'w-60')}>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-sm font-semibold text-zinc-100">
+            <button type="button" onClick={() => setPanelOpen(!panelOpen)} aria-expanded={panelOpen} className="flex items-center gap-1.5">
+              <Layers className="h-4 w-4 text-emerald-400" aria-hidden="true" /> Map
+              <ChevronDown className={clsx('h-3.5 w-3.5 text-zinc-400 transition-transform', panelOpen && 'rotate-180')} aria-hidden="true" />
+            </button>
           </h1>
           {(contactsQ.isLoading || (showLinks && topoQ.isFetching)) && <Spinner size="xs" />}
         </div>
+        {panelOpen && (
+          <>
         <fieldset className="space-y-1.5">
           <legend className="mb-1 text-xs font-medium text-zinc-400">Node types</legend>
           {NODE_TYPES.map((t) => (
@@ -400,6 +423,8 @@ export default function MapPage() {
         <p className="border-t border-zinc-800 pt-2 text-xs text-zinc-400">
           Showing {nodeFc.features.length} · {located} of {total} nodes have a location
         </p>
+          </>
+        )}
       </div>
 
       {contactsQ.isSuccess && located === 0 && !(self && hasCoords(self.lat, self.lon)) && (

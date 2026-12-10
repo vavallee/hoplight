@@ -13,6 +13,8 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/vavallee/hoplight/internal/auth"
+	"github.com/vavallee/hoplight/internal/diag"
+	"github.com/vavallee/hoplight/internal/hops"
 	"github.com/vavallee/hoplight/internal/meshcore/client"
 	"github.com/vavallee/hoplight/internal/meshcore/packet"
 	"github.com/vavallee/hoplight/internal/meshcore/protocol"
@@ -47,6 +49,9 @@ type RadioAPI interface {
 
 	SendDM(ctx context.Context, key, text string, userID int64) (*store.Message, error)
 	SendChannel(ctx context.Context, channelID int64, text string, userID int64) (*store.Message, error)
+	Resolver(ctx context.Context) *hops.Resolver
+	AnnotatePackets(ctx context.Context, ps []store.Packet)
+	AttachPaths(ctx context.Context, ms ...*store.Message)
 	AddChannel(ctx context.Context, name, secretHex string) (*store.Channel, error)
 	RemoveChannel(ctx context.Context, id int64) error
 	ChannelView(c *store.Channel, reveal bool) radio.ChannelView
@@ -129,6 +134,8 @@ func (s *Server) mountMesh(r chi.Router) {
 
 	r.Get("/network/adverts", auth.Require(read, s.networkAdverts))
 	r.Get("/network/neighbours", auth.Require(read, s.networkNeighbours))
+	r.Get("/network/repeaters", auth.Require(read, s.networkRepeaters))
+	r.Get("/network/clocks", auth.Require(read, s.networkClocks))
 	r.Get("/stats/overview", auth.Require(read, s.statsOverview))
 }
 
@@ -809,6 +816,11 @@ func (s *Server) listMessages(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	refs := make([]*store.Message, len(ms))
+	for i := range ms {
+		refs[i] = &ms[i]
+	}
+	s.radio.AttachPaths(r.Context(), refs...)
 	writeJSON(w, http.StatusOK, ms)
 }
 
@@ -866,6 +878,7 @@ func (s *Server) listPackets(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.radio.AnnotatePackets(r.Context(), ps)
 	writeJSON(w, http.StatusOK, ps)
 }
 
@@ -1127,4 +1140,22 @@ func redactCommand(cmd string) string {
 		}
 	}
 	return cmd
+}
+
+func (s *Server) networkRepeaters(w http.ResponseWriter, r *http.Request) {
+	ns, err := diag.Repeaters(r.Context(), s.store, s.radio.Resolver(r.Context()), sinceParam(r, 24*time.Hour), time.Now())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, ns)
+}
+
+func (s *Server) networkClocks(w http.ResponseWriter, r *http.Request) {
+	cs, err := diag.Clocks(r.Context(), s.store, sinceParam(r, 7*24*time.Hour))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, cs)
 }

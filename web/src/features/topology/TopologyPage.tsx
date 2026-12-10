@@ -1,7 +1,7 @@
 import cytoscape, { type Core, type LayoutOptions, type NodeSingular, type EdgeSingular, type StylesheetStyle } from 'cytoscape'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ExternalLink, Maximize2, Network, RefreshCw } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../api/client'
 import { useContactIndex } from '../../api/hooks'
@@ -22,6 +22,7 @@ import { Spinner } from '../../components/Spinner'
 import { TIME_WINDOWS } from '../../lib/format'
 import { NODE_COLOR, NODE_TYPES } from '../../lib/nodes'
 import { LEVEL_COLOR } from '../../lib/signal'
+import { LivePackets } from '../live/LivePackets'
 import { buildElements, edgeId, hopLevels, UNRESOLVED_COLOR } from './graph'
 
 type LayoutName = 'cose' | 'concentric'
@@ -160,6 +161,14 @@ export default function TopologyPage() {
     cy.elements().not(keep).addClass('faded')
   }, [sel, topo])
 
+  // Screen position of a node for the packet animation.
+  const project = useCallback((id: string): [number, number] | null => {
+    const node = cyRef.current?.getElementById(id)
+    if (!node || node.empty()) return null
+    const p = node.renderedPosition()
+    return [p.x, p.y]
+  }, [])
+
   const selNode: TopoNode | undefined = sel?.kind === 'node' ? nodeById.get(sel.id) : undefined
   const selEdge: TopoEdge | undefined = sel?.kind === 'edge' ? edgeById.get(sel.id) : undefined
 
@@ -216,6 +225,8 @@ export default function TopologyPage() {
             <EmptyState title="No links inferred in this window" hint="Links are inferred from advert paths, repeater neighbour tables and traces. Widen the window or run a trace." />
           </div>
         )}
+
+        <LivePackets project={project} className="right-3 bottom-3 max-w-[calc(100%-1.5rem)]" />
 
         <Legend />
 

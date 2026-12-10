@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/vavallee/hoplight/internal/hops"
 	"github.com/vavallee/hoplight/internal/store"
 )
 
@@ -43,43 +44,13 @@ type Topology struct {
 	AmbiguousPrefixes map[string][]string `json:"ambiguous_prefixes"`
 }
 
-type resolver struct {
-	byPrefix map[string][]store.Contact // prefix(hex, lowercase) of repeaters/rooms
-	all      []store.Contact
-}
-
-func (r *resolver) resolve(prefix string) (id string, ambiguous bool, cands []string) {
-	prefix = strings.ToLower(prefix)
-	hits, cached := r.byPrefix[prefix]
-	if !cached {
-		for _, c := range r.all {
-			if (c.Type == 2 || c.Type == 3) && strings.HasPrefix(c.PublicKey, prefix) {
-				hits = append(hits, c)
-			}
-		}
-		sort.Slice(hits, func(i, j int) bool { return hits[i].LastSeen > hits[j].LastSeen })
-		r.byPrefix[prefix] = hits
-	}
-	switch len(hits) {
-	case 0:
-		return "?" + prefix, false, nil
-	case 1:
-		return hits[0].PublicKey, false, nil
-	}
-	for _, c := range hits {
-		cands = append(cands, c.PublicKey)
-	}
-	return hits[0].PublicKey, true, cands // most recently seen first
-}
-
 // BuildTopology infers the mesh graph from advert paths, neighbour tables
 // and traces since sinceMS. selfKey is the companion's public key.
-func BuildTopology(ctx context.Context, st *store.Store, selfKey, selfName string, sinceMS int64) (*Topology, error) {
+func BuildTopology(ctx context.Context, st *store.Store, res *hops.Resolver, selfKey, selfName string, sinceMS int64) (*Topology, error) {
 	contacts, err := st.ListContacts(ctx, store.ContactFilter{})
 	if err != nil {
 		return nil, err
 	}
-	res := &resolver{byPrefix: map[string][]store.Contact{}, all: contacts}
 	nodes := map[string]*TopoNode{}
 	for _, c := range contacts {
 		nodes[c.PublicKey] = &TopoNode{ID: c.PublicKey, Name: c.Name, Type: c.TypeName, Lat: c.Lat, Lon: c.Lon, LastSeen: c.LastSeen, Resolved: true}
@@ -125,12 +96,20 @@ func BuildTopology(ctx context.Context, st *store.Store, selfKey, selfName strin
 			e.Sources = append(e.Sources, source)
 		}
 	}
-	hop := func(prefix string) (string, bool) {
-		id, amb, cands := res.resolve(prefix)
-		if amb {
-			ambiguous[prefix] = cands
+	// vertex turns a resolved hop into a node id.
+	vertex := func(h store.PathHop) (string, bool) {
+		if h.Key == "" {
+			return "?" + h.Hash, false
 		}
-		return id, amb
+		if len(h.Candidates) == 0 {
+			return h.Key, false
+		}
+		keys := make([]string, len(h.Candidates))
+		for i, c := range h.Candidates {
+			keys[i] = c.Key
+		}
+		ambiguous[h.Hash] = keys
+		return h.Key, true
 	}
 
 	// Advert paths: origin -> h1 -> ... -> hn -> self.
@@ -139,13 +118,10 @@ func BuildTopology(ctx context.Context, st *store.Store, selfKey, selfName strin
 		return nil, err
 	}
 	for _, o := range obs {
-		var hops []string
-		if o.Path != "" {
-			hops = strings.Split(o.Path, ",")
-		}
+		path := res.Path(store.SplitPath(o.Path, o.PathLen), o.PublicKey)
 		prev, prevAmb := strings.ToLower(o.PublicKey), false
-		for _, h := range hops {
-			id, amb := hop(h)
+		for _, h := range path {
+			id, amb := vertex(h)
 			add(prev, id, "advert", o.HeardAt, nil, amb || prevAmb)
 			if n := nodes[id]; n != nil {
 				n.Relayed++
@@ -155,7 +131,7 @@ func BuildTopology(ctx context.Context, st *store.Store, selfKey, selfName strin
 		if selfKey != "" {
 			src := "advert"
 			var snr *float64
-			if len(hops) == 0 {
+			if len(path) == 0 {
 				src, snr = "direct", o.SNR
 			}
 			add(prev, selfKey, src, o.HeardAt, snr, prevAmb)
@@ -174,7 +150,7 @@ func BuildTopology(ctx context.Context, st *store.Store, selfKey, selfName strin
 		id := n.Neighbor
 		amb := false
 		if len(id) < 64 {
-			id, amb = hop(id)
+			id, amb = vertex(res.Neighbour(id, n.RepeaterKey))
 		}
 		add(n.RepeaterKey, id, "neighbor", n.TS, n.SNR, amb)
 	}
@@ -189,8 +165,8 @@ func BuildTopology(ctx context.Context, st *store.Store, selfKey, selfName strin
 			continue
 		}
 		prev, prevAmb := selfKey, false
-		for i, h := range t.Path {
-			id, amb := hop(h)
+		for i, h := range res.Path(t.Path, "") {
+			id, amb := vertex(h)
 			var snr *float64
 			if i < len(t.SNRs) {
 				v := t.SNRs[i]

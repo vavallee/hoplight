@@ -135,7 +135,7 @@ func (s *Server) topology(w http.ResponseWriter, r *http.Request) {
 	if st.Self != nil {
 		key, name = st.Self.PublicKeyHex, st.Self.Name
 	}
-	t, err := diag.BuildTopology(r.Context(), s.store, key, name, sinceParam(r, 24*time.Hour))
+	t, err := diag.BuildTopology(r.Context(), s.store, s.radio.Resolver(r.Context()), key, name, sinceParam(r, 24*time.Hour))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

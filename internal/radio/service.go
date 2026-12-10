@@ -14,6 +14,7 @@ import (
 
 	"github.com/vavallee/hoplight/internal/config"
 	"github.com/vavallee/hoplight/internal/events"
+	"github.com/vavallee/hoplight/internal/hops"
 	"github.com/vavallee/hoplight/internal/meshcore/client"
 	"github.com/vavallee/hoplight/internal/meshcore/packet"
 	"github.com/vavallee/hoplight/internal/meshcore/protocol"
@@ -49,6 +50,10 @@ type Dialer func(ctx context.Context) (transport.Conn, error)
 
 // Service manages the radio.
 type Service struct {
+	resolverMu sync.Mutex
+	resolver   *hops.Resolver
+	resolverAt time.Time
+
 	cfg   config.RadioConfig
 	store *store.Store
 	bus   *events.Bus

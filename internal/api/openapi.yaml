@@ -668,6 +668,26 @@ paths:
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
         default: {$ref: "#/components/responses/Error"}
+  /network/repeaters:
+    get:
+      tags: [network]
+      summary: "Relay activity and last-hop signal per node"
+      x-permission: "read"
+      parameters:
+        - {name: since, in: query, schema: {type: string}, description: "Window, e.g. 24h"}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /network/clocks:
+    get:
+      tags: [network]
+      summary: "Clock error per node, from advert timestamps"
+      x-permission: "read"
+      parameters:
+        - {name: since, in: query, schema: {type: string}, description: "Window, e.g. 24h"}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
   /stats/overview:
     get:
       tags: [network]

@@ -40,6 +40,8 @@ export const qk = {
   topology: (since: string) => ['network', 'topology', since] as const,
   networkAdverts: (since: string) => ['network', 'adverts', since] as const,
   networkNeighbours: ['network', 'neighbours'] as const,
+  repeaterActivity: (since: string) => ['network', 'repeaters', since] as const,
+  nodeClocks: (since: string) => ['network', 'clocks', since] as const,
 
   users: ['admin', 'users'] as const,
   audit: (action: string) => ['admin', 'audit', action] as const,

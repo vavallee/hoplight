@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { SendHorizontal } from 'lucide-react'
-import { useState, type KeyboardEvent } from 'react'
+import { useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from 'react'
 import { api } from '../../api/client'
 import { useRadio } from '../../api/hooks'
 import type { Message } from '../../api/types'
@@ -13,7 +13,15 @@ import { useToast } from '../../components/Toast'
 import { composerLimit, utf8ByteLength } from '../../lib/bytes'
 import type { ConvRef } from './conv'
 
-export function Composer({ conv, label }: { conv: ConvRef; label: string }) {
+export interface ComposerHandle {
+  /** Put "@[name] " at the start of the draft. */
+  mention: (name: string) => void
+  /** Replace the draft. */
+  fill: (text: string) => void
+}
+
+export function Composer({ conv, label, ref }: { conv: ConvRef; label: string; ref?: Ref<ComposerHandle> }) {
+  const input = useRef<HTMLTextAreaElement>(null)
   const qc = useQueryClient()
   const toast = useToast()
   const { can } = useAuth()
@@ -25,6 +33,22 @@ export function Composer({ conv, label }: { conv: ConvRef; label: string }) {
   const over = used > limit
   const allowed = can('messages:send')
   const connected = radio?.state.state === 'connected'
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      mention: (name) => {
+        const tag = `@[${name}] `
+        setText((t) => (t.startsWith(tag) ? t : tag + t))
+        input.current?.focus()
+      },
+      fill: (t) => {
+        setText(t)
+        input.current?.focus()
+      },
+    }),
+    [],
+  )
 
   const send = useMutation({
     mutationFn: (t: string) => (conv.kind === 'dm' ? api.sendDM(conv.id, t) : api.sendChannel(Number(conv.id), t)),
@@ -55,6 +79,7 @@ export function Composer({ conv, label }: { conv: ConvRef; label: string }) {
       <div className="flex items-end gap-2">
         <div className="relative min-w-0 flex-1">
           <textarea
+            ref={input}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKey}

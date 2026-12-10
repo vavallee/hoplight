@@ -41,6 +41,83 @@
   }
 }
 
+/* Grid items and fieldsets default to being at least as wide as their widest
+ * content, which pushes whole pages sideways on a phone. */
+@layer base {
+  .grid > *,
+  fieldset {
+    min-width: 0;
+  }
+}
+
+/* Tables become one block per row on narrow screens, each cell labelled with
+ * its column heading. In the components layer, so utilities such as `hidden`
+ * on a cell still apply. */
+@layer components {
+  @media (max-width: 639px) {
+    table.stack,
+    table.stack thead,
+    table.stack tbody {
+      display: block;
+    }
+    /* Only sortable headings stay, as a row of sort buttons. */
+    table.stack thead tr {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    table.stack thead th:not(:has(button)) {
+      display: none;
+    }
+    table.stack thead th {
+      border: 0;
+    }
+    table.stack tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.375rem 0.75rem;
+      padding: 0.625rem 0.75rem;
+      border-bottom: 1px solid var(--color-zinc-800);
+    }
+    table.stack tbody td {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 0;
+      max-width: none;
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    table.stack tbody td[colspan] {
+      grid-column: 1 / -1;
+    }
+    table.stack tbody td[data-label]::before {
+      content: attr(data-label);
+      color: var(--color-zinc-500);
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+  }
+}
+
+/* Outside the layers, to override the column utilities cells carry. */
+@media (max-width: 639px) {
+  table.stack thead th,
+  table.stack tbody td {
+    border: 0;
+  }
+  table.stack tbody td {
+    width: auto;
+    padding: 0;
+    text-align: left;
+  }
+  /* An unlabelled leading control (a favourite star) goes last, so the name leads. */
+  table.stack tbody td:first-child:not([data-label], [colspan]) {
+    order: 1;
+  }
+}
+
 /* MapLibre controls in the dark palette. */
 .maplibregl-ctrl-group {
   background: var(--color-zinc-900) !important;

@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
-import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react'
+import { useLayoutEffect, useRef, type HTMLAttributes, type ReactNode, type TdHTMLAttributes, type ThHTMLAttributes } from 'react'
 
 /**
  * Table primitives with a sticky header. Wrap in <TableContainer> which owns
@@ -14,9 +14,30 @@ export function TableContainer({ children, className, maxHeight, label }: { chil
   )
 }
 
+/** Copy each column heading onto its cells, for the stacked narrow layout. */
+function labelCells(table: HTMLTableElement | null) {
+  if (!table) return
+  const heads = [...table.querySelectorAll('thead th')].map((th) => {
+    // A heading only for screen readers names a column that needs no label.
+    const hidden = th.querySelector('.sr-only')?.textContent ?? ''
+    return (th.textContent ?? '').replace(hidden, '').trim()
+  })
+  for (const row of table.querySelectorAll('tbody tr')) {
+    ;[...row.children].forEach((cell, i) => {
+      // A cell spanning the row (a message such as "no results") gets none.
+      const label = cell.getAttribute('colspan') ? '' : heads[i]
+      if (label) cell.setAttribute('data-label', label)
+      else cell.removeAttribute('data-label')
+    })
+  }
+}
+
 export function Table({ children, className, ...rest }: HTMLAttributes<HTMLTableElement>) {
+  const ref = useRef<HTMLTableElement>(null)
+  // Rows can change without this component re-rendering with new props.
+  useLayoutEffect(() => labelCells(ref.current))
   return (
-    <table className={clsx('w-full border-separate border-spacing-0 text-left text-sm', className)} {...rest}>
+    <table ref={ref} className={clsx('stack w-full border-separate border-spacing-0 text-left text-sm', className)} {...rest}>
       {children}
     </table>
   )

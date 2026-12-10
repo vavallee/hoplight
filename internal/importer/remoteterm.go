@@ -224,6 +224,12 @@ func importMessages(ctx context.Context, src *sql.DB, st *store.Store, chans map
 		if err != nil {
 			return err
 		}
+		// Also on a re-run, so earlier imports gain the paths they dropped.
+		if len(ps) > 0 {
+			if err := st.SetImportedPaths(ctx, fmt.Sprintf("import:remoteterm:%d", id), paths); err != nil {
+				return err
+			}
+		}
 		if !isNew {
 			res.Duplicates++
 			continue

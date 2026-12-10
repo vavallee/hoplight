@@ -8,125 +8,22 @@ import { useContactIndex, useWsStatus, type ContactIndex } from '../../api/hooks
 import { qk } from '../../api/queryKeys'
 import type { Packet, PacketEvent } from '../../api/types'
 import { LIVE_FEED_MAX } from '../../api/wsCache'
-import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorBox } from '../../components/ErrorBox'
 import { Checkbox, Input } from '../../components/Field'
 import { PageHeader } from '../../components/PageHeader'
-import { RssiPill, SnrPill } from '../../components/SignalPill'
 import { LoadingBlock } from '../../components/Spinner'
-import { Table, TableContainer, TBody, Td, Th, THead, Tr } from '../../components/Table'
 import { Tabs } from '../../components/Tabs'
-import { absoluteTime, clockTime } from '../../lib/format'
-import { PAYLOAD_TYPES, ROUTE_NAMES, payloadTypeName, splitHops } from '../../lib/nodes'
+import { PAYLOAD_TYPES } from '../../lib/nodes'
 import { DecodeTool } from './DecodeTool'
+import { matchesFilters, NO_FILTERS, type PacketFilters } from './grouping'
 import { PacketDrawer } from './PacketDrawer'
+import { PacketList } from './PacketList'
 
 type Mode = 'live' | 'history' | 'decode'
 const HISTORY_PAGE = 200
-
-const TYPE_TONE: Record<string, 'emerald' | 'sky' | 'violet' | 'amber' | 'red' | 'neutral'> = {
-  ADVERT: 'emerald',
-  TXT_MSG: 'sky',
-  GRP_TXT: 'violet',
-  GRP_DATA: 'violet',
-  ACK: 'neutral',
-  PATH: 'amber',
-  TRACE: 'amber',
-  REQ: 'sky',
-  RESPONSE: 'sky',
-  ANON_REQ: 'sky',
-  CONTROL: 'amber',
-  UNPARSEABLE: 'red',
-}
-
-function routeShort(r: number): string {
-  const n = ROUTE_NAMES[r] ?? '?'
-  return n.replace('TRANSPORT_', 'T-')
-}
-
-function HopsCell({ path, idx }: { path: string; idx: ContactIndex }) {
-  const hops = splitHops(path)
-  if (hops.length === 0) return <span className="text-xs text-zinc-600">—</span>
-  return (
-    <span className="inline-flex max-w-64 flex-wrap items-center gap-x-1 font-mono text-[11px]" title={hops.map((h) => `${h} ${idx.label(h) !== h ? `(${idx.label(h)})` : ''}`).join(' → ')}>
-      {hops.map((h, i) => {
-        const c = idx.resolve(h)
-        const amb = !c && idx.matches(h).length > 1
-        return (
-          <span key={i} className="inline-flex items-center gap-1">
-            {i > 0 && <span className="text-zinc-600">›</span>}
-            <span className={clsx(c ? 'text-zinc-200' : amb ? 'text-amber-300' : 'text-zinc-500')}>{c ? c.name || h : h}</span>
-          </span>
-        )
-      })}
-    </span>
-  )
-}
-
-function PacketTable({ rows, idx, onOpen, selectedId, label }: { rows: Packet[]; idx: ContactIndex; onOpen: (p: Packet) => void; selectedId?: number; label: string }) {
-  return (
-    <TableContainer label={label} maxHeight="calc(100dvh - 17rem)" className="min-h-64">
-      <Table className="text-xs">
-        <THead>
-          <tr>
-            <Th>Time</Th>
-            <Th>Type</Th>
-            <Th>Route</Th>
-            <Th>Hops</Th>
-            <Th>SNR / RSSI</Th>
-            <Th className="hidden lg:table-cell">Hash</Th>
-            <Th>Summary</Th>
-            <Th className="hidden md:table-cell">Flags</Th>
-          </tr>
-        </THead>
-        <TBody>
-          {rows.map((p) => {
-            const tname = payloadTypeName(p.payload_type)
-            return (
-              <Tr key={`${p.id}-${p.received_at}`} onClick={() => onOpen(p)} selected={p.id === selectedId} aria-label={`${tname} packet ${p.hash}`}>
-                <Td className="font-mono whitespace-nowrap text-zinc-400" title={absoluteTime(p.received_at)}>
-                  {clockTime(p.received_at)}
-                </Td>
-                <Td>
-                  <Badge tone={TYPE_TONE[tname] ?? 'neutral'}>{tname}</Badge>
-                </Td>
-                <Td className="font-mono whitespace-nowrap text-zinc-400" title={ROUTE_NAMES[p.route_type]}>
-                  {routeShort(p.route_type)}
-                </Td>
-                <Td>
-                  <HopsCell path={p.path} idx={idx} />
-                </Td>
-                <Td className="whitespace-nowrap">
-                  <span className="inline-flex gap-1">
-                    <SnrPill snr={p.snr} />
-                    <span className="hidden xl:inline">
-                      <RssiPill rssi={p.rssi} />
-                    </span>
-                  </span>
-                </Td>
-                <Td className="hidden font-mono text-zinc-400 lg:table-cell">{p.hash}</Td>
-                <Td className="max-w-md">
-                  <span className="line-clamp-2 break-words text-zinc-200" title={p.summary}>
-                    {p.summary || <span className="text-zinc-600">—</span>}
-                  </span>
-                </Td>
-                <Td className="hidden md:table-cell">
-                  <span className="inline-flex gap-1">
-                    {p.decrypted && <Badge tone="emerald" title="Decrypted">dec</Badge>}
-                    {p.duplicate && <Badge tone="amber" title="Duplicate (heard again via another path)">dup</Badge>}
-                  </span>
-                </Td>
-              </Tr>
-            )
-          })}
-        </TBody>
-      </Table>
-    </TableContainer>
-  )
-}
 
 function TypeFilter({ selected, onChange }: { selected: Set<number>; onChange: (s: Set<number>) => void }) {
   return (
@@ -177,7 +74,17 @@ function useLiveFeed(): PacketEvent[] {
   return data
 }
 
-function LiveView({ idx, types, hash, hideDup, onOpen, selectedId }: { idx: ContactIndex; types: Set<number>; hash: string; hideDup: boolean; onOpen: (p: Packet) => void; selectedId?: number }) {
+interface ViewProps {
+  idx: ContactIndex
+  types: Set<number>
+  hash: string
+  grouped: boolean
+  filters: PacketFilters
+  onOpen: (p: Packet) => void
+  selectedId?: number
+}
+
+function LiveView({ idx, types, hash, grouped, filters, onOpen, selectedId }: ViewProps) {
   const qc = useQueryClient()
   const live = useLiveFeed()
   const ws = useWsStatus()
@@ -189,8 +96,8 @@ function LiveView({ idx, types, hash, hideDup, onOpen, selectedId }: { idx: Cont
   const buffered = paused ? (anchorIdx >= 0 ? anchorIdx : live.length) : 0
   const filtered = useMemo(() => {
     const h = hash.trim().toUpperCase()
-    return rows.filter((p) => (!types.size || types.has(p.payload_type)) && (!h || p.hash.includes(h)) && (!hideDup || !p.duplicate))
-  }, [rows, types, hash, hideDup])
+    return rows.filter((p) => (!types.size || types.has(p.payload_type)) && (!h || p.hash.includes(h)) && matchesFilters(p, filters, idx.byKey.get(p.origin ?? '')?.name))
+  }, [rows, types, hash, filters, idx])
 
   return (
     <Card
@@ -232,16 +139,16 @@ function LiveView({ idx, types, hash, hideDup, onOpen, selectedId }: { idx: Cont
         <EmptyState
           icon={<Activity className="h-8 w-8" />}
           title={rows.length ? 'No packets match the filters' : 'Waiting for packets'}
-          hint={rows.length ? 'Clear the type or hash filter.' : ws.status === 'open' ? 'Packets appear here as the radio hears them. Use History for stored packets.' : 'Live updates are not connected.'}
+          hint={rows.length ? 'Clear the filters.' : ws.status === 'open' ? 'Packets appear here as the radio hears them. Use History for stored packets.' : 'Live updates are not connected.'}
         />
       ) : (
-        <PacketTable rows={filtered} idx={idx} onOpen={onOpen} selectedId={selectedId} label="Live packet feed" />
+        <PacketList packets={filtered} grouped={grouped} idx={idx} onOpen={onOpen} selectedId={selectedId} label="Live packet feed" />
       )}
     </Card>
   )
 }
 
-function HistoryView({ idx, types, hash, hideDup, undecrypted, onOpen, selectedId }: { idx: ContactIndex; types: Set<number>; hash: string; hideDup: boolean; undecrypted: boolean; onOpen: (p: Packet) => void; selectedId?: number }) {
+function HistoryView({ idx, types, hash, grouped, filters, undecrypted, onOpen, selectedId }: ViewProps & { undecrypted: boolean }) {
   const h = hash.trim().toUpperCase()
   // The API matches the full 16-char hash exactly; shorter input filters the
   // loaded pages client-side.
@@ -256,8 +163,8 @@ function HistoryView({ idx, types, hash, hideDup, undecrypted, onOpen, selectedI
   })
   const rows = useMemo(() => {
     const all = q.data?.pages.flat() ?? []
-    return all.filter((p) => (!h || exactHash || p.hash.includes(h)) && (!hideDup || !p.duplicate))
-  }, [q.data, h, exactHash, hideDup])
+    return all.filter((p) => (!h || exactHash || p.hash.includes(h)) && matchesFilters(p, filters, idx.byKey.get(p.origin ?? '')?.name))
+  }, [q.data, h, exactHash, filters, idx])
 
   return (
     <Card
@@ -280,7 +187,7 @@ function HistoryView({ idx, types, hash, hideDup, undecrypted, onOpen, selectedI
         <EmptyState icon={<Activity className="h-8 w-8" />} title="No stored packets match" hint="Packets older than the retention window are purged." />
       ) : (
         <>
-          <PacketTable rows={rows} idx={idx} onOpen={onOpen} selectedId={selectedId} label="Stored packets" />
+          <PacketList packets={rows} grouped={grouped} idx={idx} onOpen={onOpen} selectedId={selectedId} label="Stored packets" />
           <div className="flex justify-center border-t border-zinc-800 p-2">
             {q.hasNextPage ? (
               <Button size="sm" onClick={() => void q.fetchNextPage()} loading={q.isFetchingNextPage}>
@@ -302,7 +209,9 @@ export default function PacketsPage() {
   const idx = useContactIndex()
   const [types, setTypes] = useState<Set<number>>(new Set())
   const [hash, setHash] = useState(params.get('hash') ?? '')
-  const [hideDup, setHideDup] = useState(false)
+  const [grouped, setGrouped] = useState(true)
+  const [filters, setFilters] = useState<PacketFilters>(NO_FILTERS)
+  const filter = (k: keyof PacketFilters) => (e: { target: { value: string } }) => setFilters((f) => ({ ...f, [k]: e.target.value }))
   const [undecrypted, setUndecrypted] = useState(false)
   const [open, setOpen] = useState<Packet | null>(null)
 
@@ -327,19 +236,25 @@ export default function PacketsPage() {
       />
       {mode !== 'decode' && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2">
-          <div className="relative w-52">
+          <div className="relative w-full sm:w-52">
             <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
             <Input value={hash} onChange={(e) => setHash(e.target.value)} placeholder="Search by hash" aria-label="Search by packet hash" className="pl-7 font-mono text-xs" spellCheck={false} />
           </div>
           <TypeFilter selected={types} onChange={setTypes} />
           <div className="flex items-center gap-4">
-            <Checkbox label="Hide duplicates" checked={hideDup} onChange={setHideDup} />
+            <Checkbox label="Group copies" checked={grouped} onChange={setGrouped} />
             {mode === 'history' && <Checkbox label="Undecrypted only" checked={undecrypted} onChange={setUndecrypted} />}
+          </div>
+          <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto">
+            <Input value={filters.node} onChange={filter('node')} placeholder="Through node" aria-label="Filter by node on the path" className="col-span-3 text-xs sm:w-40" />
+            <Input value={filters.minHops} onChange={filter('minHops')} placeholder="Min hops" aria-label="Minimum hops" inputMode="numeric" className="text-xs sm:w-24" />
+            <Input value={filters.maxHops} onChange={filter('maxHops')} placeholder="Max hops" aria-label="Maximum hops" inputMode="numeric" className="text-xs sm:w-24" />
+            <Input value={filters.minSnr} onChange={filter('minSnr')} placeholder="Min SNR" aria-label="Minimum signal-to-noise ratio" inputMode="decimal" className="text-xs sm:w-24" />
           </div>
         </div>
       )}
-      {mode === 'live' && <LiveView idx={idx} types={types} hash={hash} hideDup={hideDup} onOpen={setOpen} selectedId={open?.id} />}
-      {mode === 'history' && <HistoryView idx={idx} types={types} hash={hash} hideDup={hideDup} undecrypted={undecrypted} onOpen={setOpen} selectedId={open?.id} />}
+      {mode === 'live' && <LiveView idx={idx} types={types} hash={hash} grouped={grouped} filters={filters} onOpen={setOpen} selectedId={open?.id} />}
+      {mode === 'history' && <HistoryView idx={idx} types={types} hash={hash} grouped={grouped} filters={filters} undecrypted={undecrypted} onOpen={setOpen} selectedId={open?.id} />}
       {mode === 'decode' && <DecodeTool />}
       <PacketDrawer packet={open} onClose={() => setOpen(null)} />
     </div>

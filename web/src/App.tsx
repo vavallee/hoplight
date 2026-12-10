@@ -14,6 +14,7 @@ const LoginPage = page(() => import('./features/login/LoginPage'))
 const OverviewPage = page(() => import('./features/overview/OverviewPage'))
 const MapPage = page(() => import('./features/map/MapPage'))
 const TopologyPage = page(() => import('./features/topology/TopologyPage'))
+const HealthPage = page(() => import('./features/health/HealthPage'))
 const NodesPage = page(() => import('./features/nodes/NodesPage'))
 const NodeDetailPage = page(() => import('./features/nodes/NodeDetailPage'))
 const MessagesPage = page(() => import('./features/messages/MessagesPage'))
@@ -60,6 +61,7 @@ export function App() {
                     <Route index element={<OverviewPage />} />
                     <Route path="map" element={<MapPage />} />
                     <Route path="topology" element={<TopologyPage />} />
+                    <Route path="health" element={<HealthPage />} />
                     <Route path="nodes" element={<NodesPage />} />
                     <Route path="nodes/:key" element={<NodeDetailPage />} />
                     <Route path="nodes/:key/:tab" element={<NodeDetailPage />} />

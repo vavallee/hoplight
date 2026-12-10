@@ -3,8 +3,6 @@ package diag
 import (
 	"testing"
 	"time"
-
-	"github.com/vavallee/hoplight/internal/store"
 )
 
 func TestParseNeighbors(t *testing.T) {
@@ -64,30 +62,5 @@ func TestStatusDeltas(t *testing.T) {
 	d := statusDeltas(map[string]any{"packets_recv": 10.0, "ts": 1.0, "x": "y"}, map[string]any{"packets_recv": 25.0, "ts": 9.0})
 	if len(d) != 1 || d["packets_recv"] != 15 {
 		t.Fatalf("%v", d)
-	}
-}
-
-// Looking a prefix up twice must work whether it matches none, one or several
-// repeaters.
-func TestResolverRepeatedLookups(t *testing.T) {
-	r := &resolver{byPrefix: map[string][]store.Contact{}, all: []store.Contact{
-		{PublicKey: "aa11", Type: 2, LastSeen: 1},
-		{PublicKey: "aa22", Type: 2, LastSeen: 2},
-		{PublicKey: "bb33", Type: 3},
-		{PublicKey: "cc44", Type: 1},
-	}}
-	for i := 0; i < 2; i++ {
-		if id, amb, _ := r.resolve("FF"); id != "?ff" || amb {
-			t.Fatalf("unknown: %s %v", id, amb)
-		}
-		if id, amb, _ := r.resolve("cc"); id != "?cc" || amb {
-			t.Fatalf("chat nodes do not relay: %s %v", id, amb)
-		}
-		if id, amb, _ := r.resolve("bb"); id != "bb33" || amb {
-			t.Fatalf("unique: %s %v", id, amb)
-		}
-		if id, amb, c := r.resolve("aa"); id != "aa22" || !amb || len(c) != 2 {
-			t.Fatalf("ambiguous: %s %v %v", id, amb, c)
-		}
 	}
 }

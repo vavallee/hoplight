@@ -613,7 +613,7 @@ func (s *Service) SendDM(ctx context.Context, key, text string, userID int64) (*
 	if err != nil {
 		return nil, err
 	}
-	s.bus.Publish(events.MessageNew, stored)
+	s.publishMessage(ctx, events.MessageNew, stored)
 	go s.deliverDM(context.WithoutCancel(ctx), cli, stored.ID, pub, ts, text)
 	return stored, nil
 }
@@ -643,7 +643,7 @@ func (s *Service) deliverDM(ctx context.Context, cli *client.Client, id int64, p
 	update := func(status string, ack *uint32, attempt int) {
 		_ = s.store.UpdateMessageStatus(ctx, id, status, ack, attempt)
 		if m, err := s.store.MessageByID(ctx, id); err == nil {
-			s.bus.Publish(events.MessageUpdated, m)
+			s.publishMessage(ctx, events.MessageUpdated, m)
 		}
 	}
 	for attempt := 0; attempt < maxAttempts; attempt++ {
@@ -733,7 +733,7 @@ func (s *Service) SendChannel(ctx context.Context, channelID int64, text string,
 	if err != nil {
 		return nil, err
 	}
-	s.bus.Publish(events.MessageNew, stored)
+	s.publishMessage(ctx, events.MessageNew, stored)
 	return stored, nil
 }
 

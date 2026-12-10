@@ -331,6 +331,8 @@ type TraceResult struct {
 	SNRs       []float64 `json:"snrs"`
 	DurationMS int64     `json:"duration_ms"`
 	Error      string    `json:"error,omitempty"`
+	// Resolved names the node each hop most likely is.
+	Resolved []store.PathHop `json:"resolved,omitempty"`
 }
 
 // Trace sends a TRACE packet along hops (hex prefixes of hashSize bytes;
@@ -372,6 +374,7 @@ func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID
 	if id, err := s.store.InsertTrace(ctx, rec); err == nil {
 		res.ID = id
 	}
+	res.Resolved = s.Resolver(ctx).Path(norm, "")
 	s.bus.Publish(events.TraceResult, res)
 	if err != nil && !errors.Is(err, client.ErrNoReply) {
 		return res, err

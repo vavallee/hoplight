@@ -202,10 +202,23 @@ func (s *Service) ingestDM(ctx context.Context, m *protocol.ContactMsg) {
 		s.log.Error("store dm", "err", err)
 		return
 	}
+	// A nil path length means the message arrived by direct routing.
+	hops := pathLenPtr(m.PathLen)
 	if isNew {
-		s.bus.Publish(events.MessageNew, stored)
+		if self := s.State().Self; self != nil && hops != nil && len(key) >= 2 {
+			since := time.Now().Add(-time.Minute).UnixMilli()
+			if err := s.store.LinkDMPacket(ctx, stored.ID, key[:2], self.PublicKeyHex[:2], *hops, since); err != nil {
+				s.log.Warn("link dm packet", "err", err)
+			}
+		}
+		s.publishMessage(ctx, events.MessageNew, stored)
 	}
-	_ = s.store.TouchContactHeard(ctx, key, m.SNR, nil, pathLenPtr(m.PathLen))
+	// The reading is the sender's own only if no repeater relayed it.
+	snr := m.SNR
+	if hops == nil || *hops != 0 {
+		snr = nil
+	}
+	_ = s.store.TouchContactHeard(ctx, key, snr, nil, hops)
 }
 
 func (s *Service) ingestChannelMsg(ctx context.Context, m *protocol.ChannelMsg) {
@@ -235,11 +248,11 @@ func (s *Service) storeChannelMessage(ctx context.Context, ch *store.Channel, se
 		return nil, false
 	}
 	if isNew {
-		s.bus.Publish(events.MessageNew, stored)
+		s.publishMessage(ctx, events.MessageNew, stored)
 	} else {
 		// Another copy (relayed via a different path, or our own message
 		// echoed back by a repeater): surface the updated heard count.
-		s.bus.Publish(events.MessageUpdated, stored)
+		s.publishMessage(ctx, events.MessageUpdated, stored)
 	}
 	return stored, isNew
 }
@@ -265,6 +278,9 @@ func (s *Service) ingestPacket(ctx context.Context, raw []byte, snr *float64, rs
 	rec.Summary = d.summary
 	rec.SrcHash, rec.DstHash = d.src, d.dst
 	rec.Decrypted = d.decrypted
+	if p.Type == packet.TypeTxtMsg {
+		d.messageID = s.dmForPacket(ctx, p.Hash, d.src, d.dst, at)
+	}
 	rec.MessageID = d.messageID
 	id, dup, err := s.store.InsertPacket(ctx, rec)
 	if err != nil {
@@ -276,7 +292,14 @@ func (s *Service) ingestPacket(ctx context.Context, raw []byte, snr *float64, rs
 	rec.ID = id
 	rec.Duplicate = dup
 	rec.RawHex = hex.EncodeToString(raw)
+	s.annotate(s.Resolver(ctx), rec)
 	s.bus.Publish(events.PacketRx, PacketEvent{Packet: rec, Route: packet.RouteName(p.Route), Type: packet.TypeName(p.Type), Hops: p.PathHex(), HashSize: p.PathHashSize, Detail: d.detail})
+	// The message was published before this copy was stored.
+	if d.messageID != nil {
+		if m, err := s.store.MessageByID(ctx, *d.messageID); err == nil {
+			s.publishMessage(ctx, events.MessageUpdated, m)
+		}
+	}
 }
 
 // PacketEvent is the payload of events.PacketRx.
@@ -323,7 +346,12 @@ func (s *Service) decode(ctx context.Context, p *packet.Packet, snr *float64, rs
 		d.decrypted = true
 		d.summary = fmt.Sprintf("ADVERT %s (%s)", a.Name, protocol.AdvTypeName(byte(a.NodeType))) //nolint:gosec
 		hops := p.PathHops
-		c, isNew, err := s.store.AdvertSeen(ctx, a.PublicKey, a.Name, a.NodeType, int64(a.Timestamp), a.Lat, a.Lon, snr, rssi, hops)
+		// A relayed advert's reading belongs to the last repeater.
+		ownSNR, ownRSSI := snr, rssi
+		if hops > 0 {
+			ownSNR, ownRSSI = nil, nil
+		}
+		c, isNew, err := s.store.AdvertSeen(ctx, a.PublicKey, a.Name, a.NodeType, int64(a.Timestamp), a.Lat, a.Lon, ownSNR, ownRSSI, hops)
 		if err == nil {
 			s.bus.Publish(events.ContactUpserted, c)
 			if isNew {
@@ -426,6 +454,6 @@ func (s *Service) lateAck(ctx context.Context, sc *protocol.SendConfirmed) {
 	}
 	_ = s.store.UpdateMessageStatus(ctx, id, "delivered", nil, m.Attempt)
 	if m, err = s.store.MessageByID(ctx, id); err == nil {
-		s.bus.Publish(events.MessageUpdated, m)
+		s.publishMessage(ctx, events.MessageUpdated, m)
 	}
 }
