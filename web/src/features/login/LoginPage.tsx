@@ -1,7 +1,7 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { LogIn, Radio } from 'lucide-react'
+import { LogIn } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
@@ -47,7 +47,7 @@ export default function LoginPage() {
     <div className="flex min-h-dvh items-center justify-center bg-zinc-950 p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2 text-zinc-100">
-          <Radio className="h-7 w-7 text-emerald-400" aria-hidden="true" />
+          <img src="/favicon.svg" alt="" className="h-9 w-9" />
           <span className="text-xl font-semibold">HopLight</span>
         </div>
         <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-5">

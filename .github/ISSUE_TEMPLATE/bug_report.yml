@@ -1,0 +1,43 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Remove channel keys, passwords, tokens and private keys from anything you paste.
+  - type: textarea
+    id: current
+    attributes:
+      label: What happens
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Image tag or commit.
+    validations:
+      required: true
+  - type: input
+    id: radio
+    attributes:
+      label: Radio
+      description: Device, firmware version, and WiFi or USB.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Set HOPLIGHT_LOG_LEVEL=debug, reproduce, and paste the relevant lines.
+      render: text

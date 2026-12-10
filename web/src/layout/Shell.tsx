@@ -20,7 +20,6 @@ import {
   User as UserIcon,
   Users,
   X,
-  Radio,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
@@ -266,7 +265,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Menu className="h-5 w-5" />
         </button>
         <Link to="/" className="flex items-center gap-2 pr-2 font-semibold text-zinc-100" aria-label="HopLight home">
-          <Radio className="h-5 w-5 text-emerald-400" aria-hidden="true" />
+          <img src="/favicon.svg" alt="" className="h-6 w-6" />
           <span className="hidden sm:inline">HopLight</span>
         </Link>
         <div className="min-w-0 flex-1">

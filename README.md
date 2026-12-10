@@ -1,31 +1,41 @@
-# HopLight
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vavallee/hoplight/main/.github/assets/wordmark-dark.svg">
+    <img src="https://raw.githubusercontent.com/vavallee/hoplight/main/.github/assets/wordmark-light.svg" alt="HopLight" width="420">
+  </picture>
+</h1>
 
-A self-hosted network console for [MeshCore](https://github.com/meshcore-dev/MeshCore) LoRa meshes.
+<p align="center">
+  <strong>See your MeshCore mesh, message over it, and find out why a packet did not make it. One container.</strong><br>
+  HopLight connects to a MeshCore companion radio over WiFi or USB, shows what it hears, and gives you the tools to manage and troubleshoot the mesh around it from a browser.
+</p>
 
-HopLight connects to a MeshCore **companion radio** over TCP (WiFi firmware) or USB serial. It shows what your node hears and lets you manage, visualise and troubleshoot the mesh around it from a browser. It covers what [Remote Terminal for MeshCore](https://github.com/jkingsman/Remote-Terminal-for-MeshCore) does, rebuilt around network operations: where the links are, how good they are, and why a message didn't make it.
+<p align="center">
+  <a href="https://github.com/vavallee/hoplight/actions/workflows/ci.yml"><img src="https://github.com/vavallee/hoplight/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/vavallee/hoplight/pkgs/container/hoplight"><img src="https://img.shields.io/badge/image-ghcr.io-2496ED?logo=docker&logoColor=white" alt="Container image" /></a>
+  <a href="https://github.com/vavallee/hoplight/blob/main/LICENSE"><img src="https://img.shields.io/github/license/vavallee/hoplight" alt="License: GPL v3" /></a>
+</p>
 
-- **Network view:** a live map, a topology graph inferred from advert paths, repeater neighbour tables and traces, and per-node link history.
-- **Troubleshooting:**
-  - traces with per-hop SNR, with 4/2/1-byte hash fallback
-  - path discovery in both directions
-  - zero-hop neighbour discovery (both link directions)
-  - repeated traces with min/median/max
-  - a guided **repeater link test** that runs status, neighbours and traces with before/after deltas
-  - a packet inspector that dissects and decrypts captured traffic
-- **Management:**
-  - contacts and channels
-  - direct and channel messaging with delivery tracking
-  - repeater and room-server administration: login, status, telemetry, neighbours, ACL, owner info, remote CLI
-  - full companion radio configuration
-- **API-first:** everything the UI does goes through a versioned REST API (`/api/v1`, OpenAPI at `/api/v1/openapi.yaml`) plus a WebSocket event stream. Personal API tokens are scoped and capped by the owner's role.
-- **Security-first:**
-  - OIDC sign-in (Authentik and any compliant IdP), local accounts or trusted forward-auth headers
-  - role-based permissions and an audit log
-  - stored secrets encrypted at rest
-  - SSRF-guarded integrations
-  - no in-process code execution (see [docs/security.md](docs/security.md))
-- **Integrations:** signed webhooks, Apprise, MQTT and Prometheus metrics.
-- **Docker-only distribution:** one static binary in a distroless, non-root image.
+---
+
+<p align="center">
+  <img src="docs/screenshots/tour.gif" alt="HopLight: packets moving along their relay paths on the topology graph and the map" width="1200">
+</p>
+
+## Why HopLight
+
+A mesh that mostly works is hard to debug: a message fails and you cannot tell which repeater, which direction or which hop. HopLight is built around that question, with the radio's everyday jobs alongside it.
+
+- **See where packets go.** Packets move along their relay path on a live map and a topology graph, and you can replay the last hour. Hops that had to be guessed are drawn dashed.
+- **Read a message's route in the chat.** Every copy your radio heard, with its relays and signal.
+- **Test a link instead of guessing.** Traces with per-hop signal-to-noise ratio (SNR), path discovery in both directions, zero-hop neighbour discovery, repeated traces and a guided repeater link test.
+- **Watch the mesh's health.** How often each repeater relays, how well you hear it directly, and which nodes have wrong clocks.
+- **Share it safely.** Single sign-on through OpenID Connect (OIDC), roles, an audit log, scoped API tokens, and stored secrets encrypted at rest.
+- **Use it from a phone.** The pages fit a narrow screen.
+
+<p align="center">
+  <img src="docs/screenshots/messages.png" alt="A channel conversation with one message's relay path expanded" width="1200">
+</p>
 
 ## Quick start
 
@@ -49,9 +59,9 @@ docker compose up -d
 
 > **One client per radio.** The companion firmware's TCP interface accepts one client. When HopLight connects, any other app using that radio over WiFi is disconnected, and vice versa. To run something else briefly, use **Radio → Disconnect**; HopLight then releases the radio until you click Reconnect.
 
-Kubernetes users: see [deploy/k8s/hoplight.yaml](deploy/k8s/hoplight.yaml).
+Kubernetes users: see [deploy/k8s/hoplight.yaml](deploy/k8s/hoplight.yaml). The image is built for amd64 and arm64, runs as a non-root user and has no shell.
 
-Moving from RemoteTerm:
+### Coming from RemoteTerm
 
 ```sh
 kubectl -n meshcore cp <remoteterm-pod>:/app/data/meshcore.db ./meshcore.db
@@ -59,15 +69,105 @@ docker run --rm -v hoplight-data:/data -v $PWD/meshcore.db:/import.db:ro \
   ghcr.io/vavallee/hoplight:edge import-remoteterm /import.db
 ```
 
-This imports contacts (with favourites and blocks), channels, message history and advert paths. It is idempotent.
+This imports contacts (with favourites and blocks), channels, message history with its paths, and advert paths. It is safe to run again.
+
+## How HopLight fits
+
+Two good projects sit next to this one. The table summarises what each says about itself in its own README, as of December 2026. If something here is wrong or unfair, please [open an issue](https://github.com/vavallee/hoplight/issues).
+
+| | What it is | Gets data from | Pick it when |
+|---|---|---|---|
+| **HopLight** | Console for one companion radio: messaging, repeater administration, diagnostics | A companion radio over TCP or serial | You want to troubleshoot links, administer repeaters, or give others access with single sign-on |
+| [Remote Terminal for MeshCore](https://github.com/jkingsman/Remote-Terminal-for-MeshCore) | Web client for a companion radio, with bots and integrations | A companion radio over serial, TCP or Bluetooth | You want Python bots, Bluetooth, or server-side decryption with no contact limit |
+| [CoreScope](https://github.com/Kpa-clawbot/CoreScope) | Analyser for a whole mesh | Packets sent by observers over MQTT | You run several observers and want mesh-wide analytics and replay |
+
+### What HopLight does not do yet
+
+- Bluetooth radios: use WiFi or USB.
+- Decrypting stored packets after you add a channel.
+- Browser push notifications: use [Apprise](https://github.com/caronc/apprise) meanwhile.
+- Regions and transport codes.
+- Scheduled telemetry polling and periodic adverts.
+- Installing as a phone app, or serving under a sub-path.
+
+The full comparison with RemoteTerm is in [docs/parity.md](docs/parity.md).
+
+## Features
+
+<details open>
+<summary><strong>Network view</strong></summary>
+
+- Live map and topology graph, built from advert paths, repeater neighbour tables and traces.
+- Packet animation on both, with a one-hour replay.
+- Network health: relay activity and last-hop signal per repeater, and node clock error.
+- Per-node link history.
+- Repeaters often share a one-byte hash. HopLight picks one by observed links, then distance, then how recently it was heard, and marks guesses.
+
+</details>
+
+<details>
+<summary><strong>Troubleshooting</strong></summary>
+
+- Traces with per-hop SNR, with 4, 2 and 1-byte hash fallback.
+- Path discovery in both directions, and zero-hop neighbour discovery showing both link directions.
+- Repeated traces with minimum, median and maximum.
+- A guided repeater link test: status, neighbours and traces with before and after differences.
+- A packet inspector that dissects and decrypts captured traffic, groups copies and filters by node, hop count and SNR.
+
+</details>
+
+<details>
+<summary><strong>Messaging and management</strong></summary>
+
+- Direct and channel messaging with delivery tracking, every heard copy and its path, reply, search and resend.
+- Contacts and channels.
+- Repeater and room server administration: login, status, telemetry, neighbours, access list, owner info, remote command line.
+- Full companion radio configuration.
+
+</details>
+
+<details>
+<summary><strong>Security and integrations</strong></summary>
+
+- OIDC (Authentik and other providers), local accounts, or identity headers from a trusted proxy.
+- Role-based permissions, audit log, stored secrets encrypted at rest.
+- Everything the interface does goes through a versioned REST API (`/api/v1`, OpenAPI at `/api/v1/openapi.yaml`) plus a WebSocket event stream.
+- Signed webhooks, Apprise, MQTT and Prometheus metrics.
+- No code execution inside the app.
+
+</details>
+
+<p align="center">
+  <img src="docs/screenshots/health.png" alt="Network health: one card per repeater with relay counts and signal" width="1200">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/mobile-messages.png" alt="Messages on a phone" width="250">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/mobile-map.png" alt="Map on a phone" width="250">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/mobile-health.png" alt="Network health on a phone" width="250">
+</p>
+
+<sub>All screenshots show the built-in simulator.</sub>
 
 ## Documentation
 
-- [Configuration](docs/configuration.md): every `HOPLIGHT_*` variable
-- [Authentik / OIDC setup](docs/authentik.md)
-- [Security model](docs/security.md)
-- [API](docs/api.md)
-- [RemoteTerm parity](docs/parity.md)
+| Topic | Where |
+|-------|-------|
+| **Configuration**: every `HOPLIGHT_*` variable | [docs/configuration.md](docs/configuration.md) |
+| **Single sign-on** with Authentik and other OIDC providers | [docs/authentik.md](docs/authentik.md) |
+| **Security model** | [docs/security.md](docs/security.md) |
+| **API** | [docs/api.md](docs/api.md) |
+| **RemoteTerm parity** | [docs/parity.md](docs/parity.md) |
+| **Changelog** | [CHANGELOG.md](CHANGELOG.md) |
+
+## Community
+
+- **[Issues](https://github.com/vavallee/hoplight/issues)** for bugs and feature requests.
+- **[Discussions](https://github.com/vavallee/hoplight/discussions)** for questions and setups.
+
+Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ## Building
 
@@ -78,8 +178,22 @@ HOPLIGHT_RADIO_TRANSPORT=sim HOPLIGHT_DATA_DIR=./data \
 HOPLIGHT_BOOTSTRAP_ADMIN_PASSWORD=dev-password-123 ./hoplight
 ```
 
-Requires Go 1.26 and Node 26. `go test ./...` runs the protocol and packet vectors and an end-to-end radio session against the simulator.
+Requires Go 1.26 and Node 26. `go test ./...` runs the protocol and packet vectors and an end-to-end radio session against the simulator. [CONTRIBUTING.md](CONTRIBUTING.md) covers the checks a change has to pass.
 
 ## License
 
-MIT. MeshCore is © its authors; HopLight is an independent project and is not affiliated with it.
+Copyright (C) 2026 vavallee
+
+HopLight is free software: you can redistribute it and modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY. See [LICENSE](LICENSE).
+
+The licences of the bundled third-party components are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md), also at `/THIRD_PARTY_LICENSES.md` in the container image. Versions up to commit `49d0217` were released under the MIT licence.
+
+## Disclaimer
+
+HopLight is an independent project, not affiliated with or endorsed by MeshCore, Remote Terminal for MeshCore or CoreScope. It controls a radio transmitter: following the rules for your band and region is up to you.
+
+## Acknowledgments
+
+- [MeshCore](https://github.com/meshcore-dev/MeshCore) for the protocol and firmware.
+- [Remote Terminal for MeshCore](https://github.com/jkingsman/Remote-Terminal-for-MeshCore), the feature reference HopLight started from.
+- [CoreScope](https://github.com/Kpa-clawbot/CoreScope) for the ideas behind the packet animation and health views.
