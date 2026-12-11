@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -130,10 +131,20 @@ func (s *Store) externalUser(ctx context.Context, u User) (*User, error) {
 	if !errors.Is(err, ErrNotFound) {
 		return found, err
 	}
-	// Proxy accounts created before the identity was stored have no subject.
-	// Only an unsuffixed username is known to be the name the proxy sent.
-	if u.Source != "proxy" || strings.HasSuffix(u.Username, "-proxy") || strings.Contains(u.Username, "-proxy-") {
+	// Proxy accounts created before the identity was stored have no subject,
+	// and their username is the name the proxy sent unless a suffix was added.
+	if u.Source != "proxy" {
 		return nil, ErrNotFound
+	}
+	// A suffix was only added when the plain name was taken. If it is, such a
+	// row may belong to the plain name's holder and is not handed over.
+	if m := proxySuffix.FindStringSubmatch(u.Username); m != nil {
+		if _, err := s.UserByUsername(ctx, m[1]); !errors.Is(err, ErrNotFound) {
+			if err != nil {
+				return nil, err
+			}
+			return nil, ErrNotFound
+		}
 	}
 	found, err = scanUser(s.DB.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE source = 'proxy' AND oidc_subject = '' AND username = ?`, u.Username))
 	if err != nil {
@@ -142,6 +153,8 @@ func (s *Store) externalUser(ctx context.Context, u User) (*User, error) {
 	_, err = s.DB.ExecContext(ctx, `UPDATE users SET oidc_issuer = ?, oidc_subject = ? WHERE id = ?`, u.OIDCIssuer, u.OIDCSubject, found.ID)
 	return found, err
 }
+
+var proxySuffix = regexp.MustCompile(`^(.+)-proxy(-[0-9]+)?$`)
 
 func itoa(i int) string {
 	b, _ := json.Marshal(i)
