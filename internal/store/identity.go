@@ -75,17 +75,16 @@ func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 // at the IdP take effect at next sign-in.
 func (s *Store) UpsertExternalUser(ctx context.Context, u User) (*User, error) {
 	ts := now().Unix()
-	var existing *User
-	var err error
-	if u.Source == "oidc" {
-		existing, err = scanUser(s.DB.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE oidc_issuer = ? AND oidc_subject = ?`, u.OIDCIssuer, u.OIDCSubject))
-	} else {
-		existing, err = scanUser(s.DB.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE username = ? AND source = ?`, u.Username, u.Source))
+	// A proxy identity is the name the proxy sends. It is stored apart from
+	// username, which may carry a suffix to avoid a clash with another account.
+	if u.Source == "proxy" {
+		u.OIDCIssuer, u.OIDCSubject = "proxy", u.Username
 	}
+	existing, err := s.externalUser(ctx, u)
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return nil, err
 	}
-	if existing != nil {
+	if err == nil {
 		_, err = s.DB.ExecContext(ctx, `UPDATE users SET email = ?, display_name = ?, role = ?, last_login_at = ? WHERE id = ?`, u.Email, u.DisplayName, u.Role, ts, existing.ID)
 		if err != nil {
 			return nil, err
@@ -115,10 +114,33 @@ func (s *Store) UpsertExternalUser(ctx context.Context, u User) (*User, error) {
 	res, err := s.DB.ExecContext(ctx, `INSERT INTO users(username, email, display_name, source, oidc_issuer, oidc_subject, role, created_at, last_login_at) VALUES (?,?,?,?,?,?,?,?,?)`,
 		username, u.Email, u.DisplayName, u.Source, u.OIDCIssuer, u.OIDCSubject, u.Role, ts, ts)
 	if err != nil {
+		// A concurrent first request for the same identity may have won.
+		if won, lerr := s.externalUser(ctx, u); lerr == nil {
+			return won, nil
+		}
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
 	return s.UserByID(ctx, id)
+}
+
+// externalUser finds the account of an external identity.
+func (s *Store) externalUser(ctx context.Context, u User) (*User, error) {
+	found, err := scanUser(s.DB.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE source = ? AND oidc_issuer = ? AND oidc_subject = ?`, u.Source, u.OIDCIssuer, u.OIDCSubject))
+	if !errors.Is(err, ErrNotFound) {
+		return found, err
+	}
+	// Proxy accounts created before the identity was stored have no subject.
+	// Only an unsuffixed username is known to be the name the proxy sent.
+	if u.Source != "proxy" || strings.HasSuffix(u.Username, "-proxy") || strings.Contains(u.Username, "-proxy-") {
+		return nil, ErrNotFound
+	}
+	found, err = scanUser(s.DB.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE source = 'proxy' AND oidc_subject = '' AND username = ?`, u.Username))
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.DB.ExecContext(ctx, `UPDATE users SET oidc_issuer = ?, oidc_subject = ? WHERE id = ?`, u.OIDCIssuer, u.OIDCSubject, found.ID)
+	return found, err
 }
 
 func itoa(i int) string {
