@@ -11,9 +11,14 @@ import { Button } from '../../components/Button'
 import { Field, Input } from '../../components/Field'
 import { Spinner } from '../../components/Spinner'
 
-/** Only same-site relative paths, mirroring the backend's safeReturn. */
+/**
+ * Only same-site relative paths, mirroring the backend's safeReturn. Browsers
+ * drop tabs and newlines before parsing a URL and read a backslash as a slash,
+ * so any of those can turn a path into another host.
+ */
 export function safeReturn(p: string | null): string {
-  if (!p || !p.startsWith('/') || p.startsWith('//') || p.startsWith('/\\') || /[\r\n]/.test(p) || p.startsWith('/login')) return '/'
+  // eslint-disable-next-line no-control-regex
+  if (!p || !p.startsWith('/') || p.startsWith('//') || /[\\\x00-\x1f\x7f]/.test(p) || p.startsWith('/login')) return '/'
   return p
 }
 
