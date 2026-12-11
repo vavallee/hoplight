@@ -31,7 +31,7 @@ import (
 
 // AllowedCLI lists the only remote CLI commands a diagnostic run may send.
 var AllowedCLI = map[string]bool{
-	"clock": true, "clock sync": true, "get radio.fem.rxgain": true, "get tx": true,
+	"clock": true, "clock sync": true, "get radio.rxgain": true, "get tx": true,
 	"neighbors": true, "discover.neighbors": true, "ver": true, "get radio": true,
 }
 

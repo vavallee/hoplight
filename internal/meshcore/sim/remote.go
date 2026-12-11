@@ -560,6 +560,8 @@ func (r *Radio) nodeCLI(nd *node, cmd string) string {
 		out = "> " + radioParams(&r.prefs)
 	case cmd == "get tx":
 		out = "> 22"
+	case cmd == "get radio.rxgain":
+		out = "> on"
 	case cmd == "get repeat":
 		out = "> " + map[bool]string{true: "on", false: "off"}[nd.typ == protocol.AdvTypeRepeater]
 	case cmd == "neighbors" || cmd == "neighbours":
