@@ -50,6 +50,24 @@ func Open(ctx context.Context, path string, box *secretbox.Box) (*Store, error) 
 	return s, nil
 }
 
+// Atomic runs fn inside one transaction. It works because the pool holds a
+// single connection, so it is only for a program with no other user of the
+// Store (the import command): statements from elsewhere would join the
+// transaction, and a method that begins its own cannot be called from fn.
+func (s *Store) Atomic(ctx context.Context, fn func() error) error {
+	if _, err := s.DB.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return err
+	}
+	err := fn()
+	if err == nil {
+		_, err = s.DB.ExecContext(ctx, "COMMIT")
+	}
+	if err != nil {
+		_, _ = s.DB.ExecContext(context.WithoutCancel(ctx), "ROLLBACK")
+	}
+	return err
+}
+
 // Close closes the database.
 func (s *Store) Close() error { return s.DB.Close() }
 

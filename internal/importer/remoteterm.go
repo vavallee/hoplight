@@ -48,18 +48,25 @@ func RemoteTerm(ctx context.Context, path string, st *store.Store) (*Result, err
 		return nil, fmt.Errorf("%s does not look like a RemoteTerm database", path)
 	}
 	res := &Result{}
-	if err := importContacts(ctx, src, st, res); err != nil {
-		return res, fmt.Errorf("contacts: %w", err)
-	}
-	chans, err := importChannels(ctx, src, st, res)
+	// One transaction, so that a failed import leaves nothing behind.
+	err = st.Atomic(ctx, func() error {
+		if err := importContacts(ctx, src, st, res); err != nil {
+			return fmt.Errorf("contacts: %w", err)
+		}
+		chans, err := importChannels(ctx, src, st, res)
+		if err != nil {
+			return fmt.Errorf("channels: %w", err)
+		}
+		if err := importMessages(ctx, src, st, chans, res); err != nil {
+			return fmt.Errorf("messages: %w", err)
+		}
+		if err := importAdvertPaths(ctx, src, st, res); err != nil {
+			return fmt.Errorf("advert paths: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return res, fmt.Errorf("channels: %w", err)
-	}
-	if err := importMessages(ctx, src, st, chans, res); err != nil {
-		return res, fmt.Errorf("messages: %w", err)
-	}
-	if err := importAdvertPaths(ctx, src, st, res); err != nil {
-		return res, fmt.Errorf("advert paths: %w", err)
+		return nil, err
 	}
 	return res, nil
 }

@@ -24,14 +24,22 @@ func Handler() http.Handler {
 	if err != nil {
 		panic(err)
 	}
+	return handler(sub)
+}
+
+func handler(sub fs.FS) http.Handler {
 	files := http.FileServer(http.FS(sub))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if p == "" {
 			p = "index.html"
 		}
-		if f, err := sub.Open(p); err == nil {
-			_ = f.Close()
+		if info, err := fs.Stat(sub, p); err == nil {
+			// The file server would list a directory's contents.
+			if info.IsDir() {
+				http.NotFound(w, r)
+				return
+			}
 			if strings.HasPrefix(p, "assets/") {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			} else {
