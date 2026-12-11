@@ -238,8 +238,12 @@ func (m *Manager) StartRepeatTrace(p RepeatTraceParams, userID *int64) (int64, e
 	if len(p.Hops) == 0 {
 		return 0, invalid("hops are required")
 	}
-	if p.HashSize == 0 {
+	switch p.HashSize {
+	case 0:
 		p.HashSize = 1
+	case 1, 2, 4, 8:
+	default:
+		return 0, invalid("hash size must be 1, 2, 4 or 8")
 	}
 	if p.Count == 0 {
 		p.Count = 5
