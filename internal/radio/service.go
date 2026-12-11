@@ -409,7 +409,7 @@ func (s *Service) loadKeyring(ctx context.Context) error {
 
 // idleProbe is how long the radio may be silent before it is asked for the
 // time. A radio that does not answer ends the session.
-const idleProbe = 20 * time.Second
+const idleProbe = 15 * time.Second
 
 // sampler records radio stats every minute and probes a quiet link, which is
 // how a dead USB or TCP connection is noticed.
@@ -417,7 +417,7 @@ func (s *Service) sampler(ctx context.Context, cli *client.Client) {
 	s.sample(ctx, cli)
 	t := time.NewTicker(60 * time.Second)
 	defer t.Stop()
-	probe := time.NewTicker(idleProbe / 2)
+	probe := time.NewTicker(idleProbe / 4)
 	defer probe.Stop()
 	for {
 		select {
