@@ -47,7 +47,7 @@ export default function LoginPage() {
     <div className="flex min-h-dvh items-center justify-center bg-zinc-950 p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2 text-zinc-100">
-          <img src="/favicon.svg" alt="" className="h-9 w-9" />
+          <img src="/logo.png" alt="" className="h-14 w-14" />
           <span className="text-xl font-semibold">HopLight</span>
         </div>
         <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-5">
