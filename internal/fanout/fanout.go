@@ -267,8 +267,9 @@ func (m *Manager) Reload(ctx context.Context) error {
 		}
 		s, err := m.build(in.Type, in.Config)
 		if err != nil {
-			m.log.Warn("integration disabled by invalid config", "integration", in.Name, "err", err)
-			_ = m.store.IntegrationResult(ctx, in.ID, err.Error())
+			msg := ScrubURLs(err.Error())
+			m.log.Warn("integration disabled by invalid config", "integration", in.Name, "err", msg)
+			_ = m.store.IntegrationResult(ctx, in.ID, msg)
 			continue
 		}
 		wctx, cancel := context.WithCancel(context.Background())
@@ -279,6 +280,7 @@ func (m *Manager) Reload(ctx context.Context) error {
 		if st, ok := s.(starter); ok {
 			id, name := in.ID, in.Name
 			st.start(func(msg string) {
+				msg = ScrubURLs(msg)
 				if err := m.store.IntegrationResult(context.Background(), id, msg); err != nil {
 					m.log.Warn("record integration state", "integration", name, "err", err)
 				}
@@ -317,8 +319,8 @@ func (m *Manager) work(ctx context.Context, w *worker) {
 			}
 			msg := ""
 			if err != nil {
-				msg = err.Error()
-				m.log.Warn("integration delivery failed", "integration", w.name, "event", env.Event, "err", err)
+				msg = ScrubURLs(err.Error())
+				m.log.Warn("integration delivery failed", "integration", w.name, "event", env.Event, "err", msg)
 			}
 			_ = m.store.IntegrationResult(context.Background(), w.id, msg)
 		}
