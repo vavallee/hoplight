@@ -509,6 +509,9 @@ func (s *Service) SetFavorite(ctx context.Context, key string, fav bool) error {
 		if fav {
 			pc.Flags |= protocol.ContactFlagFavorite
 		}
+		// The stored advert time may be lower than the radio's, if the
+		// node's clock went back; writing it lets the radio hear it again.
+		pc.LastAdvert = uint32(c.LastAdvert)   //nolint:gosec
 		pc.LastMod = uint32(time.Now().Unix()) //nolint:gosec
 		if _, err := cli.Do(ctx, protocol.EncodeContact(pc)); err != nil {
 			return err
