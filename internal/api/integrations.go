@@ -75,7 +75,7 @@ func (s *Server) listIntegrations(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) integrationEvents(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"events": fanout.Selectors, "types": []string{"webhook", "apprise", "mqtt"}})
+	writeJSON(w, http.StatusOK, map[string]any{"events": fanout.Selectors, "types": []string{"webhook", "apprise", "mqtt", "community"}})
 }
 
 type integrationReq struct {

@@ -79,6 +79,7 @@ type Service struct {
 	lastStats map[string]any
 
 	slotMu sync.Mutex // channel slot assignment
+	signMu sync.Mutex // the radio has one signing buffer
 
 	cliw cliWaiters // pending remote CLI replies
 }

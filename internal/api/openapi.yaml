@@ -868,7 +868,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        type: {type: string}
+        type: {type: string, description: "webhook, apprise, mqtt or community"}
         name: {type: string}
         enabled: {type: boolean}
         config: {type: object}

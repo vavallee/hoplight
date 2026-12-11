@@ -10,6 +10,7 @@ import { qk } from '../../api/queryKeys'
 import {
   REDACTED,
   type AppriseConfig,
+  type CommunityConfig,
   type Integration,
   type IntegrationConfig,
   type IntegrationRequest,
@@ -39,7 +40,7 @@ const EVENT_HINTS: Record<string, string> = {
   'diag.finished': 'A diagnostic run finished',
 }
 
-const TYPE_LABEL: Record<IntegrationType, string> = { webhook: 'Webhook', apprise: 'Apprise', mqtt: 'MQTT' }
+const TYPE_LABEL: Record<IntegrationType, string> = { webhook: 'Webhook', apprise: 'Apprise', mqtt: 'MQTT', community: 'Community feed' }
 
 /** Form state for one integration; secrets are tracked separately so the
  * redaction placeholder can be sent back to keep the stored value. */
@@ -53,6 +54,8 @@ interface FormState {
   urls: string
   tag: string
   broker: string
+  iata: string
+  audience: string
   username: string
   client_id: string
   topic_prefix: string
@@ -76,6 +79,8 @@ function emptyForm(type: IntegrationType = 'webhook'): FormState {
     urls: '',
     tag: '',
     broker: '',
+    iata: '',
+    audience: '',
     username: '',
     client_id: '',
     topic_prefix: '',
@@ -89,7 +94,7 @@ function emptyForm(type: IntegrationType = 'webhook'): FormState {
 
 function formFrom(i: Integration): FormState {
   const f = emptyForm(i.type)
-  const c = i.config as Partial<WebhookConfig & AppriseConfig & MQTTConfig>
+  const c = i.config as Partial<WebhookConfig & AppriseConfig & MQTTConfig & CommunityConfig>
   const stored = i.type === 'mqtt' ? c.password : i.type === 'webhook' ? c.secret : undefined
   return {
     ...f,
@@ -101,6 +106,8 @@ function formFrom(i: Integration): FormState {
     urls: (c.urls ?? []).join('\n'),
     tag: c.tag ?? '',
     broker: c.broker ?? '',
+    iata: c.iata ?? '',
+    audience: c.audience ?? '',
     username: c.username ?? '',
     client_id: c.client_id ?? '',
     topic_prefix: c.topic_prefix ?? '',
@@ -130,6 +137,9 @@ function buildConfig(f: FormState): IntegrationConfig {
         .filter(Boolean)
       return { ...common, url: f.url.trim(), ...(urls.length ? { urls } : {}), ...(f.tag.trim() ? { tag: f.tag.trim() } : {}) }
     }
+    case 'community':
+      // The server sets the events: a feed carries packets only.
+      return { events: ['packet.rx'], broker: f.broker.trim(), iata: f.iata.trim().toUpperCase(), ...(f.audience.trim() ? { audience: f.audience.trim() } : {}) }
     case 'mqtt':
       return {
         ...common,
@@ -184,10 +194,13 @@ function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; 
       onClose()
     },
   })
-  const types = meta.data?.types ?? (['webhook', 'apprise', 'mqtt'] as IntegrationType[])
+  const types = meta.data?.types ?? (['webhook', 'apprise', 'mqtt', 'community'] as IntegrationType[])
   const events = meta.data?.events ?? Object.keys(EVENT_HINTS)
   const toggleIn = (list: string[], v: string, on: boolean) => (on ? [...list, v] : list.filter((x) => x !== v))
-  const valid = f.name.trim() && f.events.length > 0 && (f.type === 'mqtt' ? f.broker.trim() : f.url.trim())
+  const feed = f.type === 'community'
+  const valid = feed
+    ? f.name.trim() && f.broker.trim() && /^[A-Za-z]{3}$/.test(f.iata.trim())
+    : f.name.trim() && f.events.length > 0 && (f.type === 'mqtt' ? f.broker.trim() : f.url.trim())
   return (
     <Modal
       open
@@ -281,6 +294,30 @@ function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; 
           </>
         )}
 
+        {feed && (
+          <>
+            <Field label="Broker" hint="wss://host:port, as your community publishes it.">
+              {(id, d) => <Input id={id} aria-describedby={d} placeholder="wss://mqtt1.meshcore.ca:443" value={f.broker} onChange={(e) => set({ broker: e.target.value })} />}
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Region (IATA)" hint="Three-letter airport code, for example YHZ.">
+                {(id, d) => <Input id={id} aria-describedby={d} maxLength={3} className="uppercase" value={f.iata} onChange={(e) => set({ iata: e.target.value })} />}
+              </Field>
+              <Field label="Token audience" hint="Default: the broker host.">
+                {(id, d) => <Input id={id} aria-describedby={d} value={f.audience} onChange={(e) => set({ audience: e.target.value })} />}
+              </Field>
+            </div>
+            <div className="rounded-md border border-zinc-800 bg-zinc-950 p-3 text-xs text-zinc-400">
+              <p className="mb-1 font-medium text-zinc-300">This publishes to a public service</p>
+              <p>
+                Every packet your radio hears is sent with its signal reading, plus your radio&apos;s name, public key, model, firmware and radio settings. The radio signs the login; its private key stays
+                on it. The test button logs in and publishes nothing.
+              </p>
+            </div>
+          </>
+        )}
+
+        {!feed && (
         <fieldset>
           <legend className="mb-1.5 text-xs font-medium text-zinc-300">Events</legend>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -289,7 +326,8 @@ function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; 
             ))}
           </div>
         </fieldset>
-        {f.events.includes('message.channel') && (
+        )}
+        {!feed && f.events.includes('message.channel') && (
           <fieldset>
             <legend className="mb-1 text-xs font-medium text-zinc-300">Channels</legend>
             <p className="mb-1.5 text-xs text-zinc-400">None selected = every unmuted channel.</p>
@@ -312,7 +350,7 @@ function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; 
 
 function targetOf(i: Integration): string {
   const c = i.config as Partial<WebhookConfig & MQTTConfig>
-  return (i.type === 'mqtt' ? c.broker : c.url) ?? ''
+  return (i.type === 'mqtt' || i.type === 'community' ? c.broker : c.url) ?? ''
 }
 
 export function IntegrationsPanel() {
@@ -345,7 +383,7 @@ export function IntegrationsPanel() {
   return (
     <Card
       title="Integrations"
-      subtitle="Forward mesh events to webhooks, Apprise or MQTT"
+      subtitle="Forward mesh events to webhooks, Apprise or MQTT, and feed community analyzers"
       flush
       actions={
         <Button size="sm" variant="primary" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setEditing('new')}>

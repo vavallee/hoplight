@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Package fanout forwards mesh events to external systems: signed webhooks,
-// Apprise notifications and MQTT. Each integration has its own bounded queue
+// Apprise notifications, MQTT and the MeshCore community packet feed. Each integration has its own bounded queue
 // and worker, so a slow or failing sink never delays the radio or the others.
 package fanout
 
@@ -82,6 +82,15 @@ type sink interface {
 	close()
 }
 
+// errDropped is returned for an event a sink discarded because it is not
+// connected. The connection's own error stays on record.
+var errDropped = errors.New("dropped while not connected")
+
+// starter is a sink that keeps its own connection open between events.
+type starter interface {
+	start(report func(errMsg string))
+}
+
 type worker struct {
 	id    int64
 	name  string
@@ -97,6 +106,11 @@ type Manager struct {
 	bus    *events.Bus
 	log    *slog.Logger
 	policy Policy
+
+	// Radio signs community feed logins, and Version names this build in
+	// them. Set both before Run.
+	Radio   Radio
+	Version string
 
 	mu      sync.Mutex
 	workers map[int64]*worker
@@ -262,6 +276,14 @@ func (m *Manager) Reload(ctx context.Context) error {
 		m.workers[in.ID] = w
 		m.wg.Add(1)
 		go m.work(wctx, w)
+		if st, ok := s.(starter); ok {
+			id, name := in.ID, in.Name
+			st.start(func(msg string) {
+				if err := m.store.IntegrationResult(context.Background(), id, msg); err != nil {
+					m.log.Warn("record integration state", "integration", name, "err", err)
+				}
+			})
+		}
 	}
 	return nil
 }
@@ -290,6 +312,9 @@ func (m *Manager) work(ctx context.Context, w *worker) {
 			if ctx.Err() != nil {
 				return
 			}
+			if errors.Is(err, errDropped) {
+				continue
+			}
 			msg := ""
 			if err != nil {
 				msg = err.Error()
@@ -308,6 +333,8 @@ func (m *Manager) build(typ string, cfg json.RawMessage) (sink, error) {
 		return newApprise(cfg, m.policy)
 	case "mqtt":
 		return newMQTT(cfg, m.policy, m.log)
+	case "community":
+		return newCommunity(cfg, m.policy, m.Radio, m.Version, m.log)
 	}
 	return nil, fmt.Errorf("unknown integration type %q", typ)
 }

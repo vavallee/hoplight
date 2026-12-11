@@ -731,7 +731,7 @@ export interface StatsOverview {
 
 // --- integrations ------------------------------------------------------------
 
-export type IntegrationType = 'webhook' | 'apprise' | 'mqtt'
+export type IntegrationType = 'webhook' | 'apprise' | 'mqtt' | 'community'
 
 /** Placeholder the server returns for stored secrets; send it back unchanged
  * to keep the stored value. */
@@ -763,7 +763,14 @@ export interface MQTTConfig extends IntegrationCommon {
   insecure_skip_verify?: boolean
 }
 
-export type IntegrationConfig = WebhookConfig | AppriseConfig | MQTTConfig
+/** Publishes received packets to a MeshCore community broker. */
+export interface CommunityConfig extends IntegrationCommon {
+  broker: string
+  iata: string
+  audience?: string
+}
+
+export type IntegrationConfig = WebhookConfig | AppriseConfig | MQTTConfig | CommunityConfig
 
 export interface Integration {
   id: number

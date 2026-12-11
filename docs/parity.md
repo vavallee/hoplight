@@ -55,7 +55,7 @@ Legend: ✅ done · 🟡 partial or different by design · ❌ not yet · ⛔ in
 | Web Push, desktop notifications | ❌ | Use Apprise (ntfy, Gotify, Pushover, …) meanwhile |
 | Fanout framework | ✅ | Per-integration queues, enable/disable, test button, last error |
 | Private MQTT | ✅ | JSON envelopes under `<prefix>/…`, retained status, LWT |
-| Community MQTT (LetsMesh, MeshRank) | ❌ | |
+| Community MQTT (LetsMesh, MeshCore Canada) | 🟡 | Packet and status feed with radio-signed login. Brokers using a username and password (MeshRank) are not supported. |
 | Home Assistant MQTT discovery | ❌ | Prometheus metrics and MQTT cover most uses meanwhile |
 | Webhook with HMAC signing | ✅ | Timestamped signature, retries with backoff |
 | Apprise | ✅ | Stateful and stateless API modes |

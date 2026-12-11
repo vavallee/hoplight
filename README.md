@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vavallee/hoplight/main/.github/assets/wordmark-dark.svg">
-    <img src="https://raw.githubusercontent.com/vavallee/hoplight/main/.github/assets/wordmark-light.svg" alt="HopLight" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vavallee/hoplight/main/.github/assets/logo-dark.png">
+    <img src="https://raw.githubusercontent.com/vavallee/hoplight/main/.github/assets/logo-light.png" alt="HopLight" width="300">
   </picture>
 </h1>
 
@@ -133,6 +133,7 @@ The full comparison with RemoteTerm is in [docs/parity.md](docs/parity.md).
 - Role-based permissions, audit log, stored secrets encrypted at rest.
 - Everything the interface does goes through a versioned REST API (`/api/v1`, OpenAPI at `/api/v1/openapi.yaml`) plus a WebSocket event stream.
 - Signed webhooks, Apprise, MQTT and Prometheus metrics.
+- Community packet feed: act as a MeshCore observer for CoreScope, LetsMesh and similar sites, with the login signed on the radio.
 - No code execution inside the app.
 
 </details>

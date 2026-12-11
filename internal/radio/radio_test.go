@@ -6,6 +6,7 @@ package radio
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"encoding/hex"
 	"log/slog"
 	"path/filepath"
@@ -178,6 +179,18 @@ func TestServiceWithSimulator(t *testing.T) {
 		adv, err := f.svc.Advanced(ctx)
 		if err != nil || adv["tuning"] == nil || adv["custom_vars"] == nil || adv["autoadd"] == nil || adv["battery"] == nil {
 			t.Fatalf("advanced %v %v", adv, err)
+		}
+	})
+
+	t.Run("radio signs with its own key", func(t *testing.T) {
+		msg := bytes.Repeat([]byte("sign me "), 70) // several CMD_SIGN_DATA frames
+		sig, err := f.svc.Sign(ctx, msg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pub := f.svc.State().Self.PublicKey
+		if !ed25519.Verify(pub[:], msg, sig) {
+			t.Fatal("signature does not verify against the radio's public key")
 		}
 	})
 

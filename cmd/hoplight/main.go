@@ -52,6 +52,8 @@ func main() {
 		fmt.Printf("hoplight %s (%s)\n", version, commit)
 	case "import-remoteterm":
 		err = importRemoteTerm(os.Args[2:])
+	case "add-integration":
+		err = addIntegration(os.Args[2:])
 	case "help", "--help", "-h":
 		usage()
 	default:
@@ -72,6 +74,9 @@ commands:
   healthcheck                 exit 0 if the local server answers /healthz
   import-remoteterm <db>      import contacts, channels and messages from a
                               Remote Terminal for MeshCore database
+  add-integration <type> <name> <config json>
+                              create an integration, for example a community
+                              packet feed; takes effect at the next start
   version                     print version
 
 Configuration is read from HOPLIGHT_* environment variables; see README.
@@ -147,6 +152,7 @@ func serve() error {
 	diagMgr := diag.New(radioSvc, st, bus, log.With("component", "diag"), cfg.TxMinSpacing)
 
 	fan := fanout.New(st, bus, log.With("component", "fanout"), fanout.Policy{Allow: cfg.EgressAllow})
+	fan.Radio, fan.Version = radioSvc, "HopLight/"+version+"-"+commit
 	go fan.Run(ctx)
 
 	srv := api.New(api.Deps{Config: cfg, Log: log.With("component", "http"), Store: st, Auth: authSvc, Bus: bus, Radio: radioSvc, Diag: diagMgr, Fanout: fan})

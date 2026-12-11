@@ -10,6 +10,8 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 - Messages show every heard copy with its relays and signal; reply, conversation search, resend and copy.
 - Network health page: repeater activity, last-hop signal and node clock error.
 - Packet grouping, and filters by node, hop count and SNR.
+- Community packet feed (`community` integration) and the `add-integration` command.
+- New logo.
 
 ### Changed
 

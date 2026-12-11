@@ -55,5 +55,28 @@ HopLight reads its configuration from environment variables only. Any variable c
 hoplight serve                    # default
 hoplight healthcheck              # container HEALTHCHECK
 hoplight import-remoteterm <db>   # one-shot import; run with the server stopped
+hoplight add-integration <type> <name> '<config json>'   # takes effect at the next start
 hoplight version
 ```
+
+## Community packet feed
+
+The `community` integration makes HopLight a MeshCore observer: each packet the radio hears is published over MQTT to a broker that map and analyzer sites read. Add one under Settings → Integrations, or:
+
+```sh
+hoplight add-integration community "MeshCore Canada" \
+  '{"broker":"wss://mqtt1.meshcore.ca:443","iata":"YHZ"}'
+```
+
+| Setting | Meaning |
+|---|---|
+| `broker` | `wss://host:port`; TLS only |
+| `iata` | three-letter airport code of your region, as the broker's community uses it |
+| `audience` | broker name written into the login token; default: the broker host |
+
+Published to the broker, under `meshcore/<iata>/<radio public key>/`:
+
+- `packets`: every received packet as it was on air, with SNR, RSSI and time. Encrypted payloads stay encrypted.
+- `status` (retained): radio name, public key, board model, firmware version, radio settings, battery, noise floor and airtime.
+
+The radio signs each login, so the private key stays on it. The login is renewed every 50 minutes. Packets heard while the broker is unreachable are not sent later. **Test** logs in and publishes nothing.

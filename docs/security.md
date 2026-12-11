@@ -80,13 +80,15 @@ The mesh is shared community infrastructure, so these limits apply to traffic Ho
 
 ## Integrations and egress
 
-Webhook, Apprise and MQTT targets are dialled through a policy that checks the **resolved IP at connect time**. This also covers DNS rebinding and redirects.
+Webhook, Apprise, MQTT and community feed targets are dialled through a policy that checks the **resolved IP at connect time**. This also covers DNS rebinding and redirects.
 
 - Private, CGNAT, link-local, multicast and reserved ranges are refused unless listed in `HOPLIGHT_EGRESS_ALLOW`.
 - Loopback and cloud metadata addresses are refused even if listed.
 - Environment HTTP proxies are ignored.
 - Redirects are limited to 3.
 - Webhooks can be signed: `X-HopLight-Signature: sha256=HMAC-SHA256(secret, "<X-HopLight-Timestamp>.<body>")`. Receivers should reject stale timestamps.
+
+A community feed sends data to a public service: every packet heard, and the radio's name, public key, model, firmware and settings. None is configured by default. Its broker login is a token signed by the radio; HopLight does not read the private key for it, and the connection must use TLS.
 
 ## No code execution
 
