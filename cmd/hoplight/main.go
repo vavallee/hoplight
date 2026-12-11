@@ -54,6 +54,8 @@ func main() {
 		err = importRemoteTerm(os.Args[2:])
 	case "add-integration":
 		err = addIntegration(os.Args[2:])
+	case "reset-password":
+		err = resetPassword(os.Args[2:], os.Stdin)
 	case "help", "--help", "-h":
 		usage()
 	default:
@@ -77,6 +79,8 @@ commands:
   add-integration <type> <name> <config json>
                               create an integration, for example a community
                               packet feed; takes effect at the next start
+  reset-password <username>   set a local account's password, read from standard
+                              input; re-enables it and ends its sessions
   version                     print version
 
 Configuration is read from HOPLIGHT_* environment variables; see README.

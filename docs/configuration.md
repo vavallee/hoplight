@@ -34,7 +34,7 @@ HopLight reads its configuration from environment variables only. Any variable c
 | Variable | Default | Description |
 |---|---|---|
 | `HOPLIGHT_AUTH_MODE` | `local` | `local`, `oidc`, `oidc+local` or `proxy` |
-| `HOPLIGHT_BOOTSTRAP_ADMIN_PASSWORD` | | Creates or updates local user `admin` at startup. Required in local mode when no admin exists. |
+| `HOPLIGHT_BOOTSTRAP_ADMIN_PASSWORD` | | Creates local user `admin` at startup if it does not exist; an existing account is not changed. Required in local mode when no admin exists. To reset a password: `hoplight reset-password admin`, new password on standard input. |
 | `HOPLIGHT_SESSION_TTL` | `168h` | Absolute session lifetime |
 | `HOPLIGHT_SESSION_IDLE_TTL` | `24h` | Idle session lifetime |
 | `HOPLIGHT_COOKIE_SECURE` | `true` if the base URL is https | |
