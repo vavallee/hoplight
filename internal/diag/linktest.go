@@ -110,7 +110,7 @@ func linkTest(ctx context.Context, r *run, p LinkTestParams) error {
 
 	if !p.SkipCLI {
 		var cli []CLIResult
-		for _, c := range []string{"clock", "get radio.fem.rxgain", "get tx", "neighbors", "discover.neighbors"} {
+		for _, c := range []string{"clock", "get radio.rxgain", "get tx", "neighbors", "discover.neighbors"} {
 			cli = append(cli, r.cli(ctx, R, c))
 			if ctx.Err() != nil {
 				return ctx.Err()

@@ -221,7 +221,7 @@ export function LinkTestWizard() {
             </dd>
           </div>
           <div className="text-xs text-zinc-500">
-            Steps: login → clock sync → status → clock, get radio.fem.rxgain, get tx, neighbors, discover.neighbors → wait → neighbors → trace A (4B, falling back to 2B/1B) → trace B →
+            Steps: login → clock sync → status → clock, get radio.rxgain, get tx, neighbors, discover.neighbors → wait → neighbors → trace A (4B, falling back to 2B/1B) → trace B →
             status.
           </div>
         </dl>
