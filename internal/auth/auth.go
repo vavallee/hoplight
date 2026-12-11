@@ -401,8 +401,10 @@ func (s *Service) LocalLogin(w http.ResponseWriter, r *http.Request, username, p
 	if !s.cfg.Auth.LocalEnabled() {
 		return nil, errors.New("local login is disabled")
 	}
-	ip := s.ClientIP(r).String()
-	if !s.limiter.allow(ip, username) {
+	// The attempt is counted before the password is hashed, so parallel
+	// requests cannot all get past the limit.
+	ip := limiterAddr(s.ClientIP(r))
+	if !s.limiter.take(ip, username) {
 		return nil, ErrRateLimited
 	}
 	u, err := s.store.UserByUsername(r.Context(), username)
@@ -411,10 +413,9 @@ func (s *Service) LocalLogin(w http.ResponseWriter, r *http.Request, username, p
 		hash = u.PasswordHash
 	}
 	if !VerifyPassword(hash, password) {
-		s.limiter.fail(ip, username)
 		return nil, errors.New("invalid username or password")
 	}
-	s.limiter.reset(ip, username)
+	s.limiter.succeed(ip, username)
 	return u, s.StartSession(w, r, u)
 }
 
@@ -449,7 +450,10 @@ func (s *Service) OIDCEnabled() bool { return s.oidc != nil }
 // Mode returns the configured auth mode.
 func (s *Service) Mode() config.AuthMode { return s.cfg.Auth.Mode }
 
-// loginLimiter is a fixed-window failure counter per IP and per username.
+// loginLimiter is a fixed-window counter of sign-in attempts. The tight limit
+// is per address and username, so one source cannot lock a user out for
+// everyone; the per-username limit only slows guessing spread over many
+// addresses.
 type loginLimiter struct {
 	mu       sync.Mutex
 	failures map[string]*window
@@ -463,10 +467,28 @@ type window struct {
 const (
 	limiterWindow  = 15 * time.Minute
 	limiterPerIP   = 20
-	limiterPerUser = 10
+	limiterPerPair = 10
+	limiterPerUser = 100
+	limiterMaxKeys = 50000
 )
 
 func newLoginLimiter() *loginLimiter { return &loginLimiter{failures: map[string]*window{}} }
+
+// limiterAddr is the address an attempt is counted against. One IPv6 host
+// usually holds a whole /64.
+func limiterAddr(ip netip.Addr) string {
+	if ip.Is6() {
+		if p, err := ip.Prefix(64); err == nil {
+			return p.String()
+		}
+	}
+	return ip.String()
+}
+
+func limiterKeys(ip, user string) (byIP, byPair, byUser string) {
+	user = strings.ToLower(user)
+	return "ip:" + ip, "pair:" + ip + "|" + user, "user:" + user
+}
 
 func (l *loginLimiter) count(key string) int {
 	w := l.failures[key]
@@ -476,19 +498,18 @@ func (l *loginLimiter) count(key string) int {
 	return w.n
 }
 
-func (l *loginLimiter) allow(ip, user string) bool {
+// take records an attempt, or reports that a limit is already reached.
+func (l *loginLimiter) take(ip, user string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.count("ip:"+ip) < limiterPerIP && l.count("user:"+strings.ToLower(user)) < limiterPerUser
-}
-
-func (l *loginLimiter) fail(ip, user string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if len(l.failures) > 50000 {
-		l.failures = map[string]*window{}
+	byIP, byPair, byUser := limiterKeys(ip, user)
+	if l.count(byIP) >= limiterPerIP || l.count(byPair) >= limiterPerPair || l.count(byUser) >= limiterPerUser {
+		return false
 	}
-	for _, k := range []string{"ip:" + ip, "user:" + strings.ToLower(user)} {
+	if len(l.failures) >= limiterMaxKeys {
+		l.evict()
+	}
+	for _, k := range []string{byIP, byPair, byUser} {
 		w := l.failures[k]
 		if w == nil || time.Since(w.start) > limiterWindow {
 			w = &window{start: time.Now()}
@@ -496,13 +517,36 @@ func (l *loginLimiter) fail(ip, user string) {
 		}
 		w.n++
 	}
+	return true
 }
 
-func (l *loginLimiter) reset(ip, user string) {
+// evict makes room by dropping expired entries, then the least-used ones, so
+// that flooding the map with new keys does not clear the limits already hit.
+func (l *loginLimiter) evict() {
+	for k, w := range l.failures {
+		if time.Since(w.start) > limiterWindow {
+			delete(l.failures, k)
+		}
+	}
+	for n := 1; len(l.failures) > limiterMaxKeys*3/4; n++ {
+		for k, w := range l.failures {
+			if w.n <= n {
+				delete(l.failures, k)
+			}
+		}
+	}
+}
+
+// succeed takes back the attempt that turned out to be a correct password. The
+// rest of the per-address count stays, so one valid account cannot reset
+// guesses made against others from the same address.
+func (l *loginLimiter) succeed(ip, user string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	// The per-IP counter is left alone so one valid login cannot reset
-	// failures accumulated against other usernames from the same address.
-	delete(l.failures, "user:"+strings.ToLower(user))
-	_ = ip
+	byIP, byPair, byUser := limiterKeys(ip, user)
+	if w := l.failures[byIP]; w != nil && w.n > 0 {
+		w.n--
+	}
+	delete(l.failures, byPair)
+	delete(l.failures, byUser)
 }

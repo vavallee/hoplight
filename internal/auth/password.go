@@ -22,6 +22,16 @@ const (
 	argonKeyLen  = 32
 )
 
+// hashing caps concurrent argon2id runs. Each one allocates argonMemory KiB,
+// so unbounded parallel sign-ins would exhaust the process's memory.
+var hashing = make(chan struct{}, 4)
+
+func derive(pw, salt []byte, t, m uint32, p uint8, n uint32) []byte {
+	hashing <- struct{}{}
+	defer func() { <-hashing }()
+	return argon2.IDKey(pw, salt, t, m, p, n)
+}
+
 // MinPasswordLen is the minimum accepted local password length.
 const MinPasswordLen = 12
 
@@ -34,7 +44,7 @@ func HashPassword(pw string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	key := argon2.IDKey([]byte(pw), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	key := derive([]byte(pw), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, argonMemory, argonTime, argonThreads,
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key)), nil
 }
@@ -71,6 +81,6 @@ func verify(encoded, pw string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	got := argon2.IDKey([]byte(pw), salt, t, m, p, uint32(len(want))) //nolint:gosec // len is 32
+	got := derive([]byte(pw), salt, t, m, p, uint32(len(want))) //nolint:gosec // len is 32
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
