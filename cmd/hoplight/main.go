@@ -76,7 +76,7 @@ commands:
   healthcheck                 exit 0 if the local server answers /healthz
   import-remoteterm <db>      import contacts, channels and messages from a
                               Remote Terminal for MeshCore database
-  add-integration <type> <name> <config json>
+  add-integration <type> <name> [json]
                               create an integration, for example a community
                               packet feed; takes effect at the next start
   reset-password <username>   set a local account's password, read from standard

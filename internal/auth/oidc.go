@@ -32,6 +32,9 @@ type oidcProvider struct {
 	endSess  string
 }
 
+// oidcStatePurpose separates the state cookie from other sealed values.
+const oidcStatePurpose = "oidc-state"
+
 func (o *oidcProvider) init(ctx context.Context) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -98,7 +101,7 @@ func (s *Service) OIDCLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	raw, _ := json.Marshal(st)
 	http.SetCookie(w, &http.Cookie{
-		Name: s.oidcCookieName(), Value: base64.RawURLEncoding.EncodeToString(s.store.Box.Seal(raw)),
+		Name: s.oidcCookieName(), Value: base64.RawURLEncoding.EncodeToString(s.store.Box.SealFor(oidcStatePurpose, raw)),
 		Path: "/", HttpOnly: true, Secure: s.cfg.Auth.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: 600,
 	})
 	authURL := s.oidc.oauth.AuthCodeURL(st.State, oidc.Nonce(st.Nonce), oauth2.S256ChallengeOption(st.Verifier))
@@ -141,7 +144,7 @@ func (s *Service) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusBadRequest, "login session invalid", err)
 		return
 	}
-	raw, err := s.store.Box.Open(sealed)
+	raw, err := s.store.Box.OpenFor(oidcStatePurpose, sealed)
 	if err != nil {
 		fail(http.StatusBadRequest, "login session invalid", err)
 		return

@@ -110,6 +110,15 @@ func (s *Server) cancelDiagRun(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid run id")
 		return
 	}
+	run, err := s.store.DiagRunByID(r.Context(), id)
+	if err != nil {
+		s.radioError(w, err)
+		return
+	}
+	if p := auth.FromContext(r.Context()); !p.Can(auth.PermAdmin) && (run.UserID == nil || *run.UserID != p.UserID) {
+		writeError(w, http.StatusForbidden, "only the user who started a run, or an admin, can cancel it")
+		return
+	}
 	if !s.diag.Cancel(id) {
 		writeError(w, http.StatusConflict, "run is not in progress")
 		return

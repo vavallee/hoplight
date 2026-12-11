@@ -292,6 +292,11 @@ func (s *Service) deliverCLI(key, text string) bool {
 	return ok
 }
 
+func cliTag(n uint32) string {
+	const alphabet = "abcdefghijkmnpqrstuvwxyz23456789"
+	return string([]byte{alphabet[(n/32)%32], alphabet[n%32]})
+}
+
 // RemoteCLI runs a CLI command on a repeater/room server the session is
 // logged in to as admin. CLI text messages are not ACKed; the reply is a
 // CLI-typed text message correlated by a two-character prefix.
@@ -310,9 +315,9 @@ func (s *Service) RemoteCLI(ctx context.Context, key, command string, timeout ti
 	if err := s.pace(ctx); err != nil {
 		return "", err
 	}
-	const alphabet = "abcdefghijkmnpqrstuvwxyz23456789"
-	r := randU32()
-	tag := string([]byte{alphabet[r%32], alphabet[(r>>8)%32]})
+	// Firmware reflects exactly two characters before the '|'. Counting rather
+	// than drawing at random keeps a late reply from matching a newer command.
+	tag := cliTag(s.cliSeq.Add(1))
 	id := c.PublicKey + "|" + tag
 	ch := make(chan string, 1)
 	s.cliw.mu.Lock()

@@ -84,8 +84,22 @@ func LoadOrCreate(explicitB64, keyPath string) (*Box, error) {
 	return New(k)
 }
 
+// SealFor and OpenFor bind a value to a purpose, for sealed values that leave
+// the server: one cannot be passed off as a value sealed for something else.
+// Stored values use Seal and Open, whose format older releases can still read.
+func (b *Box) SealFor(purpose string, plaintext []byte) []byte {
+	return b.seal(plaintext, append([]byte{version}, purpose...))
+}
+
+// OpenFor decrypts a value produced by SealFor with the same purpose.
+func (b *Box) OpenFor(purpose string, sealed []byte) ([]byte, error) {
+	return b.open(sealed, append([]byte{version}, purpose...))
+}
+
 // Seal encrypts plaintext. Output: version || nonce || ciphertext+tag.
-func (b *Box) Seal(plaintext []byte) []byte {
+func (b *Box) Seal(plaintext []byte) []byte { return b.seal(plaintext, []byte{version}) }
+
+func (b *Box) seal(plaintext, aad []byte) []byte {
 	nonce := make([]byte, b.aead.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
 		panic(err) // crypto/rand failing is unrecoverable
@@ -93,14 +107,16 @@ func (b *Box) Seal(plaintext []byte) []byte {
 	out := make([]byte, 0, 1+len(nonce)+len(plaintext)+b.aead.Overhead())
 	out = append(out, version)
 	out = append(out, nonce...)
-	return b.aead.Seal(out, nonce, plaintext, []byte{version})
+	return b.aead.Seal(out, nonce, plaintext, aad)
 }
 
 // Open decrypts a value produced by Seal.
-func (b *Box) Open(sealed []byte) ([]byte, error) {
+func (b *Box) Open(sealed []byte) ([]byte, error) { return b.open(sealed, []byte{version}) }
+
+func (b *Box) open(sealed, aad []byte) ([]byte, error) {
 	ns := b.aead.NonceSize()
 	if len(sealed) < 1+ns+b.aead.Overhead() || sealed[0] != version {
 		return nil, errors.New("secretbox: malformed value")
 	}
-	return b.aead.Open(nil, sealed[1:1+ns], sealed[1+ns:], []byte{version})
+	return b.aead.Open(nil, sealed[1:1+ns], sealed[1+ns:], aad)
 }

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -15,12 +16,46 @@ import (
 	"github.com/vavallee/hoplight/internal/events"
 )
 
+// maxSocketsPerUser bounds the event streams one user can hold open.
+const maxSocketsPerUser = 16
+
+type socketCount struct {
+	mu sync.Mutex
+	n  map[int64]int
+}
+
+func (c *socketCount) acquire(user int64) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.n[user] >= maxSocketsPerUser {
+		return false
+	}
+	if c.n == nil {
+		c.n = map[int64]int{}
+	}
+	c.n[user]++
+	return true
+}
+
+func (c *socketCount) release(user int64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.n[user]--; c.n[user] <= 0 {
+		delete(c.n, user)
+	}
+}
+
 // websocket streams bus events to the browser. Each message is one
 // events.Event as JSON. Events carrying a permission are delivered only to
 // principals holding it. The first message is a "hello" with the current
 // radio state so clients can render without a separate fetch.
 func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 	p := auth.FromContext(r.Context())
+	if !s.sockets.acquire(p.UserID) {
+		writeError(w, http.StatusTooManyRequests, "too many open connections for this user")
+		return
+	}
+	defer s.sockets.release(p.UserID)
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		// Only our own origin may open the socket (cookie auth is ambient).
 		OriginPatterns: []string{s.cfg.BaseURL.Host},
