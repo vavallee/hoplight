@@ -21,6 +21,7 @@ import (
 	"github.com/vavallee/hoplight/internal/meshcore/client"
 	"github.com/vavallee/hoplight/internal/meshcore/packet"
 	"github.com/vavallee/hoplight/internal/meshcore/protocol"
+	"github.com/vavallee/hoplight/internal/meshcore/transport"
 	"github.com/vavallee/hoplight/internal/radio"
 	"github.com/vavallee/hoplight/internal/store"
 )
@@ -151,6 +152,8 @@ func (s *Server) radioError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, inv.Msg)
 	case errors.Is(err, radio.ErrNotConnected), errors.Is(err, client.ErrClosed):
 		writeError(w, http.StatusServiceUnavailable, "radio is not connected")
+	case errors.Is(err, transport.ErrFrameTooLarge):
+		writeError(w, http.StatusBadRequest, "too long to send to the radio")
 	case errors.Is(err, radio.ErrNoResponse):
 		writeJSON(w, http.StatusGatewayTimeout, apiError{Error: err.Error(), Code: "no_response"})
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, client.ErrTimeout):
@@ -303,6 +306,11 @@ func (s *Server) postCompanionCLI(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decode(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if credentialCommand.MatchString(req.Command) && !auth.FromContext(r.Context()).Can(auth.PermSecrets) {
+		s.audit(r, "radio.cli", "", map[string]string{"command": redactCommand(req.Command)}, "denied")
+		writeError(w, http.StatusForbidden, "this command reads or sets a credential and needs "+string(auth.PermSecrets))
 		return
 	}
 	out, err := s.radio.CompanionCLI(r.Context(), req.Command)
@@ -1132,6 +1140,10 @@ func typeLabel(t int) string {
 }
 
 var secretWord = regexp.MustCompile(`(?i)(password|passwd|\.pwd|secret|prv\.key|\.pin$|^pin$|token|psk)`)
+
+// credentialCommand matches companion commands that read or set a secret. The
+// firmware skips leading spaces and a "xx|" prefix, so it is not anchored.
+var credentialCommand = regexp.MustCompile(`(?i)wifi\.pwd|prv\.key|set\s+pin(\s|$)`)
 
 // redactCommand drops the arguments of CLI commands that set a credential,
 // so the audit log never holds them.

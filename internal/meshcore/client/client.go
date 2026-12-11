@@ -212,8 +212,7 @@ func (c *Client) doLocked(ctx context.Context, frame []byte, timeout time.Durati
 		}
 		break
 	}
-	if err := c.conn.WriteFrame(frame); err != nil {
-		c.fail(fmt.Errorf("write: %w", err))
+	if err := c.write(frame); err != nil {
 		return nil, err
 	}
 	t := time.NewTimer(timeout)
@@ -242,6 +241,16 @@ func (c *Client) Send(frame []byte) error {
 	c.cmdMu.Lock()
 	defer c.cmdMu.Unlock()
 	return c.conn.WriteFrame(frame)
+}
+
+// write sends a command frame. A failed write ends the session, except for an
+// oversized frame, which is refused before any byte is sent.
+func (c *Client) write(frame []byte) error {
+	err := c.conn.WriteFrame(frame)
+	if err != nil && !errors.Is(err, transport.ErrFrameTooLarge) {
+		c.fail(fmt.Errorf("write: %w", err))
+	}
+	return err
 }
 
 // Expect checks a reply's code.
