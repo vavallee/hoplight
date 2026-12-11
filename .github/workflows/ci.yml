@@ -29,6 +29,20 @@ jobs:
         with:
           version: v2.11.4
 
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version-file: go.mod
+      - name: the image and go.mod name the same Go release
+        run: |
+          image=$(sed -n 's/.*golang:\([0-9.]*\)-alpine.*/\1/p' Dockerfile)
+          module=$(sed -n 's/^toolchain go//p' go.mod)
+          test "$image" = "$module" || (echo "Dockerfile has Go $image, go.mod toolchain has $module"; exit 1)
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.6.0 ./cmd/... ./internal/...
+
   web:
     runs-on: ubuntu-latest
     defaults:
@@ -70,7 +84,7 @@ jobs:
           test -z "$missing" || (echo "$missing"; exit 1)
 
   image:
-    needs: [go, web, licences]
+    needs: [go, web, licences, vulnerabilities]
     runs-on: ubuntu-latest
     permissions:
       contents: read

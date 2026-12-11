@@ -2,6 +2,8 @@ module github.com/vavallee/hoplight
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/SherClockHolmes/webpush-go v1.4.0 // indirect
