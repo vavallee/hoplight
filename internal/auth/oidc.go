@@ -106,8 +106,11 @@ func (s *Service) OIDCLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 // safeReturn only allows same-site relative paths, preventing open redirects.
+// Browsers drop tabs and newlines before parsing a URL and read a backslash as
+// a slash, so any of those can turn a path into another host.
 func safeReturn(p string) string {
-	if p == "" || !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, "/\\") || strings.ContainsAny(p, "\r\n") {
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.ContainsRune(p, '\\') ||
+		strings.IndexFunc(p, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
 		return "/"
 	}
 	return p
