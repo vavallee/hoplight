@@ -343,6 +343,9 @@ func (m *Manager) build(typ string, cfg json.RawMessage) (sink, error) {
 
 // Validate checks a config for a type without starting it.
 func (m *Manager) Validate(ctx context.Context, typ string, cfg json.RawMessage) error {
+	if err := checkKeys(typ, cfg); err != nil {
+		return err
+	}
 	s, err := m.build(typ, cfg)
 	if err != nil {
 		return err
