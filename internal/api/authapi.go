@@ -59,7 +59,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, auth.ErrRateLimited) {
 			code = http.StatusTooManyRequests
 		}
-		_ = s.store.Audit(r.Context(), store.AuditEntry{Actor: req.Username, Action: "auth.login", Detail: []byte(`{"method":"local"}`), IP: s.auth.ClientIP(r).String(), Outcome: "denied"})
+		_ = s.store.Audit(r.Context(), store.AuditEntry{Actor: req.Username[:min(len(req.Username), 64)], Action: "auth.login", Detail: []byte(`{"method":"local"}`), IP: s.auth.ClientIP(r).String(), Outcome: "denied"})
 		writeError(w, code, err.Error())
 		return
 	}

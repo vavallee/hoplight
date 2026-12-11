@@ -410,6 +410,10 @@ func (s *Service) LocalLogin(w http.ResponseWriter, r *http.Request, username, p
 	if !s.cfg.Auth.LocalEnabled() {
 		return nil, errors.New("local login is disabled")
 	}
+	// Accounts are at most 64 bytes; longer names would only fill the limiter.
+	if len(username) > maxUsername {
+		return nil, errors.New("invalid username or password")
+	}
 	// The attempt is counted before the password is hashed, so parallel
 	// requests cannot all get past the limit.
 	ip := limiterAddr(s.ClientIP(r))
@@ -427,6 +431,8 @@ func (s *Service) LocalLogin(w http.ResponseWriter, r *http.Request, username, p
 	s.limiter.succeed(ip, username)
 	return u, s.StartSession(w, r, u)
 }
+
+const maxUsername = 64
 
 // ErrRateLimited is returned when too many login attempts were made.
 var ErrRateLimited = errors.New("too many login attempts; try again later")
