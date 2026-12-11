@@ -1167,8 +1167,17 @@ func (s *Store) Purge(ctx context.Context, before time.Time) error {
 // zero time keeps everything of that kind.
 func (s *Store) PurgeMesh(ctx context.Context, messagesBefore, contactsBefore time.Time) error {
 	if !messagesBefore.IsZero() {
-		if _, err := s.DB.ExecContext(ctx, `DELETE FROM messages WHERE received_at < ?`, messagesBefore.UnixMilli()); err != nil {
-			return err
+		for _, q := range []string{
+			`DELETE FROM messages WHERE received_at < ?1`,
+			// SQLite reuses the highest ids once their rows are gone, so
+			// nothing may keep pointing past the newest remaining message.
+			`UPDATE read_state SET last_read_id = (SELECT COALESCE(MAX(id), 0) FROM messages)
+				WHERE ?1 > 0 AND last_read_id > (SELECT COALESCE(MAX(id), 0) FROM messages)`,
+			`UPDATE packets SET message_id = NULL WHERE ?1 > 0 AND message_id IS NOT NULL AND message_id NOT IN (SELECT id FROM messages)`,
+		} {
+			if _, err := s.DB.ExecContext(ctx, q, messagesBefore.UnixMilli()); err != nil {
+				return err
+			}
 		}
 	}
 	if contactsBefore.IsZero() {
