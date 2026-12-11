@@ -245,7 +245,9 @@ func (s *Store) ListContacts(ctx context.Context, f ContactFilter) ([]Contact, e
 		q += ` AND last_seen >= ?`
 		args = append(args, now().Unix()-f.SinceSecs)
 	}
-	q += ` ORDER BY favorite DESC, last_seen DESC`
+	// Contacts someone chose come first, so that a limit cuts off only
+	// contacts that were merely heard.
+	q += ` ORDER BY favorite DESC, on_radio DESC, last_seen DESC`
 	if f.Limit > 0 {
 		q += fmt.Sprintf(" LIMIT %d", f.Limit)
 	}
