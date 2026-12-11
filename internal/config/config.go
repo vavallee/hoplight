@@ -94,7 +94,7 @@ type AuthConfig struct {
 	ProxyGroupsHeader string
 	ProxyNameHeader   string
 
-	// BootstrapAdminPassword creates/updates local user "admin" at startup.
+	// BootstrapAdminPassword creates local user "admin" at startup if missing.
 	BootstrapAdminPassword string
 
 	SessionTTL     time.Duration

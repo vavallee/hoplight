@@ -55,6 +55,8 @@ func New(cfg *config.Config, st *store.Store, log *slog.Logger) *Service {
 }
 
 // Bootstrap creates the local admin from HOPLIGHT_BOOTSTRAP_ADMIN_PASSWORD.
+// An existing account is left alone: re-applying the variable at each start
+// would undo a changed password and a demotion.
 func (s *Service) Bootstrap(ctx context.Context) error {
 	pw := s.cfg.Auth.BootstrapAdminPassword
 	if pw == "" {
@@ -73,6 +75,13 @@ func (s *Service) Bootstrap(ctx context.Context) error {
 		s.log.Warn("HOPLIGHT_BOOTSTRAP_ADMIN_PASSWORD is set but local auth is disabled; ignoring")
 		return nil
 	}
+	switch _, err := s.store.UserByUsername(ctx, "admin"); {
+	case err == nil:
+		s.log.Info("admin account exists; HOPLIGHT_BOOTSTRAP_ADMIN_PASSWORD not applied (use `hoplight reset-password admin`)")
+		return nil
+	case !errors.Is(err, store.ErrNotFound):
+		return err
+	}
 	hash, err := HashPassword(pw)
 	if err != nil {
 		return err
@@ -80,7 +89,7 @@ func (s *Service) Bootstrap(ctx context.Context) error {
 	if _, err := s.store.UpsertLocalUser(ctx, "admin", hash, RoleAdmin); err != nil {
 		return err
 	}
-	s.log.Info("bootstrap admin account ensured", "username", "admin")
+	s.log.Info("bootstrap admin account created", "username", "admin")
 	return nil
 }
 
