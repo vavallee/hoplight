@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -141,7 +142,15 @@ func (m *Manager) start(kind string, params any, userID *int64, spacing time.Dur
 			m.running, m.cancel = 0, nil
 			m.mu.Unlock()
 		}()
-		err := fn(ctx, r)
+		err := func() (err error) {
+			defer func() {
+				if v := recover(); v != nil {
+					m.log.Error("panic in diagnostic run", "id", id, "panic", v, "stack", string(debug.Stack()))
+					err = fmt.Errorf("internal error")
+				}
+			}()
+			return fn(ctx, r)
+		}()
 		status := "done"
 		switch {
 		case errors.Is(err, context.Canceled):

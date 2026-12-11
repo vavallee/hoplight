@@ -9,9 +9,11 @@ package client
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -149,8 +151,16 @@ func (c *Client) readLoop() {
 	}
 }
 
+// dispatchPush hands a push to its waiters. The bytes come from over the air,
+// so a parser panic drops the frame instead of ending the process.
 func (c *Client) dispatchPush(f []byte) {
+	defer func() {
+		if v := recover(); v != nil {
+			c.log.Error("panic handling radio push", "panic", v, "frame", hex.EncodeToString(f), "stack", string(debug.Stack()))
+		}
+	}()
 	c.wmu.Lock()
+	defer c.wmu.Unlock()
 	for id, w := range c.waiters {
 		if w.match(f) {
 			select {
@@ -160,7 +170,6 @@ func (c *Client) dispatchPush(f []byte) {
 			delete(c.waiters, id)
 		}
 	}
-	c.wmu.Unlock()
 	if c.onPush != nil {
 		c.onPush(f)
 	}
@@ -212,9 +221,15 @@ func (c *Client) doLocked(ctx context.Context, frame []byte, timeout time.Durati
 		}
 		break
 	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	if err := c.write(frame); err != nil {
 		return nil, err
 	}
+	// Replies carry no request id, so once a command is on the wire its reply
+	// has to be consumed before another is sent: a cancelled caller still
+	// waits, and a radio that never answers ends the session.
 	t := time.NewTimer(timeout)
 	defer t.Stop()
 	select {
@@ -228,9 +243,9 @@ func (c *Client) doLocked(ctx context.Context, frame []byte, timeout time.Durati
 		}
 		return f, nil
 	case <-t.C:
-		return nil, fmt.Errorf("command 0x%02x: %w", frame[0], ErrTimeout)
-	case <-ctx.Done():
-		return nil, ctx.Err()
+		err := fmt.Errorf("command 0x%02x: %w", frame[0], ErrTimeout)
+		c.fail(err)
+		return nil, err
 	case <-c.done:
 		return nil, ErrClosed
 	}
@@ -281,8 +296,10 @@ func (c *Client) GetContacts(ctx context.Context, since uint32) ([]*protocol.Con
 		c.inDump = false
 		c.dumpMu.Unlock()
 	}()
-	if err := c.conn.WriteFrame(protocol.GetContacts(since)); err != nil {
-		c.fail(err)
+	if ctx.Err() != nil {
+		return nil, 0, ctx.Err()
+	}
+	if err := c.write(protocol.GetContacts(since)); err != nil {
 		return nil, 0, err
 	}
 	var out []*protocol.Contact
@@ -318,12 +335,16 @@ func (c *Client) GetContacts(ctx context.Context, since uint32) ([]*protocol.Con
 			}
 		case f := <-c.replies:
 			if f[0] == protocol.RespErr {
-				return nil, 0, &protocol.DeviceError{Code: f[1]}
+				code := byte(0)
+				if len(f) > 1 {
+					code = f[1]
+				}
+				return nil, 0, &protocol.DeviceError{Code: code}
 			}
 		case <-idle.C:
-			return out, 0, fmt.Errorf("contact dump: %w", ErrTimeout)
-		case <-ctx.Done():
-			return nil, 0, ctx.Err()
+			err := fmt.Errorf("contact dump: %w", ErrTimeout)
+			c.fail(err)
+			return out, 0, err
 		case <-c.done:
 			return nil, 0, ErrClosed
 		}

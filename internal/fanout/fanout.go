@@ -310,7 +310,7 @@ func (m *Manager) work(ctx context.Context, w *worker) {
 		case <-ctx.Done():
 			return
 		case env := <-w.queue:
-			err := w.sink.deliver(ctx, env)
+			err := deliver(ctx, w.sink, env)
 			if ctx.Err() != nil {
 				return
 			}
@@ -325,6 +325,17 @@ func (m *Manager) work(ctx context.Context, w *worker) {
 			_ = m.store.IntegrationResult(context.Background(), w.id, msg)
 		}
 	}
+}
+
+// deliver turns a panic in a sink into a delivery error, so that a message
+// from the mesh cannot end the process.
+func deliver(ctx context.Context, s sink, env *Envelope) (err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			err = fmt.Errorf("panic: %v", v)
+		}
+	}()
+	return s.deliver(ctx, env)
 }
 
 func (m *Manager) build(typ string, cfg json.RawMessage) (sink, error) {
