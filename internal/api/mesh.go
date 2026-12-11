@@ -378,9 +378,15 @@ func (s *Server) getSelfExport(w http.ResponseWriter, r *http.Request) {
 
 // --- contacts ---------------------------------------------------------------
 
+const defaultContactLimit = 5000
+
 func (s *Server) listContacts(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f := store.ContactFilter{Type: queryInt(r, "type", 0), Query: q.Get("q"), Limit: queryInt(r, "limit", 0)}
+	if f.Limit <= 0 {
+		// Anyone in radio range can add contacts, so the list is bounded.
+		f.Limit = defaultContactLimit
+	}
 	if v := q.Get("on_radio"); v != "" {
 		b := v == "1" || v == "true"
 		f.OnRadio = &b
