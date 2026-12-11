@@ -98,6 +98,8 @@ type ContactFromRadio struct {
 	LastMod    int64
 }
 
+const radioRecordChanged = `(excluded.lastmod != contacts.lastmod OR contacts.lastmod = 0)`
+
 // UpsertRadioContact merges a contact record read from the radio.
 func (s *Store) UpsertRadioContact(ctx context.Context, c ContactFromRadio) (*Contact, error) {
 	ts := now().Unix()
@@ -107,12 +109,18 @@ func (s *Store) UpsertRadioContact(ctx context.Context, c ContactFromRadio) (*Co
 	}
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO contacts(public_key, name, type, flags, out_path_len, out_path, last_advert, lat, lon, lastmod, first_seen, last_seen, on_radio, favorite)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)
-		ON CONFLICT(public_key) DO UPDATE SET name = excluded.name, type = excluded.type, flags = excluded.flags,
+		-- What the radio learned from adverts is taken only when its record
+		-- has changed since the last sync. A record it has not touched can be
+		-- older than what was heard here, from a node whose clock went back.
+		ON CONFLICT(public_key) DO UPDATE SET flags = excluded.flags,
 			out_path_len = excluded.out_path_len, out_path = excluded.out_path,
-			last_advert = MAX(contacts.last_advert, excluded.last_advert),
-			lat = COALESCE(excluded.lat, contacts.lat), lon = COALESCE(excluded.lon, contacts.lon),
-			lastmod = excluded.lastmod, on_radio = 1, favorite = excluded.favorite,
-			last_seen = MAX(contacts.last_seen, excluded.last_seen)`,
+			name = CASE WHEN `+radioRecordChanged+` THEN excluded.name ELSE contacts.name END,
+			type = CASE WHEN `+radioRecordChanged+` THEN excluded.type ELSE contacts.type END,
+			last_advert = CASE WHEN `+radioRecordChanged+` THEN MAX(contacts.last_advert, excluded.last_advert) ELSE contacts.last_advert END,
+			lat = CASE WHEN `+radioRecordChanged+` THEN COALESCE(excluded.lat, contacts.lat) ELSE contacts.lat END,
+			lon = CASE WHEN `+radioRecordChanged+` THEN COALESCE(excluded.lon, contacts.lon) ELSE contacts.lon END,
+			last_seen = CASE WHEN `+radioRecordChanged+` THEN MAX(contacts.last_seen, excluded.last_seen) ELSE contacts.last_seen END,
+			lastmod = excluded.lastmod, on_radio = 1, favorite = excluded.favorite`,
 		strings.ToLower(c.PublicKey), c.Name, c.Type, c.Flags, c.OutPathLen, c.OutPath, c.LastAdvert, lat, lon, c.LastMod, ts, c.LastAdvert, c.Flags&1)
 	if err != nil {
 		return nil, err
@@ -121,8 +129,10 @@ func (s *Store) UpsertRadioContact(ctx context.Context, c ContactFromRadio) (*Co
 }
 
 // advertCurrent holds, in the upsert below, when the incoming advert describes
-// the node as it is now.
-const advertCurrent = `(excluded.last_advert >= contacts.last_advert OR contacts.last_advert > excluded.last_seen + 86400 OR excluded.last_seen - contacts.last_seen > 259200)`
+// the node as it is now. A contact added by hand has no advert time (0) and
+// never counts as having been heard.
+const advertCurrent = `(excluded.last_advert >= contacts.last_advert OR (excluded.last_advert > 0 AND
+	(contacts.last_advert > excluded.last_seen + 86400 OR excluded.last_seen - contacts.last_seen > 259200)))`
 
 // AdvertSeen records a verified advert heard over the air (RX log).
 func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, advertTS int64, lat, lon *float64, snr *float64, rssi *int, hops int) (*Contact, bool, error) {
