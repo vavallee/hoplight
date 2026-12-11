@@ -120,6 +120,10 @@ func (s *Store) UpsertRadioContact(ctx context.Context, c ContactFromRadio) (*Co
 	return s.ContactByKey(ctx, c.PublicKey)
 }
 
+// advertCurrent holds, in the upsert below, when the incoming advert describes
+// the node as it is now.
+const advertCurrent = `(excluded.last_advert >= contacts.last_advert OR contacts.last_advert > excluded.last_seen + 86400 OR excluded.last_seen - contacts.last_seen > 259200)`
+
 // AdvertSeen records a verified advert heard over the air (RX log).
 func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, advertTS int64, lat, lon *float64, snr *float64, rssi *int, hops int) (*Contact, bool, error) {
 	ts := now().Unix()
@@ -137,18 +141,21 @@ func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, adver
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO contacts(public_key, name, type, last_advert, lat, lon, first_seen, last_seen, last_snr, last_rssi, last_hops)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(public_key) DO UPDATE SET
-			name = CASE WHEN excluded.last_advert >= contacts.last_advert AND excluded.name != '' THEN excluded.name ELSE contacts.name END,
-			type = CASE WHEN excluded.last_advert >= contacts.last_advert THEN excluded.type ELSE contacts.type END,
-			last_advert = MAX(contacts.last_advert, excluded.last_advert),
-			-- An advert older than the newest one seen is a replay or a late
-			-- copy: it says nothing current about the node. Only a newer one
-			-- shows the node is alive.
-			lat = CASE WHEN excluded.last_advert >= contacts.last_advert THEN COALESCE(excluded.lat, contacts.lat) ELSE contacts.lat END,
-			lon = CASE WHEN excluded.last_advert >= contacts.last_advert THEN COALESCE(excluded.lon, contacts.lon) ELSE contacts.lon END,
-			last_seen = CASE WHEN excluded.last_advert > contacts.last_advert THEN excluded.last_seen ELSE contacts.last_seen END,
-			last_snr = CASE WHEN excluded.last_advert >= contacts.last_advert THEN COALESCE(excluded.last_snr, contacts.last_snr) ELSE contacts.last_snr END,
-			last_rssi = CASE WHEN excluded.last_advert >= contacts.last_advert THEN COALESCE(excluded.last_rssi, contacts.last_rssi) ELSE contacts.last_rssi END,
-			last_hops = CASE WHEN excluded.last_advert >= contacts.last_advert THEN COALESCE(excluded.last_hops, contacts.last_hops) ELSE contacts.last_hops END`,
+			-- An advert older than the newest one seen is normally a replay or
+			-- a late copy and says nothing current about the node. It is taken
+			-- as current if the stored time is more than a day in the future,
+			-- or the node has been silent for three days, because its clock may
+			-- have gone back (a reboot without a battery-backed clock).
+			name = CASE WHEN `+advertCurrent+` AND excluded.name != '' THEN excluded.name ELSE contacts.name END,
+			type = CASE WHEN `+advertCurrent+` THEN excluded.type ELSE contacts.type END,
+			last_advert = CASE WHEN `+advertCurrent+` THEN excluded.last_advert ELSE contacts.last_advert END,
+			lat = CASE WHEN `+advertCurrent+` THEN COALESCE(excluded.lat, contacts.lat) ELSE contacts.lat END,
+			lon = CASE WHEN `+advertCurrent+` THEN COALESCE(excluded.lon, contacts.lon) ELSE contacts.lon END,
+			-- A second copy of the same advert does not move last_seen.
+			last_seen = CASE WHEN `+advertCurrent+` AND excluded.last_advert != contacts.last_advert THEN excluded.last_seen ELSE contacts.last_seen END,
+			last_snr = CASE WHEN `+advertCurrent+` THEN COALESCE(excluded.last_snr, contacts.last_snr) ELSE contacts.last_snr END,
+			last_rssi = CASE WHEN `+advertCurrent+` THEN COALESCE(excluded.last_rssi, contacts.last_rssi) ELSE contacts.last_rssi END,
+			last_hops = CASE WHEN `+advertCurrent+` THEN COALESCE(excluded.last_hops, contacts.last_hops) ELSE contacts.last_hops END`,
 		key, name, typ, advertTS, nullFloat(lat), nullFloat(lon), ts, ts, nullFloat(snr), nullInt(rssi), hopCount)
 	if err != nil {
 		return nil, false, err
