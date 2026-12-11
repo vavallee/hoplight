@@ -140,11 +140,15 @@ func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, adver
 			name = CASE WHEN excluded.last_advert >= contacts.last_advert AND excluded.name != '' THEN excluded.name ELSE contacts.name END,
 			type = CASE WHEN excluded.last_advert >= contacts.last_advert THEN excluded.type ELSE contacts.type END,
 			last_advert = MAX(contacts.last_advert, excluded.last_advert),
-			lat = COALESCE(excluded.lat, contacts.lat), lon = COALESCE(excluded.lon, contacts.lon),
-			last_seen = excluded.last_seen,
-			last_snr = COALESCE(excluded.last_snr, contacts.last_snr),
-			last_rssi = COALESCE(excluded.last_rssi, contacts.last_rssi),
-			last_hops = COALESCE(excluded.last_hops, contacts.last_hops)`,
+			-- An advert older than the newest one seen is a replay or a late
+			-- copy: it says nothing current about the node. Only a newer one
+			-- shows the node is alive.
+			lat = CASE WHEN excluded.last_advert >= contacts.last_advert THEN COALESCE(excluded.lat, contacts.lat) ELSE contacts.lat END,
+			lon = CASE WHEN excluded.last_advert >= contacts.last_advert THEN COALESCE(excluded.lon, contacts.lon) ELSE contacts.lon END,
+			last_seen = CASE WHEN excluded.last_advert > contacts.last_advert THEN excluded.last_seen ELSE contacts.last_seen END,
+			last_snr = CASE WHEN excluded.last_advert >= contacts.last_advert THEN COALESCE(excluded.last_snr, contacts.last_snr) ELSE contacts.last_snr END,
+			last_rssi = CASE WHEN excluded.last_advert >= contacts.last_advert THEN COALESCE(excluded.last_rssi, contacts.last_rssi) ELSE contacts.last_rssi END,
+			last_hops = CASE WHEN excluded.last_advert >= contacts.last_advert THEN COALESCE(excluded.last_hops, contacts.last_hops) ELSE contacts.last_hops END`,
 		key, name, typ, advertTS, nullFloat(lat), nullFloat(lon), ts, ts, nullFloat(snr), nullInt(rssi), hopCount)
 	if err != nil {
 		return nil, false, err
