@@ -38,3 +38,30 @@ func TestPurgeMeshKeepsContactsInUse(t *testing.T) {
 		t.Fatalf("retention on: %d contacts, err %v", count(), err)
 	}
 }
+
+func TestPurgedMessagesDoNotHideNewOnes(t *testing.T) {
+	ctx := context.Background()
+	s := testStore(t)
+	u, err := s.UpsertLocalUser(ctx, "amy", "x", "viewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func() {
+		if _, err := s.DB.ExecContext(ctx, `INSERT INTO messages(kind, conversation, direction, text, sender_timestamp, received_at, dedupe_key) VALUES ('channel', '1', 'in', 'hi', 1, 1, hex(randomblob(8)))`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add()
+	add()
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO read_state(user_id, conversation, last_read_id) VALUES (?, 'ch:1', 2)`, u.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PurgeMesh(ctx, time.Now(), time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	add()
+	cs, err := s.Conversations(ctx, u.ID)
+	if err != nil || len(cs) != 1 || cs[0].Unread != 1 {
+		t.Fatalf("conversations = %+v, %v", cs, err)
+	}
+}
