@@ -46,6 +46,8 @@ type Server struct {
 	diag   *diag.Manager
 	fanout *fanout.Manager
 	extra  []func(chi.Router) // optional route mounts (integrations)
+
+	sockets socketCount
 }
 
 // Deps bundles constructor arguments.

@@ -11,6 +11,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -32,6 +33,13 @@ type Store struct {
 // Open opens (creating if needed) the database at path and applies pending
 // migrations.
 func Open(ctx context.Context, path string, box *secretbox.Box) (*Store, error) {
+	// The database holds messages, so only the owner may read it. SQLite gives
+	// its journal files the same mode. A chmod that is not permitted (a file
+	// owned by someone else) is not a reason to refuse to start.
+	if f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600); err == nil { //nolint:gosec // path under data dir
+		_ = f.Chmod(0o600)
+		_ = f.Close()
+	}
 	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {

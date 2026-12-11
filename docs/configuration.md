@@ -58,7 +58,7 @@ HopLight reads its configuration from environment variables only. Any variable c
 hoplight serve                    # default
 hoplight healthcheck              # container HEALTHCHECK
 hoplight import-remoteterm <db>   # one-shot import; run with the server stopped
-hoplight add-integration <type> <name> '<config json>'   # takes effect at the next start
+hoplight add-integration <type> <name> < config.json   # takes effect at the next start
 hoplight version
 ```
 

@@ -116,6 +116,9 @@ func (p Policy) HTTPClient(timeout time.Duration) *http.Client {
 			if req.URL.Scheme != "https" && req.URL.Scheme != "http" {
 				return errors.New("redirect to unsupported scheme")
 			}
+			if req.URL.Scheme == "http" && via[len(via)-1].URL.Scheme == "https" {
+				return errors.New("redirect from https to http refused")
+			}
 			return nil
 		},
 	}
