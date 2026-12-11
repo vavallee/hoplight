@@ -63,3 +63,15 @@ func TestProxyUserFromBeforeSubjectIsAdopted(t *testing.T) {
 		t.Fatalf("got %+v, %v; want account %d", u, err, old.ID)
 	}
 }
+
+func TestProxyUserNamedLikeASuffixKeepsTheAccount(t *testing.T) {
+	ctx := context.Background()
+	s := testStore(t)
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO users(username, source, role, disabled, created_at) VALUES ('ci-proxy', 'proxy', 'viewer', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	u, err := s.UpsertExternalUser(ctx, User{Source: "proxy", Username: "ci-proxy", Role: "viewer"})
+	if err != nil || u.Username != "ci-proxy" || !u.Disabled {
+		t.Fatalf("got %+v, %v; want the existing disabled account", u, err)
+	}
+}
