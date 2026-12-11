@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -29,9 +30,20 @@ func (s *Service) pushWorker(ctx context.Context, cli *client.Client, pushes <-c
 		case <-ctx.Done():
 			return
 		case f := <-pushes:
-			s.handlePush(ctx, cli, f)
+			s.safely("radio push", f, func() { s.handlePush(ctx, cli, f) })
 		}
 	}
+}
+
+// safely runs fn, which handles bytes received over the air, and turns a
+// panic into a log line naming those bytes.
+func (s *Service) safely(what string, input []byte, fn func()) {
+	defer func() {
+		if v := recover(); v != nil {
+			s.log.Error("panic handling "+what, "panic", v, "input", hex.EncodeToString(input), "stack", string(debug.Stack()))
+		}
+	}()
+	fn()
 }
 
 func (s *Service) handlePush(ctx context.Context, cli *client.Client, f []byte) {
