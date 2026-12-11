@@ -72,7 +72,9 @@ type Principal struct {
 	// Via is "session", "token" or "proxy".
 	Via     string
 	TokenID int64
-	perms   map[Permission]bool
+	// SessionHash identifies the browser session behind a "session" caller.
+	SessionHash string
+	perms       map[Permission]bool
 }
 
 func newPrincipal(userID int64, username, role, via string, scopes []string) *Principal {

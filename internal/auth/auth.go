@@ -276,7 +276,29 @@ func (s *Service) resolve(r *http.Request) (*Principal, string, error) {
 		return nil, "", nil
 	}
 	s.maybeTouch(ctx, h, nowTS)
-	return newPrincipal(u.ID, u.Username, u.Role, "session", nil), ss.CSRFToken, nil
+	p := newPrincipal(u.ID, u.Username, u.Role, "session", nil)
+	p.SessionHash = h
+	return p, ss.CSRFToken, nil
+}
+
+// StillValid reports whether the credential that produced p would still be
+// accepted. Long-lived connections call it, since they are authenticated only
+// once by the middleware.
+func (s *Service) StillValid(ctx context.Context, p *Principal) bool {
+	u, err := s.store.UserByID(ctx, p.UserID)
+	if err != nil || u.Disabled || u.Role != p.Role {
+		return false
+	}
+	nowTS := time.Now().Unix()
+	switch p.Via {
+	case "session":
+		ss, err := s.store.SessionByHash(ctx, p.SessionHash)
+		return err == nil && ss.ExpiresAt >= nowTS && ss.LastSeenAt >= nowTS-int64(s.cfg.Auth.SessionIdleTTL.Seconds())
+	case "token":
+		t, err := s.store.APITokenByID(ctx, p.TokenID)
+		return err == nil && t.RevokedAt == 0 && (t.ExpiresAt == 0 || t.ExpiresAt >= nowTS)
+	}
+	return true
 }
 
 func (s *Service) maybeTouch(ctx context.Context, h string, t int64) {
