@@ -16,11 +16,6 @@ import (
 	"github.com/vavallee/hoplight/internal/store"
 )
 
-// redacted replaces stored secrets in integration configs returned by the API.
-const redacted = "********"
-
-var secretFields = []string{"secret", "password"}
-
 func (s *Server) mountIntegrations(r chi.Router) {
 	if s.fanout == nil {
 		return
@@ -34,32 +29,9 @@ func (s *Server) mountIntegrations(r chi.Router) {
 }
 
 func redact(in store.Integration) store.Integration {
-	var m map[string]any
-	if json.Unmarshal(in.Config, &m) == nil {
-		for _, f := range secretFields {
-			if v, ok := m[f].(string); ok && v != "" {
-				m[f] = redacted
-			}
-		}
-		in.Config, _ = json.Marshal(m)
-	}
+	in.Config = fanout.RedactConfig(in.Config)
+	in.LastError = fanout.ScrubURLs(in.LastError)
 	return in
-}
-
-// mergeSecrets keeps stored secret values when the client sends the
-// redaction placeholder back.
-func mergeSecrets(newCfg, oldCfg json.RawMessage) json.RawMessage {
-	var n, o map[string]any
-	if json.Unmarshal(newCfg, &n) != nil || json.Unmarshal(oldCfg, &o) != nil {
-		return newCfg
-	}
-	for _, f := range secretFields {
-		if v, ok := n[f].(string); ok && v == redacted {
-			n[f] = o[f]
-		}
-	}
-	b, _ := json.Marshal(n)
-	return b
 }
 
 func (s *Server) listIntegrations(w http.ResponseWriter, r *http.Request) {
@@ -144,7 +116,11 @@ func (s *Server) updateIntegration(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	cfg := mergeSecrets(req.Config, old.Config)
+	cfg, err := fanout.MergeSecrets(req.Config, old.Config)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if err := s.fanout.Validate(r.Context(), old.Type, cfg); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -188,8 +164,9 @@ func (s *Server) testIntegration(w http.ResponseWriter, r *http.Request) {
 	err = s.fanout.Test(r.Context(), in.Type, in.Config)
 	s.audit(r, "integration.test", strconv.FormatInt(id, 10), nil, outcome(err))
 	if err != nil {
-		_ = s.store.IntegrationResult(r.Context(), id, err.Error())
-		writeJSON(w, http.StatusBadGateway, apiError{Error: err.Error(), Code: "delivery_failed"})
+		msg := fanout.ScrubURLs(err.Error())
+		_ = s.store.IntegrationResult(r.Context(), id, msg)
+		writeJSON(w, http.StatusBadGateway, apiError{Error: msg, Code: "delivery_failed"})
 		return
 	}
 	_ = s.store.IntegrationResult(r.Context(), id, "")
