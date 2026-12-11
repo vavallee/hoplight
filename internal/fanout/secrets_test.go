@@ -61,3 +61,27 @@ func TestScrubURLs(t *testing.T) {
 		}
 	}
 }
+
+func TestLookAlikeKeysAreRefused(t *testing.T) {
+	for _, cfg := range []string{
+		`{"events":["message"],"broker":"tcp://a:1883","bro\u212Aer":"tcp://b:1883"}`,
+		`{"events":["message"],"broker":"tcp://a:1883","Broker":"tcp://b:1883"}`,
+		`{"events":["message"],"broker":"tcp://a:1883","url":"tcp://a:1883"}`,
+	} {
+		if err := checkKeys("mqtt", json.RawMessage(cfg)); err == nil {
+			t.Errorf("accepted %s", cfg)
+		}
+	}
+	if err := checkKeys("webhook", json.RawMessage(`{"events":["message"],"channels":[],"url":"https://h","secret":"s"}`)); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestRedactionIgnoresKeyCase(t *testing.T) {
+	got := string(RedactConfig(json.RawMessage(`{"Secret":"hunter2","URL":"https://h/key123","Urls":["tgram://token456"]}`)))
+	for _, leak := range []string{"hunter2", "key123", "token456"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("%s in %s", leak, got)
+		}
+	}
+}

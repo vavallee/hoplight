@@ -6,8 +6,11 @@ package fanout
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
+	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -17,6 +20,33 @@ const Redacted = "********"
 
 var secretFields = []string{"secret", "password"}
 
+// checkKeys refuses a config whose keys are not spelled exactly as documented.
+// The decoder also accepts other letter cases (including look-alikes such as
+// the Kelvin sign for "k"), which would let a second "broker" key replace the
+// one the secret checks looked at.
+func checkKeys(typ string, cfg json.RawMessage) error {
+	t, ok := map[string]any{"webhook": WebhookConfig{}, "apprise": AppriseConfig{}, "mqtt": MQTTConfig{}, "community": CommunityConfig{}}[typ]
+	if !ok {
+		return nil // build reports the unknown type
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(cfg, &m); err != nil {
+		return fmt.Errorf("invalid config: %w", err)
+	}
+	known := map[string]bool{}
+	for _, f := range reflect.VisibleFields(reflect.TypeOf(t)) {
+		if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != "" {
+			known[name] = true
+		}
+	}
+	for k := range m {
+		if !known[k] {
+			return fmt.Errorf("invalid config: unknown field %q", k)
+		}
+	}
+	return nil
+}
+
 // RedactConfig removes secrets from an integration config: secret fields,
 // Apprise target URLs, credentials in a broker URL, and the path and query of
 // a webhook or Apprise URL, which is where those services put their keys.
@@ -25,21 +55,24 @@ func RedactConfig(cfg json.RawMessage) json.RawMessage {
 	if json.Unmarshal(cfg, &m) != nil {
 		return cfg
 	}
-	for _, f := range secretFields {
-		if v, ok := m[f].(string); ok && v != "" {
-			m[f] = Redacted
-		}
-	}
-	if v, ok := m["url"].(string); ok {
-		m["url"] = redactURL(v, true)
-	}
-	if v, ok := m["broker"].(string); ok {
-		m["broker"] = redactURL(v, false)
-	}
-	if list, ok := m["urls"].([]any); ok {
-		for i, v := range list {
-			if s, ok := v.(string); ok {
-				list[i] = redactTarget(s, i)
+	// Keys are matched the way the decoder matches them, so that a config
+	// saved with other letter cases is redacted too.
+	for k, v := range m {
+		switch s, _ := v.(string); {
+		case slices.ContainsFunc(secretFields, func(f string) bool { return strings.EqualFold(k, f) }):
+			if s != "" {
+				m[k] = Redacted
+			}
+		case strings.EqualFold(k, "url") && s != "":
+			m[k] = redactURL(s, true)
+		case strings.EqualFold(k, "broker") && s != "":
+			m[k] = redactURL(s, false)
+		case strings.EqualFold(k, "urls"):
+			list, _ := v.([]any)
+			for i, e := range list {
+				if t, ok := e.(string); ok {
+					list[i] = redactTarget(t, i)
+				}
 			}
 		}
 	}
@@ -92,16 +125,15 @@ func redactTarget(s string, i int) string {
 
 // destination is where a config sends its secrets: scheme, host and port.
 func destination(m map[string]any) string {
+	var out []string
 	for _, f := range []string{"url", "broker"} {
-		if v, ok := m[f].(string); ok && v != "" {
-			u, err := url.Parse(v)
-			if err != nil {
-				return v
-			}
-			return strings.ToLower(u.Scheme + "://" + u.Host)
+		v, _ := m[f].(string)
+		if u, err := url.Parse(v); err == nil && v != "" {
+			v = strings.ToLower(u.Scheme + "://" + u.Host)
 		}
+		out = append(out, v)
 	}
-	return ""
+	return strings.Join(out, " ")
 }
 
 var errReenter = errors.New("the destination changed: enter its secrets again")
