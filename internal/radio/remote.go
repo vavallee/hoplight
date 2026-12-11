@@ -277,6 +277,9 @@ func (s *Service) RemoteCLI(ctx context.Context, key, command string, timeout ti
 	if command == "" {
 		return "", invalid("command is empty")
 	}
+	if command == "clock sync" && !s.clockSynced() {
+		return "", invalid("%s", errClockUnsynced)
+	}
 	cli, c, pub, err := s.contactForOp(ctx, key)
 	if err != nil {
 		return "", err
