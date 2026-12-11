@@ -15,6 +15,8 @@ HopLight reads its configuration from environment variables only. Any variable c
 | `HOPLIGHT_LOG_FORMAT` | `json` | `json` or `text` |
 | `HOPLIGHT_TRUSTED_PROXIES` | *(empty)* | CIDRs whose `X-Forwarded-For` (and, in proxy mode, identity headers) are trusted |
 | `HOPLIGHT_PACKET_RETENTION` | `720h` | How long raw packets, advert observations, telemetry, radio samples, neighbour snapshots and traces are kept |
+| `HOPLIGHT_MESSAGE_RETENTION` | `0` | How long messages are kept; `0` keeps them all |
+| `HOPLIGHT_CONTACT_RETENTION` | `0` | Remove contacts not heard for this long that are not favourites, blocked, annotated, on the radio, in a direct conversation or holding a saved password; `0` keeps them all |
 | `HOPLIGHT_TX_MIN_SPACING` | `30s` | Minimum gap between transmissions in diagnostic runs |
 | `HOPLIGHT_EGRESS_ALLOW` | *(empty)* | Private CIDRs that integrations may connect to |
 

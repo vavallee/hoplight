@@ -1163,6 +1163,24 @@ func (s *Store) Purge(ctx context.Context, before time.Time) error {
 	return nil
 }
 
+// PurgeMesh applies the optional retention limits to messages and contacts. A
+// zero time keeps everything of that kind.
+func (s *Store) PurgeMesh(ctx context.Context, messagesBefore, contactsBefore time.Time) error {
+	if !messagesBefore.IsZero() {
+		if _, err := s.DB.ExecContext(ctx, `DELETE FROM messages WHERE received_at < ?`, messagesBefore.UnixMilli()); err != nil {
+			return err
+		}
+	}
+	if contactsBefore.IsZero() {
+		return nil
+	}
+	// Only contacts nobody has done anything with.
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM contacts WHERE MAX(last_seen, first_seen) < ?
+		AND on_radio = 0 AND favorite = 0 AND blocked = 0 AND notes = '' AND admin_secret IS NULL
+		AND public_key NOT IN (SELECT conversation FROM messages WHERE kind = 'dm')`, contactsBefore.Unix())
+	return err
+}
+
 // DBSizeBytes returns the database file size via page count.
 func (s *Store) DBSizeBytes(ctx context.Context) int64 {
 	var pages, size int64

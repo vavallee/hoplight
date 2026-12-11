@@ -53,6 +53,9 @@ type Config struct {
 	TxMinSpacing time.Duration
 	// Retention for raw packet capture.
 	PacketRetention time.Duration
+	// MessageRetention and ContactRetention are off when zero.
+	MessageRetention time.Duration
+	ContactRetention time.Duration
 	// SecretKey is the base64 32-byte key for encrypting stored secrets.
 	// Empty: generated on first start at <DataDir>/secret.key.
 	SecretKey string
@@ -162,14 +165,16 @@ func Load() (*Config, error) {
 	}
 
 	c := &Config{
-		Listen:          get("LISTEN", ":8080"),
-		MetricsListen:   get("METRICS_LISTEN", ""),
-		DataDir:         get("DATA_DIR", "/data"),
-		LogLevel:        get("LOG_LEVEL", "info"),
-		LogFormat:       get("LOG_FORMAT", "json"),
-		TxMinSpacing:    dur("TX_MIN_SPACING", "30s"),
-		PacketRetention: dur("PACKET_RETENTION", "720h"),
-		SecretKey:       get("SECRET_KEY", ""),
+		Listen:           get("LISTEN", ":8080"),
+		MetricsListen:    get("METRICS_LISTEN", ""),
+		DataDir:          get("DATA_DIR", "/data"),
+		LogLevel:         get("LOG_LEVEL", "info"),
+		LogFormat:        get("LOG_FORMAT", "json"),
+		TxMinSpacing:     dur("TX_MIN_SPACING", "30s"),
+		PacketRetention:  dur("PACKET_RETENTION", "720h"),
+		MessageRetention: dur("MESSAGE_RETENTION", "0"),
+		ContactRetention: dur("CONTACT_RETENTION", "0"),
+		SecretKey:        get("SECRET_KEY", ""),
 	}
 	for _, cidr := range list(get("EGRESS_ALLOW", "")) {
 		p, err := netip.ParsePrefix(cidr)

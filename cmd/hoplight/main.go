@@ -216,6 +216,15 @@ func housekeeping(ctx context.Context, cfg *config.Config, st *store.Store, log 
 		if err := st.Purge(ctx, time.Now().Add(-cfg.PacketRetention)); err != nil {
 			log.Warn("purge time series", "err", err)
 		}
+		cutoff := func(keep time.Duration) time.Time {
+			if keep <= 0 {
+				return time.Time{}
+			}
+			return time.Now().Add(-keep)
+		}
+		if err := st.PurgeMesh(ctx, cutoff(cfg.MessageRetention), cutoff(cfg.ContactRetention)); err != nil {
+			log.Warn("purge messages and contacts", "err", err)
+		}
 		if err := st.PurgeAudit(ctx, time.Now().AddDate(-1, 0, 0)); err != nil {
 			log.Warn("purge audit", "err", err)
 		}
