@@ -226,6 +226,10 @@ func (s *Service) session(ctx context.Context) error {
 			s.log.Warn("push queue full; dropping push", "code", fmt.Sprintf("0x%02x", f[0]))
 		}
 	})
+	// Deferred first so that it runs last: the session's goroutines are done
+	// with the store before the session returns.
+	var wg sync.WaitGroup
+	defer wg.Wait()
 	defer func() { _ = cli.Close() }()
 
 	sctx, scancel := context.WithCancel(ctx)
@@ -251,7 +255,7 @@ func (s *Service) session(ctx context.Context) error {
 	s.setState(func(st *State) { st.State = StateSyncing; st.Error = "" })
 	// Push processing runs concurrently with the initial sync, because sync
 	// waits on replies that pushes may interleave with.
-	go s.pushWorker(sctx, cli, pushes)
+	wg.Go(func() { s.pushWorker(sctx, cli, pushes) })
 
 	if err := s.handshake(sctx, cli); err != nil {
 		return err
@@ -261,7 +265,7 @@ func (s *Service) session(ctx context.Context) error {
 	}
 	s.setState(func(st *State) { st.State = StateConnected })
 	s.log.Info("radio connected", "endpoint", conn.Describe())
-	go s.sampler(sctx, cli)
+	wg.Go(func() { s.sampler(sctx, cli) })
 
 	<-sctx.Done()
 	if err := cli.Err(); err != nil && !errors.Is(err, client.ErrClosed) {
