@@ -19,6 +19,7 @@ import (
 	"github.com/vavallee/hoplight/internal/meshcore/client"
 	"github.com/vavallee/hoplight/internal/meshcore/packet"
 	"github.com/vavallee/hoplight/internal/meshcore/protocol"
+	"github.com/vavallee/hoplight/internal/meshcore/transport"
 	"github.com/vavallee/hoplight/internal/store"
 )
 
@@ -544,6 +545,9 @@ func (s *Service) ImportContact(ctx context.Context, raw []byte) (*store.Contact
 	p, err := packet.Parse(raw)
 	if err != nil || p.Type != packet.TypeAdvert {
 		return nil, invalid("not a MeshCore advert packet")
+	}
+	if len(raw) >= transport.MaxFrame {
+		return nil, invalid("the contact card is %d bytes; the radio accepts at most %d", len(raw), transport.MaxFrame-1)
 	}
 	a, err := packet.DecodeAdvert(p.Payload)
 	if err != nil || !a.SigValid {
