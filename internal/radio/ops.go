@@ -361,12 +361,10 @@ func (s *Service) ensureOnRadio(ctx context.Context, cli *client.Client, c *stor
 	if err != nil {
 		return err
 	}
+	// The stored path may be long out of date, and requests to repeaters have
+	// no flood fallback, so the first one floods and learns the path again.
 	pc := &protocol.Contact{PublicKey: pub, Type: byte(c.Type), Flags: byte(c.Flags), OutPathLen: protocol.OutPathUnknown, Name: c.Name, //nolint:gosec
 		LastAdvert: uint32(c.LastAdvert), LastMod: uint32(time.Now().Unix())} //nolint:gosec
-	if c.OutPathLen >= 0 {
-		pc.OutPathLen = byte(c.OutPathLen) //nolint:gosec
-		pc.OutPath, _ = hex.DecodeString(c.OutPath)
-	}
 	if c.Lat != nil {
 		pc.Lat, pc.Lon = *c.Lat, *c.Lon
 	}
@@ -493,20 +491,22 @@ func (s *Service) SetFavorite(ctx context.Context, key string, fav bool) error {
 		return err
 	}
 	if cli, err := s.client(); err == nil && c.OnRadio {
+		// Change the flag on the radio's own record, so that a path it has
+		// learned since the last sync is not overwritten by the stored one.
 		pub, _ := parseKey(key)
-		flags := byte(c.Flags) &^ protocol.ContactFlagFavorite //nolint:gosec
+		f, err := cli.Do(ctx, protocol.WithKey(protocol.CmdGetContactByKey, pub))
+		if err != nil {
+			return err
+		}
+		pc, err := protocol.ParseContact(f)
+		if err != nil {
+			return err
+		}
+		pc.Flags &^= protocol.ContactFlagFavorite
 		if fav {
-			flags |= protocol.ContactFlagFavorite
+			pc.Flags |= protocol.ContactFlagFavorite
 		}
-		pc := &protocol.Contact{PublicKey: pub, Type: byte(c.Type), Flags: flags, OutPathLen: protocol.OutPathUnknown, Name: c.Name, //nolint:gosec
-			LastAdvert: uint32(c.LastAdvert), LastMod: uint32(time.Now().Unix())} //nolint:gosec
-		if c.OutPathLen >= 0 {
-			pc.OutPathLen = byte(c.OutPathLen) //nolint:gosec
-			pc.OutPath, _ = hex.DecodeString(c.OutPath)
-		}
-		if c.Lat != nil {
-			pc.Lat, pc.Lon = *c.Lat, *c.Lon
-		}
+		pc.LastMod = uint32(time.Now().Unix()) //nolint:gosec
 		if _, err := cli.Do(ctx, protocol.EncodeContact(pc)); err != nil {
 			return err
 		}
