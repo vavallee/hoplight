@@ -115,7 +115,8 @@ func (f *framed) Describe() string { return f.desc }
 // DialTCP connects to a WiFi/Ethernet companion. The firmware accepts one
 // client at a time and drops the previous one when a new client connects.
 func DialTCP(ctx context.Context, addr string) (Conn, error) {
-	d := net.Dialer{Timeout: 10 * time.Second, KeepAlive: 15 * time.Second}
+	// Keep-alive finds a peer that vanished without closing, in about 30 s.
+	d := net.Dialer{Timeout: 10 * time.Second, KeepAliveConfig: net.KeepAliveConfig{Enable: true, Idle: 15 * time.Second, Interval: 5 * time.Second, Count: 3}}
 	c, err := d.DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return nil, err
