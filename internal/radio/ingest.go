@@ -194,8 +194,10 @@ func (s *Service) ingestDM(ctx context.Context, m *protocol.ContactMsg) {
 		TxtType: int(m.TxtType), SenderTimestamp: int64(m.SenderTS), SNR: m.SNR, PathLen: pathLenPtr(m.PathLen), Status: "received"}
 	if m.TxtType == protocol.TxtSignedPlain && len(m.AuthorPrefix) == 4 {
 		ap := hex.EncodeToString(m.AuthorPrefix)
-		msg.SenderKey = ap
-		if cs, err := s.store.ContactsByPrefix(ctx, ap); err == nil && len(cs) > 0 {
+		msg.SenderKey, msg.SenderName = ap, ""
+		// Four bytes can match more than one contact; name none rather than
+		// guess.
+		if cs, err := s.store.ContactsByPrefix(ctx, ap); err == nil && len(cs) == 1 {
 			msg.SenderKey, msg.SenderName = cs[0].PublicKey, cs[0].Name
 		}
 	}
@@ -234,16 +236,11 @@ func (s *Service) ingestChannelMsg(ctx context.Context, m *protocol.ChannelMsg) 
 }
 
 func (s *Service) storeChannelMessage(ctx context.Context, ch *store.Channel, sender, text string, ts uint32, snr *float64, rssi *int, hops *int, path string) (*store.Message, bool) {
-	self := s.State().Self
-	dir := "in"
-	if self != nil && sender == self.Name {
-		dir = "out"
-	}
-	msg := &store.Message{Kind: "channel", Conversation: fmt.Sprint(ch.ID), Direction: dir, SenderName: sender, Text: text,
+	// Anyone with the channel key can write any sender name, so a heard
+	// message is never taken as our own by name. An echo of one we sent has
+	// the same dedupe key as the stored "out" row and only adds to its count.
+	msg := &store.Message{Kind: "channel", Conversation: fmt.Sprint(ch.ID), Direction: "in", SenderName: sender, Text: text,
 		SenderTimestamp: int64(ts), SNR: snr, RSSI: rssi, PathLen: hops, Path: path, Status: "received"}
-	if dir == "out" {
-		msg.Status = "sent"
-	}
 	dedupe := fmt.Sprintf("ch:%d:%d:%s:%s", ch.ID, ts, sender, textDigest(text))
 	stored, isNew, err := s.store.InsertMessage(ctx, msg, dedupe)
 	if err != nil {
