@@ -63,17 +63,31 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 	}
 	ping := time.NewTicker(25 * time.Second)
 	defer ping.Stop()
-	// Session expiry/revocation is re-checked periodically so a revoked
-	// user's open socket does not outlive their session.
-	recheck := time.NewTicker(time.Minute)
+	// The socket was authenticated once, at the upgrade. The credential is
+	// checked again on a timer, and before an event when the last check is
+	// more than a second old, so nothing is sent long after a logout or a
+	// token revocation.
+	recheck := time.NewTicker(10 * time.Second)
 	defer recheck.Stop()
+	checked := time.Now()
+	valid := func(maxAge time.Duration) bool {
+		if time.Since(checked) < maxAge {
+			return true
+		}
+		checked = time.Now()
+		if s.auth.StillValid(ctx, p) {
+			return true
+		}
+		_ = c.Close(websocket.StatusPolicyViolation, "session no longer valid")
+		return false
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			_ = c.Close(websocket.StatusNormalClosure, "")
 			return
 		case e, ok := <-sub.C:
-			if !ok {
+			if !ok || !valid(time.Second) {
 				return
 			}
 			if err := send(e); err != nil {
@@ -87,8 +101,7 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-recheck.C:
-			if u, err := s.store.UserByID(ctx, p.UserID); err != nil || u.Disabled || u.Role != p.Role {
-				_ = c.Close(websocket.StatusPolicyViolation, "session no longer valid")
+			if !valid(0) {
 				return
 			}
 		}

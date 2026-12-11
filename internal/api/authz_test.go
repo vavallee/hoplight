@@ -29,6 +29,7 @@ import (
 type env struct {
 	srv   *httptest.Server
 	store *store.Store
+	bus   *events.Bus
 }
 
 func newEnv(t *testing.T) env {
@@ -53,7 +54,7 @@ func newEnv(t *testing.T) env {
 	ts.Config.Handler = s.Handler(http.NotFoundHandler(), nil)
 	ts.Start()
 	t.Cleanup(ts.Close)
-	return env{srv: ts, store: st}
+	return env{srv: ts, store: st, bus: bus}
 }
 
 type session struct {
