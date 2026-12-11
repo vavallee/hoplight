@@ -82,11 +82,15 @@ type Service struct {
 	signMu sync.Mutex // the radio has one signing buffer
 
 	cliw cliWaiters // pending remote CLI replies
+
+	// clockSynced guards every place the host's time is sent out: radios only
+	// move their clocks forward, so a host that is ahead cannot be undone.
+	clockSynced func() bool
 }
 
 // New creates the service. dial may be nil when the transport is "none".
 func New(cfg config.RadioConfig, st *store.Store, bus *events.Bus, log *slog.Logger, dial Dialer) *Service {
-	s := &Service{cfg: cfg, store: st, bus: bus, log: log, dial: dial, wake: make(chan struct{}, 1), channels: map[byte][]store.Channel{}, lastStats: map[string]any{}}
+	s := &Service{cfg: cfg, store: st, bus: bus, log: log, dial: dial, wake: make(chan struct{}, 1), channels: map[byte][]store.Channel{}, lastStats: map[string]any{}, clockSynced: hostClockSynced}
 	s.state = State{State: StateDisconnected, Since: time.Now().UTC(), Endpoint: endpoint(cfg)}
 	if dial == nil {
 		s.state.State = StateDisabled
@@ -285,7 +289,9 @@ func (s *Service) handshake(ctx context.Context, cli *client.Client) error {
 	s.setState(func(st *State) { st.Device = dev; st.Self = self })
 	s.bus.Publish(events.RadioInfo, map[string]any{"device": dev, "self": self})
 
-	if s.cfg.ClockSync {
+	if s.cfg.ClockSync && !s.clockSynced() {
+		s.log.Warn("host clock is not synchronised; not setting the radio clock")
+	} else if s.cfg.ClockSync {
 		if _, err := cli.Do(ctx, protocol.SetDeviceTime(uint32(time.Now().Unix()))); err != nil { //nolint:gosec
 			var de *protocol.DeviceError
 			if errors.As(err, &de) && de.Code == protocol.ErrIllegalArg {

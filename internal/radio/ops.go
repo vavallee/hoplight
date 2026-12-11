@@ -270,11 +270,16 @@ func (s *Service) Reboot() error {
 	return cli.Send(protocol.Reboot())
 }
 
+const errClockUnsynced = "the server clock is not synchronised, and a radio set ahead cannot be set back"
+
 // SyncClock sets the radio clock to the host clock.
 func (s *Service) SyncClock(ctx context.Context) error {
 	cli, err := s.client()
 	if err != nil {
 		return err
+	}
+	if !s.clockSynced() {
+		return invalid("%s", errClockUnsynced)
 	}
 	_, err = cli.Do(ctx, protocol.SetDeviceTime(uint32(time.Now().Unix()))) //nolint:gosec
 	var de *protocol.DeviceError
