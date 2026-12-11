@@ -152,20 +152,27 @@ func (s *Service) drainMessages(ctx context.Context, cli *client.Client) {
 			s.log.Warn("sync next message", "err", err)
 			return
 		}
-		switch f[0] {
-		case protocol.RespNoMoreMessages:
+		if f[0] == protocol.RespNoMoreMessages {
 			return
-		case protocol.RespContactMsgRecv, protocol.RespContactMsgRecvV3:
-			if m, err := protocol.ParseContactMsg(f); err == nil {
-				s.ingestDM(ctx, m)
-			}
-		case protocol.RespChannelMsgRecv, protocol.RespChannelMsgRecvV3:
-			if m, err := protocol.ParseChannelMsg(f); err == nil {
-				s.ingestChannelMsg(ctx, m)
-			}
-		case protocol.RespChannelDataRecv:
-			// Channel datagrams (app-defined data types) are not surfaced yet.
 		}
+		// The first drain runs outside the push worker, so each message is
+		// guarded here.
+		s.safely("queued message", f, func() { s.ingestQueued(ctx, f) })
+	}
+}
+
+func (s *Service) ingestQueued(ctx context.Context, f []byte) {
+	switch f[0] {
+	case protocol.RespContactMsgRecv, protocol.RespContactMsgRecvV3:
+		if m, err := protocol.ParseContactMsg(f); err == nil {
+			s.ingestDM(ctx, m)
+		}
+	case protocol.RespChannelMsgRecv, protocol.RespChannelMsgRecvV3:
+		if m, err := protocol.ParseChannelMsg(f); err == nil {
+			s.ingestChannelMsg(ctx, m)
+		}
+	case protocol.RespChannelDataRecv:
+		// Channel datagrams (app-defined data types) are not surfaced yet.
 	}
 }
 
