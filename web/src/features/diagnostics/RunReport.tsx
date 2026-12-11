@@ -124,7 +124,7 @@ function AttemptsTable({ title, attempts }: { title: string; attempts: TraceAtte
                     {a.error && <span className="text-xs break-words text-red-300">{a.error}</span>}
                   </span>
                 </Td>
-                <Td className="text-right font-mono text-xs">{a.rtt_ms ? `${a.rtt_ms} ms` : '—'}</Td>
+                <Td className="text-right font-mono text-xs">{a.ok && a.rtt_ms ? `${a.rtt_ms} ms` : '—'}</Td>
               </Tr>
             ))}
           </TBody>
