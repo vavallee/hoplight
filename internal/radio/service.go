@@ -80,6 +80,7 @@ type Service struct {
 
 	slotMu sync.Mutex // channel slot assignment
 	signMu sync.Mutex // the radio has one signing buffer
+	tx     pacer
 
 	cliw cliWaiters // pending remote CLI replies
 

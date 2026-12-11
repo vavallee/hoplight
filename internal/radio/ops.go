@@ -257,6 +257,9 @@ func (s *Service) SendAdvert(ctx context.Context, flood bool) error {
 	if err != nil {
 		return err
 	}
+	if err := s.pace(ctx); err != nil {
+		return err
+	}
 	_, err = cli.Do(ctx, protocol.SendSelfAdvert(flood))
 	return err
 }

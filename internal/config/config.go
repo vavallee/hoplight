@@ -72,6 +72,8 @@ type RadioConfig struct {
 	SerialBaud int
 	// ClockSync sets the radio clock from the host at connect time.
 	ClockSync bool
+	// TxMinGap spaces the transmissions caused by API requests.
+	TxMinGap time.Duration
 }
 
 // AuthConfig holds authentication settings.
@@ -202,6 +204,7 @@ func Load() (*Config, error) {
 		SerialPort: get("RADIO_SERIAL_PORT", "/dev/ttyUSB0"),
 		SerialBaud: baud,
 		ClockSync:  boolean("RADIO_CLOCK_SYNC", true),
+		TxMinGap:   dur("RADIO_TX_MIN_GAP", "2s"),
 	}
 	switch c.Radio.Transport {
 	case "tcp":

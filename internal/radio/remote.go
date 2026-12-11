@@ -75,6 +75,9 @@ func (s *Service) Login(ctx context.Context, key, password string, useSaved, sav
 	if err != nil {
 		return nil, err
 	}
+	if err := s.pace(ctx); err != nil {
+		return nil, err
+	}
 	if useSaved && password == "" {
 		pw, ok, err := s.store.AdminSecret(ctx, key)
 		if err != nil {
@@ -119,6 +122,9 @@ func (s *Service) Status(ctx context.Context, key string) (*protocol.RepeaterSta
 	if err != nil {
 		return nil, err
 	}
+	if err := s.pace(ctx); err != nil {
+		return nil, err
+	}
 	body, err := binaryRequest(ctx, cli.MeshRequest, pub, []byte{protocol.ReqGetStatus})
 	if err != nil {
 		return nil, err
@@ -136,6 +142,9 @@ func (s *Service) Status(ctx context.Context, key string) (*protocol.RepeaterSta
 func (s *Service) Telemetry(ctx context.Context, key string) ([]protocol.LPPValue, error) {
 	cli, c, pub, err := s.contactForOp(ctx, key)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.pace(ctx); err != nil {
 		return nil, err
 	}
 	body, err := binaryRequest(ctx, cli.MeshRequest, pub, protocol.TelemetryReqBody())
@@ -179,6 +188,9 @@ func (s *Service) Neighbours(ctx context.Context, key string) ([]store.Neighbor,
 	err = cli.WithRequestLock(func(req func(context.Context, []byte, func(*protocol.Sent, []byte) bool, float64) ([]byte, *protocol.Sent, error)) error {
 		offset := 0
 		for page := 0; page < 30; page++ {
+			if err := s.pace(ctx); err != nil {
+				return err
+			}
 			body, err := binaryRequest(ctx, req, pub, protocol.NeighboursReq(pageSize, uint16(offset), 0, prefixLen, randU32())) //nolint:gosec
 			if err != nil {
 				if page > 0 && errors.Is(err, ErrNoResponse) {
@@ -223,6 +235,9 @@ func (s *Service) ACL(ctx context.Context, key string) ([]protocol.ACLEntry, err
 	if err != nil {
 		return nil, err
 	}
+	if err := s.pace(ctx); err != nil {
+		return nil, err
+	}
 	body, err := binaryRequest(ctx, cli.MeshRequest, pub, protocol.AccessListReq())
 	if err != nil {
 		return nil, err
@@ -234,6 +249,9 @@ func (s *Service) ACL(ctx context.Context, key string) ([]protocol.ACLEntry, err
 func (s *Service) OwnerInfo(ctx context.Context, key string) (*protocol.OwnerInfo, error) {
 	cli, _, pub, err := s.contactForOp(ctx, key)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.pace(ctx); err != nil {
 		return nil, err
 	}
 	body, err := binaryRequest(ctx, cli.MeshRequest, pub, []byte{protocol.ReqGetOwnerInfo})
@@ -282,6 +300,9 @@ func (s *Service) RemoteCLI(ctx context.Context, key, command string, timeout ti
 	}
 	cli, c, pub, err := s.contactForOp(ctx, key)
 	if err != nil {
+		return "", err
+	}
+	if err := s.pace(ctx); err != nil {
 		return "", err
 	}
 	const alphabet = "abcdefghijkmnpqrstuvwxyz23456789"
@@ -349,6 +370,9 @@ type TraceResult struct {
 func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID, runID *int64) (*TraceResult, error) {
 	cli, err := s.client()
 	if err != nil {
+		return nil, err
+	}
+	if err := s.pace(ctx); err != nil {
 		return nil, err
 	}
 	switch hashSize {
@@ -419,6 +443,9 @@ func (s *Service) DiscoverPath(ctx context.Context, key string) (*PathResult, er
 	if err != nil {
 		return nil, err
 	}
+	if err := s.pace(ctx); err != nil {
+		return nil, err
+	}
 	f, _, err := cli.MeshRequest(ctx, protocol.SendPathDiscovery(pub), func(_ *protocol.Sent, push []byte) bool {
 		return push[0] == protocol.PushPathDiscoveryResponse && len(push) >= 8 && bytes.Equal(push[2:8], pub[:6])
 	}, 2)
@@ -454,6 +481,9 @@ func (s *Service) DiscoverPath(ctx context.Context, key string) (*PathResult, er
 func (s *Service) DiscoverNeighbours(ctx context.Context, typeFilter byte, window time.Duration) ([]map[string]any, error) {
 	cli, err := s.client()
 	if err != nil {
+		return nil, err
+	}
+	if err := s.pace(ctx); err != nil {
 		return nil, err
 	}
 	if window <= 0 || window > 30*time.Second {
