@@ -24,6 +24,9 @@ import (
 // silent rather than replying with a failure.
 var ErrNoResponse = errors.New("no response from node (out of range, busy, or — for logins — wrong password)")
 
+// errNoTrace is the same failure for a trace, which involves no login.
+const errNoTrace = "no reply to the trace (a hop is out of range, busy or not forwarding)"
+
 func meshErr(err error) error {
 	if errors.Is(err, client.ErrNoReply) {
 		return ErrNoResponse
@@ -367,7 +370,10 @@ func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID
 	td, _, err := cli.Trace(ctx, randU32(), 0, hashSize, raw)
 	res := &TraceResult{Path: norm, HashSize: hashSize, DurationMS: time.Since(start).Milliseconds()}
 	if err != nil {
-		res.Error = meshErr(err).Error()
+		res.Error = err.Error()
+		if errors.Is(err, client.ErrNoReply) {
+			res.Error = errNoTrace
+		}
 	} else {
 		res.OK = true
 		res.SNRs = td.SNRs

@@ -32,7 +32,7 @@ export function TraceResultView({ res }: { res: TraceResult }) {
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {res.ok ? <Badge tone="emerald">reply received</Badge> : <Badge tone="red">no reply</Badge>}
         <span className="text-zinc-400">
-          round trip <span className="font-mono text-zinc-200">{res.duration_ms} ms</span>
+          {res.ok ? 'round trip' : 'gave up after'} <span className="font-mono text-zinc-200">{res.duration_ms} ms</span>
         </span>
         <span className="text-zinc-400">
           hash size <span className="font-mono text-zinc-200">{res.hash_size}B</span>
@@ -131,7 +131,7 @@ export function TraceTool() {
                         {!t.ok && t.error && <span className="max-w-60 truncate text-xs text-red-300" title={t.error}>{t.error}</span>}
                       </span>
                     </Td>
-                    <Td className="text-right font-mono text-xs">{t.duration_ms !== null ? `${t.duration_ms} ms` : '—'}</Td>
+                    <Td className="text-right font-mono text-xs">{t.ok && t.duration_ms !== null ? `${t.duration_ms} ms` : '—'}</Td>
                     <Td className="text-xs">
                       {t.run_id ? (
                         <Link className="text-emerald-400 hover:underline" to={`/diagnostics/runs/${t.run_id}`}>
