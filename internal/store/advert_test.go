@@ -60,3 +60,31 @@ func TestOlderAdvertDoesNotMoveANode(t *testing.T) {
 		t.Fatalf("newer advert not applied: %v seen=%d", *c.Lat, c.LastSeen)
 	}
 }
+
+func TestRecoveryIsNotUndoneOrTriggeredByHand(t *testing.T) {
+	ctx := context.Background()
+	s := testStore(t)
+	key := "33333333333333333333333333333333333333333333333333333333333333cc"
+	now := time.Now().Unix()
+	record := ContactFromRadio{PublicKey: key, Name: "before", Type: 2, OutPathLen: -1, LastAdvert: now - 10*86400, LastMod: now - 10*86400}
+	if _, err := s.UpsertRadioContact(ctx, record); err != nil {
+		t.Fatal(err)
+	}
+	// Added by hand after a long silence: nothing was heard.
+	c, _, err := s.AdvertSeen(ctx, key, "typed", 1, 0, nil, nil, nil, nil, -1)
+	if err != nil || c.Name != "before" || c.LastAdvert != record.LastAdvert {
+		t.Fatalf("manual add counted as an advert: %+v, %v", c, err)
+	}
+	if c, _, err = s.AdvertSeen(ctx, key, "rebooted", 2, 1000, nil, nil, nil, nil, 0); err != nil || c.LastAdvert != 1000 {
+		t.Fatalf("not recovered: %+v, %v", c, err)
+	}
+	// The radio syncs its unchanged, older record.
+	c, err = s.UpsertRadioContact(ctx, record)
+	if err != nil || c.Name != "rebooted" || c.LastAdvert != 1000 {
+		t.Fatalf("sync undid the recovery: %+v, %v", c, err)
+	}
+	record.Name, record.LastMod = "renamed", now
+	if c, err = s.UpsertRadioContact(ctx, record); err != nil || c.Name != "renamed" {
+		t.Fatalf("changed radio record ignored: %+v, %v", c, err)
+	}
+}
