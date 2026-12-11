@@ -40,6 +40,10 @@ func Open(ctx context.Context, path string, box *secretbox.Box) (*Store, error) 
 		_ = f.Chmod(0o600)
 		_ = f.Close()
 	}
+	// Journal files left by an unclean stop keep the mode they were made with.
+	for _, suffix := range []string{"-wal", "-shm"} {
+		_ = os.Chmod(path+suffix, 0o600) //nolint:gosec // path under data dir
+	}
 	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
