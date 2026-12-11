@@ -222,6 +222,9 @@ type ContactFilter struct {
 	Limit     int
 }
 
+// likeLiteral makes s match only itself inside a LIKE ... ESCAPE '\' pattern.
+var likeLiteral = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace
+
 // ListContacts returns contacts, most recently seen first.
 func (s *Store) ListContacts(ctx context.Context, f ContactFilter) ([]Contact, error) {
 	q := `SELECT ` + contactCols + ` FROM contacts WHERE 1=1`
@@ -231,9 +234,8 @@ func (s *Store) ListContacts(ctx context.Context, f ContactFilter) ([]Contact, e
 		args = append(args, f.Type)
 	}
 	if f.Query != "" {
-		q += ` AND (name LIKE ? OR public_key LIKE ?)`
-		like := "%" + strings.ReplaceAll(strings.ReplaceAll(f.Query, "%", ""), "_", "") + "%"
-		args = append(args, like, strings.ToLower(f.Query)+"%")
+		q += ` AND (name LIKE ? ESCAPE '\' OR public_key LIKE ? ESCAPE '\')`
+		args = append(args, "%"+likeLiteral(f.Query)+"%", likeLiteral(strings.ToLower(f.Query))+"%")
 	}
 	if f.OnRadio != nil {
 		q += ` AND on_radio = ?`
@@ -602,8 +604,8 @@ func (s *Store) ListMessages(ctx context.Context, f MessageFilter) ([]Message, e
 		args = append(args, f.AfterID)
 	}
 	if f.Query != "" {
-		q += ` AND (text LIKE ? OR sender_name LIKE ?)`
-		like := "%" + f.Query + "%"
+		q += ` AND (text LIKE ? ESCAPE '\' OR sender_name LIKE ? ESCAPE '\')`
+		like := "%" + likeLiteral(f.Query) + "%"
 		args = append(args, like, like)
 	}
 	order := "DESC"
