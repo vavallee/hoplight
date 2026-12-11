@@ -130,7 +130,9 @@ func (m *Manager) start(kind string, params any, userID *int64, spacing time.Dur
 		m.mu.Unlock()
 		return 0, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
+	// A run waits its turn behind other transmissions rather than recording a
+	// full queue as a lost packet.
+	ctx, cancel := context.WithTimeout(radio.Patient(context.Background()), 2*time.Hour)
 	m.running, m.cancel = id, cancel
 	m.mu.Unlock()
 

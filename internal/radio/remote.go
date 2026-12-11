@@ -75,9 +75,6 @@ func (s *Service) Login(ctx context.Context, key, password string, useSaved, sav
 	if err != nil {
 		return nil, err
 	}
-	if err := s.pace(ctx); err != nil {
-		return nil, err
-	}
 	if useSaved && password == "" {
 		pw, ok, err := s.store.AdminSecret(ctx, key)
 		if err != nil {
@@ -90,6 +87,9 @@ func (s *Service) Login(ctx context.Context, key, password string, useSaved, sav
 	}
 	if len(password) > 15 {
 		return nil, invalid("MeshCore passwords are at most 15 bytes")
+	}
+	if err := s.pace(ctx); err != nil {
+		return nil, err
 	}
 	f, _, err := cli.MeshRequest(ctx, protocol.SendLogin(pub, password), func(_ *protocol.Sent, push []byte) bool {
 		if push[0] != protocol.PushLoginSuccess && push[0] != protocol.PushLoginFail {
@@ -183,13 +183,18 @@ func (s *Service) Neighbours(ctx context.Context, key string) ([]store.Neighbor,
 	if err != nil {
 		return nil, err
 	}
+	if err := s.pace(ctx); err != nil {
+		return nil, err
+	}
 	const prefixLen, pageSize = 6, 12
 	var entries []protocol.NeighbourEntry
 	err = cli.WithRequestLock(func(req func(context.Context, []byte, func(*protocol.Sent, []byte) bool, float64) ([]byte, *protocol.Sent, error)) error {
 		offset := 0
 		for page := 0; page < 30; page++ {
-			if err := s.pace(ctx); err != nil {
-				return err
+			if page > 0 {
+				if err := s.tx.wait(Patient(ctx), s.cfg.TxMinGap); err != nil {
+					return err
+				}
 			}
 			body, err := binaryRequest(ctx, req, pub, protocol.NeighboursReq(pageSize, uint16(offset), 0, prefixLen, randU32())) //nolint:gosec
 			if err != nil {
@@ -372,9 +377,6 @@ func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID
 	if err != nil {
 		return nil, err
 	}
-	if err := s.pace(ctx); err != nil {
-		return nil, err
-	}
 	switch hashSize {
 	case 1, 2, 4, 8:
 	default:
@@ -392,6 +394,9 @@ func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID
 		}
 		raw = append(raw, b[:hashSize]...)
 		norm[i] = hex.EncodeToString(b[:hashSize])
+	}
+	if err := s.pace(ctx); err != nil {
+		return nil, err
 	}
 	start := time.Now()
 	td, _, err := cli.Trace(ctx, randU32(), 0, hashSize, raw)

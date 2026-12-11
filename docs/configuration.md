@@ -27,7 +27,7 @@ HopLight reads its configuration from environment variables only. Any variable c
 | `HOPLIGHT_RADIO_SERIAL_PORT` | `/dev/ttyUSB0` | Serial device |
 | `HOPLIGHT_RADIO_SERIAL_BAUD` | `115200` | |
 | `HOPLIGHT_RADIO_CLOCK_SYNC` | `true` | Set the radio clock from the host at connect, if the host clock is synchronised. The protocol cannot move the clock backwards. |
-| `HOPLIGHT_RADIO_TX_MIN_GAP` | `2s` | Minimum gap between transmissions caused by requests (adverts, logins, status, traces and so on). Requests queue for up to 20 s. Messages are not delayed. |
+| `HOPLIGHT_RADIO_TX_MIN_GAP` | `2s` | Minimum gap between transmissions caused by requests (adverts, logins, status, traces and so on). Requests queue for up to 20 s, and one user can start at most 20 a minute; diagnostic runs wait their turn. Messages are not delayed. |
 | `HOPLIGHT_SIM_SEED` | `1` | Seed for the simulated mesh |
 
 ## Authentication
