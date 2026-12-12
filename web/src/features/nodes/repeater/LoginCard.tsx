@@ -28,11 +28,15 @@ export function LoginCard({ contact, result, onResult }: { contact: Contact; res
   const [password, setPassword] = useState('')
   const [useSaved, setUseSaved] = useState(contact.has_saved_password)
   const [save, setSave] = useState(false)
+  // After a successful login the form folds away; "Log in again" reopens it.
+  const [again, setAgain] = useState(false)
+  const showForm = !result?.ok || again
   const login = useMutation({
     mutationFn: () => api.repeaterLogin(contact.public_key, { password: useSaved ? '' : password, use_saved: useSaved, save: !useSaved && save }),
     onSuccess: (r) => {
       onResult(r)
       setPassword('')
+      setAgain(false)
       if (r.ok) toast.success('Logged in', `${contact.name}: ${r.role}`)
       else toast.error('Login rejected', 'Wrong password or not permitted')
       void qc.invalidateQueries({ queryKey: qk.contact(contact.public_key) })
@@ -53,10 +57,18 @@ export function LoginCard({ contact, result, onResult }: { contact: Contact; res
   return (
     <Card
       title="Admin login"
-      subtitle="Required before status, ACL and CLI on most repeaters"
+      subtitle={result?.ok && !again ? 'The repeater accepted this login; it expires on the repeater after a while' : 'Required before status, ACL and CLI on most repeaters'}
       actions={result ? <Badge tone={result.ok ? 'emerald' : 'red'}>{result.ok ? `logged in · ${result.role}` : 'rejected'}</Badge> : undefined}
     >
+      {!showForm && (
+        <div className="mb-3 flex justify-end">
+          <Button size="sm" variant="ghost" icon={<LogIn className="h-3.5 w-3.5" />} onClick={() => setAgain(true)}>
+            Log in again
+          </Button>
+        </div>
+      )}
       <form
+        hidden={!showForm}
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault()
@@ -106,18 +118,18 @@ export function LoginCard({ contact, result, onResult }: { contact: Contact; res
             Log in
           </Button>
         </div>
-        {result?.ok && (
-          <KeyValueList
-            items={[
-              { k: 'Role', v: result.role },
-              { k: 'Admin', v: result.admin ? 'yes' : 'no' },
-              { k: 'Permissions', v: <span className="font-mono">0x{result.permissions.toString(16)}</span> },
-              { k: 'Firmware level', v: result.firmware_level },
-              { k: 'Node clock', v: result.server_time ? absoluteTime(result.server_time * 1000) : '—' },
-            ]}
-          />
-        )}
       </form>
+      {result?.ok && (
+        <KeyValueList
+          items={[
+            { k: 'Role', v: result.role },
+            { k: 'Admin', v: result.admin ? 'yes' : 'no' },
+            { k: 'Permissions', v: <span className="font-mono">0x{result.permissions.toString(16)}</span> },
+            { k: 'Firmware level', v: result.firmware_level },
+            { k: 'Node clock', v: result.server_time ? absoluteTime(result.server_time * 1000) : '—' },
+          ]}
+        />
+      )}
     </Card>
   )
 }

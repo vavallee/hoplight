@@ -14,6 +14,7 @@ import {
   Menu,
   MessageSquare,
   Network,
+  Radio as RadioIcon,
   RadioTower,
   Shield,
   Stethoscope,
@@ -23,15 +24,16 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { useRadio, useWsStatus } from '../api/hooks'
 import { qk } from '../api/queryKeys'
-import type { Permission, RadioConnState } from '../api/types'
+import type { Contact, Permission, RadioConnState } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { CountBadge } from '../components/Badge'
 import { RelativeTime } from '../components/RelativeTime'
 import { bandwidthKHz, battery, batteryPercent, freqMHz } from '../lib/format'
+import { isRelay } from '../lib/nodes'
 import { useLiveUpdates } from './useLiveUpdates'
 
 interface NavItem {
@@ -65,8 +67,9 @@ const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: 'Operate',
     items: [
+      { to: '/repeaters', label: 'Repeaters', icon: RadioTower },
       { to: '/diagnostics', label: 'Diagnostics', icon: Stethoscope },
-      { to: '/radio', label: 'Radio', icon: RadioTower },
+      { to: '/radio', label: 'My radio', icon: RadioIcon },
       { to: '/admin', label: 'Admin', icon: Shield, perm: 'admin' },
     ],
   },
@@ -90,9 +93,21 @@ function useUnreadTotal(): number {
   return (data ?? []).reduce((n, c) => n + (c.unread || 0), 0)
 }
 
+/** True on the page of a repeater or room server, read from the contact
+ * already cached by that page; it never fetches. */
+function useOnRelayPage(): boolean {
+  const { pathname } = useLocation()
+  const key = /^\/nodes\/([0-9a-f]{64})(\/|$)/.exec(pathname)?.[1] ?? ''
+  const { data } = useQuery<Contact>({ queryKey: qk.contact(key), queryFn: skipToken, enabled: false })
+  return key !== '' && data !== undefined && isRelay(data.type)
+}
+
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { can } = useAuth()
   const unread = useUnreadTotal()
+  // A repeater's node page belongs to Repeaters in the navigation, not Nodes.
+  const onRelay = useOnRelayPage()
+  const active = (to: string, isActive: boolean) => (to === '/nodes' ? isActive && !onRelay : to === '/repeaters' ? isActive || onRelay : isActive)
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-4 overflow-y-auto px-2 py-3">
       {NAV.map((g) => {
@@ -112,13 +127,13 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     className={({ isActive }) =>
                       clsx(
                         'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
-                        isActive ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100',
+                        active(i.to, isActive) ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100',
                       )
                     }
                   >
                     {({ isActive }) => (
                       <>
-                        <i.icon className={clsx('h-4 w-4 shrink-0', isActive && 'text-emerald-400')} />
+                        <i.icon className={clsx('h-4 w-4 shrink-0', active(i.to, isActive) && 'text-emerald-400')} />
                         <span className="flex-1 truncate md:hidden lg:inline">{i.label}</span>
                         {i.badge === 'unread' && unread > 0 && (
                           <span className="md:hidden lg:inline">
@@ -164,7 +179,8 @@ function RadioStatusBar() {
   const mv = data?.stats?.core?.battery_mv ?? st?.battery?.battery_mv
   const pct = batteryPercent(mv)
   return (
-    <Link to="/radio" className="flex min-w-0 items-center gap-3 rounded-md px-2 py-1 text-xs hover:bg-zinc-800/60" title={st?.error ? `Radio error: ${st.error}` : 'Radio details'}>
+    <Link to="/radio" className="flex min-w-0 items-center gap-3 rounded-md px-2 py-1 text-xs hover:bg-zinc-800/60" title={st?.error ? `My radio: ${st.error}` : 'My radio: the companion HopLight is connected to'}>
+      <span className="hidden text-zinc-500 md:inline">My radio</span>
       <span className="inline-flex items-center gap-1.5">
         <span className={clsx('h-2 w-2 rounded-full', style.dot)} aria-hidden="true" />
         <span className={clsx('font-medium', style.text)}>{style.label}</span>
@@ -178,20 +194,20 @@ function RadioStatusBar() {
         </>
       )}
       {mv ? (
-        <span className="hidden items-center gap-1 text-zinc-400 lg:inline-flex" title={`Battery ${battery(mv)}`}>
+        <span className="hidden items-center gap-1 text-zinc-400 lg:inline-flex" title={`My radio's battery: ${battery(mv)}`}>
           <Battery className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="font-mono">{pct !== null ? `${pct}%` : battery(mv)}</span>
         </span>
       ) : null}
       {noise !== undefined && (
-        <span className="hidden items-center gap-1 text-zinc-400 lg:inline-flex" title="Noise floor">
+        <span className="hidden items-center gap-1 text-zinc-400 lg:inline-flex" title="Noise floor at my radio">
           <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="font-mono">{noise} dBm</span>
         </span>
       )}
       {st?.last_rx_at && (
         <span className="hidden text-zinc-500 xl:inline">
-          RX <RelativeTime ms={Date.parse(st.last_rx_at)} />
+          Last received <RelativeTime ms={Date.parse(st.last_rx_at)} />
         </span>
       )}
     </Link>

@@ -23,9 +23,9 @@ type Metric = 'battery' | 'noise' | 'snr' | 'rssi' | 'queue' | 'air'
 
 const METRICS: { value: Metric; label: string; unit: string; pick: (s: RepeaterStatus) => number | null }[] = [
   { value: 'battery', label: 'Battery', unit: ' V', pick: (s) => (s.battery_mv ? s.battery_mv / 1000 : null) },
-  { value: 'noise', label: 'Noise', unit: ' dBm', pick: (s) => s.noise_floor },
-  { value: 'snr', label: 'Last SNR', unit: ' dB', pick: (s) => s.last_snr },
-  { value: 'rssi', label: 'Last RSSI', unit: ' dBm', pick: (s) => s.last_rssi },
+  { value: 'noise', label: 'Noise at repeater', unit: ' dBm', pick: (s) => s.noise_floor },
+  { value: 'snr', label: 'SNR at repeater', unit: ' dB', pick: (s) => s.last_snr },
+  { value: 'rssi', label: 'RSSI at repeater', unit: ' dBm', pick: (s) => s.last_rssi },
   { value: 'queue', label: 'TX queue', unit: '', pick: (s) => s.tx_queue_len },
   { value: 'air', label: 'TX air %', unit: ' %', pick: (s) => (s.uptime_secs ? (100 * s.tx_air_secs) / s.uptime_secs : null) },
 ]
@@ -35,9 +35,9 @@ function statusItems(s: RepeaterStatus): KV[] {
   return [
     { k: 'Battery', v: battery(s.battery_mv) },
     { k: 'Uptime', v: duration(s.uptime_secs) },
-    { k: 'Noise floor', v: `${s.noise_floor} dBm` },
-    { k: 'Last RSSI', v: <RssiPill rssi={s.last_rssi} /> },
-    { k: 'Last SNR', v: <SnrPill snr={s.last_snr} /> },
+    { k: 'Noise floor at repeater', v: `${s.noise_floor} dBm` },
+    { k: 'RSSI of last packet it heard', v: <RssiPill rssi={s.last_rssi} /> },
+    { k: 'SNR of last packet it heard', v: <SnrPill snr={s.last_snr} /> },
     { k: 'TX queue', v: s.tx_queue_len },
     { k: 'Packets received', v: num(s.packets_recv) },
     { k: 'Packets sent', v: num(s.packets_sent) },
@@ -80,8 +80,8 @@ export function StatusCard({ contact }: { contact: Contact }) {
   )
   return (
     <Card
-      title="Status"
-      subtitle={shown && shownAt ? <>As of <RelativeTime ms={shownAt} /></> : 'Request the repeater status over the air'}
+      title="Status reported by the repeater"
+      subtitle={shown && shownAt ? <>Its own figures, as of <RelativeTime ms={shownAt} /></> : 'Its own battery, noise and counters, requested over the mesh'}
       actions={
         <Gate perm="network:diagnose" mode="disable">
           <Button size="sm" variant="primary" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={fetchStatus.isPending} onClick={() => fetchStatus.mutate()}>

@@ -26,7 +26,7 @@ export function TelemetryCard({ contact }: { contact: Contact }) {
   return (
     <Card
       title="Telemetry"
-      subtitle={values ? <>Updated <RelativeTime ms={cached.dataUpdatedAt} /></> : 'Cayenne LPP sensor values'}
+      subtitle={values ? <>Updated <RelativeTime ms={cached.dataUpdatedAt} /></> : 'Sensor values reported by the node (Cayenne LPP)'}
       flush
       actions={
         <Gate perm="network:diagnose" mode="disable">
