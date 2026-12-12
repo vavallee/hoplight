@@ -19,6 +19,7 @@ import (
 	"github.com/vavallee/hoplight/internal/events"
 	"github.com/vavallee/hoplight/internal/radio"
 	"github.com/vavallee/hoplight/internal/store"
+	"github.com/vavallee/hoplight/internal/tsdb"
 )
 
 // Event selectors an integration can subscribe to.
@@ -96,8 +97,10 @@ type worker struct {
 	name  string
 	sink  sink
 	queue chan *Envelope
-	stop  context.CancelFunc
-	done  chan struct{}
+	// pts carries metrics to a pointSink; nil for event sinks.
+	pts  chan tsdb.Point
+	stop context.CancelFunc
+	done chan struct{}
 }
 
 // Manager owns integration workers.
@@ -132,6 +135,7 @@ func (m *Manager) Run(ctx context.Context) {
 	if err := m.Reload(ctx); err != nil {
 		m.log.Error("load integrations", "err", err)
 	}
+	go m.runPoints(ctx)
 	sub := m.bus.Subscribe(1024, func(e events.Event) bool {
 		switch e.Type {
 		case events.MessageNew, events.AdvertHeard, events.RadioStatus, events.PacketRx, events.DiagRunUpdated:
@@ -276,6 +280,11 @@ func (m *Manager) Reload(ctx context.Context) error {
 		w := &worker{id: in.ID, name: in.Name, sink: s, queue: make(chan *Envelope, 256), stop: cancel, done: make(chan struct{})}
 		m.workers[in.ID] = w
 		m.wg.Add(1)
+		if ps, ok := s.(pointSink); ok {
+			w.pts = make(chan tsdb.Point, pointQueue)
+			go m.workPoints(wctx, w, ps)
+			continue
+		}
 		go m.work(wctx, w)
 		if st, ok := s.(starter); ok {
 			id, name := in.ID, in.Name
@@ -348,6 +357,10 @@ func (m *Manager) build(typ string, cfg json.RawMessage) (sink, error) {
 		return newMQTT(cfg, m.policy, m.log)
 	case "community":
 		return newCommunity(cfg, m.policy, m.Radio, m.Version, m.log)
+	case "influxdb":
+		return newInflux(cfg, m.policy)
+	case "postgres":
+		return newPostgres(cfg, m.policy)
 	}
 	return nil, fmt.Errorf("unknown integration type %q", typ)
 }
@@ -362,12 +375,13 @@ func (m *Manager) Validate(ctx context.Context, typ string, cfg json.RawMessage)
 		return err
 	}
 	defer s.close()
+	_, metrics := s.(pointSink)
 	for _, ev := range s.common().Events {
 		if !validSelector(ev) {
 			return fmt.Errorf("unknown event %q; valid: %v", ev, Selectors)
 		}
 	}
-	if len(s.common().Events) == 0 {
+	if len(s.common().Events) == 0 && !metrics {
 		return errors.New("select at least one event")
 	}
 	if h, ok := s.(interface{ host() string }); ok {
@@ -398,5 +412,8 @@ func (m *Manager) Test(ctx context.Context, typ string, cfg json.RawMessage) err
 	defer s.close()
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
+	if ps, ok := s.(pointSink); ok {
+		return ps.test(ctx)
+	}
 	return s.deliver(ctx, &Envelope{Event: "test", TS: time.Now().UTC(), Text: "HopLight test notification", Data: map[string]string{"message": "If you can read this, the integration works."}})
 }

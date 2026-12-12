@@ -133,6 +133,7 @@ The full comparison with RemoteTerm is in [docs/parity.md](docs/parity.md).
 - Role-based permissions, audit log, stored secrets encrypted at rest.
 - Everything the interface does goes through a versioned REST API (`/api/v1`, OpenAPI at `/api/v1/openapi.yaml`) plus a WebSocket event stream.
 - Signed webhooks, Apprise, MQTT and Prometheus metrics.
+- Metrics export to InfluxDB (1, 2 or 3) and PostgreSQL or TimescaleDB: your radio, every packet, messages, traces, and repeater status and telemetry, optionally polled on a schedule.
 - Community packet feed: act as a MeshCore observer for CoreScope, LetsMesh and similar sites, with the login signed on the radio.
 - No code execution inside the app.
 

@@ -174,6 +174,9 @@ func (s *Service) Run(ctx context.Context) {
 	if err := s.loadKeyring(ctx); err != nil {
 		s.log.Error("load channels", "err", err)
 	}
+	if s.cfg.RepeaterPoll > 0 {
+		go s.pollRepeaters(ctx, s.cfg.RepeaterPoll, 2*time.Minute)
+	}
 	backoff := time.Second
 	for ctx.Err() == nil {
 		s.mu.RLock()

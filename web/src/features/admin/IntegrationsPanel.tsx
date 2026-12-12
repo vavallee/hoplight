@@ -15,7 +15,9 @@ import {
   type IntegrationConfig,
   type IntegrationRequest,
   type IntegrationType,
+  type InfluxConfig,
   type MQTTConfig,
+  type PostgresConfig,
   type WebhookConfig,
 } from '../../api/types'
 import { Badge } from '../../components/Badge'
@@ -40,7 +42,29 @@ const EVENT_HINTS: Record<string, string> = {
   'diag.finished': 'A diagnostic run finished',
 }
 
-const TYPE_LABEL: Record<IntegrationType, string> = { webhook: 'Webhook', apprise: 'Apprise', mqtt: 'MQTT', community: 'Community feed' }
+const TYPE_LABEL: Record<IntegrationType, string> = {
+  webhook: 'Webhook',
+  apprise: 'Apprise',
+  mqtt: 'MQTT',
+  community: 'Community feed',
+  influxdb: 'InfluxDB (metrics)',
+  postgres: 'PostgreSQL (metrics)',
+}
+
+const MEASUREMENT_HINTS: Record<string, string> = {
+  radio: 'Your radio: noise, battery, airtime, packet counters (every minute)',
+  radio_state: 'Your radio: connected or not, reconnects',
+  packet: 'Every packet heard: type, route, relaying repeater, SNR, RSSI (high volume)',
+  message: 'Every message stored: kind, direction, SNR, hops',
+  dm_delivery: 'Outgoing direct messages: delivered or failed, attempts',
+  trace: 'Trace outcomes and duration',
+  trace_hop: 'SNR at each hop of a trace',
+  repeater_status: 'Status a repeater or room server reports: battery, noise, airtime, counters',
+  telemetry: 'Sensor values a node reports',
+  nodes_heard: 'Nodes heard in the last hour, day and week, by type (every minute)',
+}
+
+const isMetrics = (t: IntegrationType) => t === 'influxdb' || t === 'postgres'
 
 /** Form state for one integration; secrets are tracked separately so the
  * redaction placeholder can be sent back to keep the stored value. */
@@ -61,6 +85,18 @@ interface FormState {
   topic_prefix: string
   qos: number
   insecure: boolean
+  // Metrics exporters.
+  measurements: string[]
+  influxApi: 'v2' | 'v1'
+  org: string
+  bucket: string
+  database: string
+  host: string
+  port: string
+  sslmode: NonNullable<PostgresConfig['sslmode']>
+  schema: string
+  table: string
+  timescale: boolean
   /** New secret/password typed by the user ('' = untouched). */
   secret: string
   /** A secret is stored server-side (came back redacted). */
@@ -68,7 +104,7 @@ interface FormState {
   clearSecret: boolean
 }
 
-function emptyForm(type: IntegrationType = 'webhook'): FormState {
+export function emptyForm(type: IntegrationType = 'webhook'): FormState {
   return {
     type,
     name: '',
@@ -86,6 +122,17 @@ function emptyForm(type: IntegrationType = 'webhook'): FormState {
     topic_prefix: '',
     qos: 0,
     insecure: false,
+    measurements: [],
+    influxApi: 'v2',
+    org: '',
+    bucket: '',
+    database: '',
+    host: '',
+    port: '',
+    sslmode: 'require',
+    schema: '',
+    table: '',
+    timescale: false,
     secret: '',
     hasStoredSecret: false,
     clearSecret: false,
@@ -94,8 +141,9 @@ function emptyForm(type: IntegrationType = 'webhook'): FormState {
 
 function formFrom(i: Integration): FormState {
   const f = emptyForm(i.type)
-  const c = i.config as Partial<WebhookConfig & AppriseConfig & MQTTConfig & CommunityConfig>
-  const stored = i.type === 'mqtt' ? c.password : i.type === 'webhook' ? c.secret : undefined
+  const c = i.config as Partial<WebhookConfig & AppriseConfig & MQTTConfig & CommunityConfig & Omit<InfluxConfig, 'url'> & Omit<PostgresConfig, 'host' | 'database' | 'user'>> &
+    Partial<Pick<PostgresConfig, 'host' | 'user'>> & { database?: string }
+  const stored = i.type === 'mqtt' || i.type === 'postgres' ? c.password : i.type === 'webhook' ? c.secret : i.type === 'influxdb' ? (c.token ?? c.password) : undefined
   return {
     ...f,
     name: i.name,
@@ -108,11 +156,22 @@ function formFrom(i: Integration): FormState {
     broker: c.broker ?? '',
     iata: c.iata ?? '',
     audience: c.audience ?? '',
-    username: c.username ?? '',
     client_id: c.client_id ?? '',
     topic_prefix: c.topic_prefix ?? '',
     qos: c.qos ?? 0,
     insecure: !!c.insecure_skip_verify,
+    measurements: c.measurements ?? [],
+    influxApi: c.database && i.type === 'influxdb' ? 'v1' : 'v2',
+    org: c.org ?? '',
+    bucket: c.bucket ?? '',
+    database: c.database ?? '',
+    host: c.host ?? '',
+    port: c.port ? String(c.port) : '',
+    sslmode: c.sslmode ?? 'require',
+    schema: c.schema ?? '',
+    table: c.table ?? '',
+    timescale: !!c.timescale,
+    username: c.username ?? c.user ?? '',
     hasStoredSecret: !!stored,
   }
 }
@@ -124,7 +183,7 @@ export function secretToSend(f: Pick<FormState, 'secret' | 'hasStoredSecret' | '
   return undefined
 }
 
-function buildConfig(f: FormState): IntegrationConfig {
+export function buildConfig(f: FormState): IntegrationConfig {
   const common = { events: f.events, ...(f.channels.length ? { channels: f.channels } : {}) }
   const secret = secretToSend(f)
   switch (f.type) {
@@ -150,6 +209,26 @@ function buildConfig(f: FormState): IntegrationConfig {
         ...(f.topic_prefix.trim() ? { topic_prefix: f.topic_prefix.trim() } : {}),
         ...(f.qos ? { qos: f.qos } : {}),
         ...(f.insecure ? { insecure_skip_verify: true } : {}),
+      }
+    case 'influxdb': {
+      const m = f.measurements.length ? { measurements: f.measurements } : {}
+      if (f.influxApi === 'v2') return { ...m, url: f.url.trim(), bucket: f.bucket.trim(), ...(f.org.trim() ? { org: f.org.trim() } : {}), ...(secret ? { token: secret } : {}) }
+      // v1: a username means basic auth; otherwise the secret is a token.
+      const user = f.username.trim()
+      return { ...m, url: f.url.trim(), database: f.database.trim(), ...(user ? { username: user } : {}), ...(secret ? (user ? { password: secret } : { token: secret }) : {}) }
+    }
+    case 'postgres':
+      return {
+        ...(f.measurements.length ? { measurements: f.measurements } : {}),
+        host: f.host.trim(),
+        ...(f.port.trim() ? { port: Number(f.port) } : {}),
+        database: f.database.trim(),
+        user: f.username.trim(),
+        ...(secret ? { password: secret } : {}),
+        sslmode: f.sslmode,
+        ...(f.schema.trim() ? { schema: f.schema.trim() } : {}),
+        ...(f.table.trim() ? { table: f.table.trim() } : {}),
+        ...(f.timescale ? { timescale: true } : {}),
       }
   }
 }
@@ -194,13 +273,19 @@ function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; 
       onClose()
     },
   })
-  const types = meta.data?.types ?? (['webhook', 'apprise', 'mqtt', 'community'] as IntegrationType[])
+  const types = meta.data?.types ?? (['webhook', 'apprise', 'mqtt', 'community', 'influxdb', 'postgres'] as IntegrationType[])
   const events = meta.data?.events ?? Object.keys(EVENT_HINTS)
+  const measurements = meta.data?.measurements ?? Object.keys(MEASUREMENT_HINTS)
+  const metrics = isMetrics(f.type)
   const toggleIn = (list: string[], v: string, on: boolean) => (on ? [...list, v] : list.filter((x) => x !== v))
   const feed = f.type === 'community'
   const valid = feed
     ? f.name.trim() && f.broker.trim() && /^[A-Za-z]{3}$/.test(f.iata.trim())
-    : f.name.trim() && f.events.length > 0 && (f.type === 'mqtt' ? f.broker.trim() : f.url.trim())
+    : f.type === 'influxdb'
+      ? f.name.trim() && f.url.trim() && (f.influxApi === 'v2' ? f.bucket.trim() : f.database.trim())
+      : f.type === 'postgres'
+        ? f.name.trim() && f.host.trim() && f.database.trim() && f.username.trim() && (!f.port.trim() || /^\d{1,5}$/.test(f.port.trim()))
+        : f.name.trim() && f.events.length > 0 && (f.type === 'mqtt' ? f.broker.trim() : f.url.trim())
   return (
     <Modal
       open
@@ -317,7 +402,110 @@ function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; 
           </>
         )}
 
-        {!feed && (
+        {f.type === 'influxdb' && (
+          <>
+            <Field label="InfluxDB URL" hint="Base URL of the server, for example http://influxdb:8086. HopLight adds the write path.">
+              {(id, d) => <Input id={id} aria-describedby={d} type="url" placeholder="http://influxdb:8086" value={f.url} onChange={(e) => set({ url: e.target.value })} />}
+            </Field>
+            <Field label="API">
+              {(id) => (
+                <Select id={id} value={f.influxApi} onChange={(e) => set({ influxApi: e.target.value as 'v2' | 'v1' })}>
+                  <option value="v2">InfluxDB 2 or 3: bucket and token</option>
+                  <option value="v1">InfluxDB 1: database</option>
+                </Select>
+              )}
+            </Field>
+            {f.influxApi === 'v2' ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Bucket" hint="InfluxDB 3: the database name.">
+                  {(id, d) => <Input id={id} aria-describedby={d} value={f.bucket} onChange={(e) => set({ bucket: e.target.value })} />}
+                </Field>
+                <Field label="Organisation" hint="InfluxDB 2 only; InfluxDB 3 ignores it.">
+                  {(id, d) => <Input id={id} aria-describedby={d} value={f.org} onChange={(e) => set({ org: e.target.value })} />}
+                </Field>
+                <SecretField f={f} set={set} label="Token" />
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Database">{(id) => <Input id={id} value={f.database} onChange={(e) => set({ database: e.target.value })} />}</Field>
+                <Field label="Username" hint="Leave empty to authenticate with a token instead.">
+                  {(id, d) => <Input id={id} aria-describedby={d} autoComplete="off" value={f.username} onChange={(e) => set({ username: e.target.value })} />}
+                </Field>
+                <SecretField f={f} set={set} label={f.username.trim() ? 'Password' : 'Token'} />
+              </div>
+            )}
+            <p className="text-xs text-zinc-400">
+              Measurements are named <code className="font-mono text-zinc-200">hoplight_radio</code>, <code className="font-mono text-zinc-200">hoplight_packet</code> and so on. The test button
+              writes one point to <code className="font-mono text-zinc-200">hoplight_test</code>.
+            </p>
+          </>
+        )}
+        {f.type === 'postgres' && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Host">{(id) => <Input id={id} placeholder="postgres.db.svc" value={f.host} onChange={(e) => set({ host: e.target.value })} />}</Field>
+              <Field label="Port" hint="Default 5432.">
+                {(id, d) => <Input id={id} aria-describedby={d} inputMode="numeric" value={f.port} onChange={(e) => set({ port: e.target.value })} />}
+              </Field>
+              <Field label="Database">{(id) => <Input id={id} value={f.database} onChange={(e) => set({ database: e.target.value })} />}</Field>
+              <Field label="User">{(id) => <Input id={id} autoComplete="off" value={f.username} onChange={(e) => set({ username: e.target.value })} />}</Field>
+              <SecretField f={f} set={set} label="Password" />
+              <Field label="TLS">
+                {(id) => (
+                  <Select id={id} value={f.sslmode} onChange={(e) => set({ sslmode: e.target.value as FormState['sslmode'] })}>
+                    <option value="require">require (encrypted, certificate not checked)</option>
+                    <option value="verify-ca">verify-ca</option>
+                    <option value="verify-full">verify-full</option>
+                    <option value="disable">disable</option>
+                  </Select>
+                )}
+              </Field>
+              <Field label="Schema" hint="Default public.">
+                {(id, d) => <Input id={id} aria-describedby={d} value={f.schema} onChange={(e) => set({ schema: e.target.value })} />}
+              </Field>
+              <Field label="Table" hint="Default hoplight_metrics. Created if missing.">
+                {(id, d) => <Input id={id} aria-describedby={d} value={f.table} onChange={(e) => set({ table: e.target.value })} />}
+              </Field>
+            </div>
+            <Checkbox
+              label="Make the table a TimescaleDB hypertable"
+              hint="The timescaledb extension must already be installed in the database."
+              checked={f.timescale}
+              onChange={(v) => set({ timescale: v })}
+            />
+            <div className="rounded-md border border-zinc-800 bg-zinc-950 p-3 text-xs text-zinc-400">
+              <p className="mb-1 font-medium text-zinc-300">One row per value</p>
+              <p>
+                Columns: <code className="font-mono text-zinc-200">time, measurement, field, value, tags</code> (tags is jsonb). For example, your radio&apos;s noise floor:{' '}
+                <code className="font-mono text-zinc-200">SELECT time, value FROM hoplight_metrics WHERE measurement = &apos;radio&apos; AND field = &apos;noise_floor_dbm&apos;</code>. HopLight
+                does not delete old rows. The test button connects and creates the table.
+              </p>
+            </div>
+          </>
+        )}
+        {metrics && (
+          <fieldset>
+            <legend className="mb-1 text-xs font-medium text-zinc-300">Measurements</legend>
+            <p className="mb-1.5 text-xs text-zinc-400">None selected = all of them.</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {measurements.map((ms) => (
+                <Checkbox
+                  key={ms}
+                  label={<span className="font-mono text-xs">{ms}</span>}
+                  hint={MEASUREMENT_HINTS[ms]}
+                  checked={f.measurements.includes(ms)}
+                  onChange={(v) => set({ measurements: toggleIn(f.measurements, ms, v) })}
+                />
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-zinc-400">
+              Repeater status and telemetry are recorded whenever someone requests them; set <code className="font-mono text-zinc-200">HOPLIGHT_REPEATER_POLL</code> to request them from
+              favourite repeaters on a schedule.
+            </p>
+          </fieldset>
+        )}
+
+        {!feed && !metrics && (
         <fieldset>
           <legend className="mb-1.5 text-xs font-medium text-zinc-300">Events</legend>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -327,7 +515,7 @@ function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; 
           </div>
         </fieldset>
         )}
-        {!feed && f.events.includes('message.channel') && (
+        {!feed && !metrics && f.events.includes('message.channel') && (
           <fieldset>
             <legend className="mb-1 text-xs font-medium text-zinc-300">Channels</legend>
             <p className="mb-1.5 text-xs text-zinc-400">None selected = every unmuted channel.</p>
@@ -349,6 +537,10 @@ function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; 
 }
 
 function targetOf(i: Integration): string {
+  if (i.type === 'postgres') {
+    const p = i.config as PostgresConfig
+    return `${p.host}${p.port ? `:${p.port}` : ''}/${p.database}`
+  }
   const c = i.config as Partial<WebhookConfig & MQTTConfig>
   return (i.type === 'mqtt' || i.type === 'community' ? c.broker : c.url) ?? ''
 }
@@ -431,9 +623,11 @@ export function IntegrationsPanel() {
                   </Td>
                   <Td>
                     <div className="flex flex-wrap gap-1">
-                      {(i.config.events ?? []).map((e) => (
-                        <Badge key={e}>{e}</Badge>
-                      ))}
+                      {isMetrics(i.type) ? (
+                        <Badge>{(i.config as InfluxConfig).measurements?.length ? `${(i.config as InfluxConfig).measurements!.length} measurements` : 'all measurements'}</Badge>
+                      ) : (
+                        ('events' in i.config ? i.config.events : []).map((e) => <Badge key={e}>{e}</Badge>)
+                      )}
                     </div>
                   </Td>
                   <Td className="text-xs text-zinc-400">{i.last_ok_at ? <RelativeTime secs={i.last_ok_at} /> : 'never'}</Td>

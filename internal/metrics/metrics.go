@@ -17,6 +17,7 @@ import (
 	"github.com/vavallee/hoplight/internal/events"
 	"github.com/vavallee/hoplight/internal/radio"
 	"github.com/vavallee/hoplight/internal/store"
+	"github.com/vavallee/hoplight/internal/tsdb"
 )
 
 // Metrics owns the registry and collectors.
@@ -41,6 +42,12 @@ type Metrics struct {
 	traces       *prometheus.CounterVec
 	busDropped   prometheus.CounterFunc
 	contactsSeen *prometheus.GaugeVec
+
+	// Reported by repeaters and sensors when asked: one gauge per status
+	// field, labelled by node, and one telemetry gauge.
+	repeater  map[string]*prometheus.GaugeVec
+	telemetry *prometheus.GaugeVec
+	name      tsdb.Namer
 }
 
 // New registers collectors. dropped reports events dropped by the metrics
@@ -67,6 +74,9 @@ func New() *Metrics {
 	m.rxAir = f.gauge("hoplight_radio_rx_airtime_seconds", "Cumulative companion receive airtime.")
 	m.traces = f.counterVec("hoplight_traces_total", "Trace attempts by outcome.", "outcome")
 	m.contactsSeen = f.gaugeVec("hoplight_nodes_heard", "Nodes heard within a window, by type.", "type", "window")
+	m.repeater = map[string]*prometheus.GaugeVec{}
+	m.telemetry = f.gaugeVec("hoplight_telemetry_value", "Latest Cayenne LPP value reported by a node.", "node", "name", "channel", "sensor", "unit", "field")
+	m.name = func(context.Context, string) string { return "" }
 	return m
 }
 
@@ -116,6 +126,7 @@ func (m *Metrics) Run(ctx context.Context, bus *events.Bus, st *store.Store) {
 	m.busDropped = prometheus.NewCounterFunc(prometheus.CounterOpts{Name: "hoplight_metrics_events_dropped_total", Help: "Bus events the metrics consumer could not keep up with."},
 		func() float64 { return float64(sub.Dropped.Load()) })
 	_ = m.reg.Register(m.busDropped)
+	m.name = tsdb.StoreNamer(st)
 	go m.nodeGauges(ctx, st)
 	for {
 		select {
@@ -126,6 +137,7 @@ func (m *Metrics) Run(ctx context.Context, bus *events.Bus, st *store.Store) {
 				return
 			}
 			m.observe(e)
+			m.observeReported(ctx, e)
 		}
 	}
 }
@@ -196,6 +208,33 @@ func (m *Metrics) observe(e events.Event) {
 	if e.Type == events.PacketRx {
 		if p, ok := e.Data.(radio.PacketEvent); ok && p.Type == "ADVERT" && p.Decrypted {
 			m.adverts.Inc()
+		}
+	}
+}
+
+// observeReported records what a repeater or sensor reported about itself.
+func (m *Metrics) observeReported(ctx context.Context, e events.Event) {
+	if e.Type != events.StatusResult && e.Type != events.TelemetryResult {
+		return
+	}
+	for _, p := range tsdb.FromEvent(ctx, e, m.name) {
+		switch p.Measurement {
+		case tsdb.MRepeaterStatus:
+			for field, v := range p.Fields {
+				g, ok := m.repeater[field]
+				if !ok {
+					g = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "hoplight_repeater_" + field, Help: "Latest " + field + " reported by a repeater or room server."}, []string{"node", "name"})
+					if m.reg.Register(g) != nil {
+						continue
+					}
+					m.repeater[field] = g
+				}
+				g.WithLabelValues(p.Tags["node"], p.Tags["name"]).Set(v)
+			}
+		case tsdb.MTelemetry:
+			for field, v := range p.Fields {
+				m.telemetry.WithLabelValues(p.Tags["node"], p.Tags["name"], p.Tags["channel"], p.Tags["sensor"], p.Tags["unit"], field).Set(v)
+			}
 		}
 	}
 }

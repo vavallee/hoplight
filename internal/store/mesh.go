@@ -1199,3 +1199,22 @@ func (s *Store) DBSizeBytes(ctx context.Context) int64 {
 	_ = s.DB.QueryRowContext(ctx, `PRAGMA page_size`).Scan(&size)
 	return pages * size
 }
+
+// CountContactsSeen counts contacts by type whose last_seen is at or after
+// since (Unix seconds).
+func (s *Store) CountContactsSeen(ctx context.Context, since int64) (map[int]int, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT type, COUNT(*) FROM contacts WHERE last_seen >= ? GROUP BY type`, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int]int{}
+	for rows.Next() {
+		var t, n int
+		if err := rows.Scan(&t, &n); err != nil {
+			return nil, err
+		}
+		out[t] = n
+	}
+	return out, rows.Err()
+}

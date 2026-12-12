@@ -30,6 +30,7 @@ HopLight reads its configuration from environment variables only. Any variable c
 | `HOPLIGHT_RADIO_SERIAL_BAUD` | `115200` | |
 | `HOPLIGHT_RADIO_CLOCK_SYNC` | `true` | Set the radio clock from the host at connect, if the host clock is synchronised. The protocol cannot move the clock backwards. |
 | `HOPLIGHT_RADIO_TX_MIN_GAP` | `2s` | Minimum gap between transmissions caused by requests (adverts, logins, status, traces and so on). Requests queue for up to 20 s, and one user can start at most 20 a minute; diagnostic runs wait their turn. Messages are not delayed. |
+| `HOPLIGHT_REPEATER_POLL` | `0` (off) | Request status and telemetry from every **favourite** repeater and room server this often, at least `15m`, so their figures reach the metrics exporters. Each request is a transmission and waits its turn; when a status request goes unanswered and a password is saved, HopLight logs in and asks again. |
 | `HOPLIGHT_SIM_SEED` | `1` | Seed for the simulated mesh |
 
 ## Authentication
@@ -83,3 +84,50 @@ Published to the broker, under `meshcore/<iata>/<radio public key>/`:
 - `status` (retained): radio name, public key, board model, firmware version, radio settings, battery, noise floor and airtime.
 
 The radio signs each login, so the private key stays on it. The login is renewed every 50 minutes. Packets heard while the broker is unreachable are not sent later. **Test** logs in and publishes nothing.
+
+## Metrics export (InfluxDB, PostgreSQL)
+
+The `influxdb` and `postgres` integrations store time series. Add them under Admin → Integrations. A destination on a private address needs `HOPLIGHT_EGRESS_ALLOW` (for example `10.0.0.0/8`).
+
+| Measurement | Tags | Fields | When |
+|---|---|---|---|
+| `radio` | | `noise_floor_dbm`, `last_rssi_dbm`, `last_snr_db`, `battery_v`, `uptime_s`, `queue_len`, `err_flags`, `tx_air_s`, `rx_air_s`, `packets_recv`, `packets_sent`, `sent_flood`, `sent_direct`, `recv_flood`, `recv_direct`, `recv_errors` | every minute, from your radio |
+| `radio_state` | `state` | `connected`, `reconnects` | on change |
+| `packet` | `type`, `route`, `relay` (last hop) | `count`, `hops`, `bytes`, `snr_db`, `rssi_dbm`, `duplicate`, `decrypted` | every packet heard |
+| `message` | `kind`, `direction` | `count`, `heard`, `snr_db`, `rssi_dbm`, `hops` | every message |
+| `dm_delivery` | `status` | `count`, `attempts` | an outgoing direct message is delivered or fails |
+| `trace` | `ok` | `count`, `hops`, `duration_ms` | every trace |
+| `trace_hop` | `hop`, `node` (hash, or `self` for the return) | `snr_db` | every trace |
+| `repeater_status` | `node` (12-digit key prefix), `name` | `battery_v`, `noise_floor_dbm`, `last_rssi_dbm`, `last_snr_db`, `tx_queue`, `uptime_s`, `tx_air_s`, `tx_air_pct`, `rx_air_s`, `packets_recv`, `packets_sent`, flood/direct counters, `err_events`, `recv_errors` | each status request |
+| `telemetry` | `node`, `name`, `channel`, `sensor`, `unit` | `value`, or one field per component (`lat`, `lon`, …) | each telemetry request |
+| `nodes_heard` | `type`, `window` (`1h`, `24h`, `7d`) | `count` | every minute |
+
+Every field is a float. Points are written every 10 seconds, or at 1000. While a destination is down, up to 50,000 points are kept and retried with a growing delay (at most 5 minutes); older points are dropped first.
+
+**InfluxDB.** Measurements are prefixed `hoplight_`. Set `bucket` (and `org`, `token`) for the InfluxDB 2 API, which InfluxDB 3 also serves; or `database` with a `token` or `username` and `password` for the InfluxDB 1 API.
+
+```json
+{"url":"http://influxdb:8086","org":"home","bucket":"mesh","token":"…"}
+```
+
+**PostgreSQL.** One row per field in a narrow table, created if missing with an index on `(measurement, field, time)`:
+
+```sql
+CREATE TABLE hoplight_metrics (time timestamptz, measurement text, field text, value double precision, tags jsonb);
+-- Your radio's noise floor:
+SELECT time, value FROM hoplight_metrics WHERE measurement = 'radio' AND field = 'noise_floor_dbm';
+-- Battery of each repeater:
+SELECT time, tags->>'name' AS repeater, value FROM hoplight_metrics WHERE measurement = 'repeater_status' AND field = 'battery_v';
+```
+
+```json
+{"host":"postgres","database":"mesh","user":"hoplight","password":"…","sslmode":"require","timescale":true}
+```
+
+`sslmode` is `require` (default), `verify-ca`, `verify-full` or `disable`; `schema` and `table` default to `public` and `hoplight_metrics`. With `timescale`, the table becomes a TimescaleDB hypertable; the extension must already be installed. HopLight never deletes rows: use a retention policy or a scheduled `DELETE`.
+
+Both: `measurements` limits the export to a list; empty exports all. **Test** writes one point to `hoplight_test` (InfluxDB) or connects and creates the table (PostgreSQL).
+
+Repeater status and telemetry exist only when someone requests them. Mark repeaters as favourites and set `HOPLIGHT_REPEATER_POLL` to request them on a schedule.
+
+The same repeater status and telemetry also appear on `/metrics` as `hoplight_repeater_<field>{node,name}` and `hoplight_telemetry_value`.

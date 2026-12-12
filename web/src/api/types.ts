@@ -731,7 +731,7 @@ export interface StatsOverview {
 
 // --- integrations ------------------------------------------------------------
 
-export type IntegrationType = 'webhook' | 'apprise' | 'mqtt' | 'community'
+export type IntegrationType = 'webhook' | 'apprise' | 'mqtt' | 'community' | 'influxdb' | 'postgres'
 
 /** Placeholder the server returns for stored secrets; send it back unchanged
  * to keep the stored value. */
@@ -770,7 +770,35 @@ export interface CommunityConfig extends IntegrationCommon {
   audience?: string
 }
 
-export type IntegrationConfig = WebhookConfig | AppriseConfig | MQTTConfig | CommunityConfig
+/** Metrics exporters receive time-series points, not events. */
+export interface MetricsCommon {
+  measurements?: string[] // empty = all
+}
+
+/** InfluxDB: bucket selects the v2 API (InfluxDB 2 and 3), database the v1 API. */
+export interface InfluxConfig extends MetricsCommon {
+  url: string
+  org?: string
+  bucket?: string
+  database?: string
+  token?: string
+  username?: string
+  password?: string
+}
+
+export interface PostgresConfig extends MetricsCommon {
+  host: string
+  port?: number
+  database: string
+  user: string
+  password?: string
+  sslmode?: 'disable' | 'require' | 'verify-ca' | 'verify-full'
+  schema?: string
+  table?: string
+  timescale?: boolean
+}
+
+export type IntegrationConfig = WebhookConfig | AppriseConfig | MQTTConfig | CommunityConfig | InfluxConfig | PostgresConfig
 
 export interface Integration {
   id: number
@@ -794,6 +822,7 @@ export interface IntegrationRequest {
 export interface IntegrationEvents {
   events: string[]
   types: IntegrationType[]
+  measurements?: string[]
 }
 
 // --- WebSocket ---------------------------------------------------------------
