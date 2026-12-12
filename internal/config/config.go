@@ -77,6 +77,9 @@ type RadioConfig struct {
 	ClockSync bool
 	// TxMinGap spaces the transmissions caused by API requests.
 	TxMinGap time.Duration
+	// RepeaterPoll, when set, requests status and telemetry from favourite
+	// repeaters and room servers this often (0 = off).
+	RepeaterPoll time.Duration
 }
 
 // AuthConfig holds authentication settings.
@@ -210,6 +213,11 @@ func Load() (*Config, error) {
 		SerialBaud: baud,
 		ClockSync:  boolean("RADIO_CLOCK_SYNC", true),
 		TxMinGap:   dur("RADIO_TX_MIN_GAP", "2s"),
+		// Not under RADIO_: it is about the mesh, not the link to the radio.
+		RepeaterPoll: dur("REPEATER_POLL", "0"),
+	}
+	if p := c.Radio.RepeaterPoll; p != 0 && p < 15*time.Minute {
+		errs = append(errs, fmt.Errorf("HOPLIGHT_REPEATER_POLL must be 0 (off) or at least 15m, got %s", p))
 	}
 	switch c.Radio.Transport {
 	case "tcp":

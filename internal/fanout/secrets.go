@@ -18,14 +18,14 @@ import (
 // Redacted stands in for a stored secret in configs returned by the API.
 const Redacted = "********"
 
-var secretFields = []string{"secret", "password"}
+var secretFields = []string{"secret", "password", "token"}
 
 // checkKeys refuses a config whose keys are not spelled exactly as documented.
 // The decoder also accepts other letter cases (including look-alikes such as
 // the Kelvin sign for "k"), which would let a second "broker" key replace the
 // one the secret checks looked at.
 func checkKeys(typ string, cfg json.RawMessage) error {
-	t, ok := map[string]any{"webhook": WebhookConfig{}, "apprise": AppriseConfig{}, "mqtt": MQTTConfig{}, "community": CommunityConfig{}}[typ]
+	t, ok := map[string]any{"webhook": WebhookConfig{}, "apprise": AppriseConfig{}, "mqtt": MQTTConfig{}, "community": CommunityConfig{}, "influxdb": InfluxConfig{}, "postgres": PostgresConfig{}}[typ]
 	if !ok {
 		return nil // build reports the unknown type
 	}
@@ -123,7 +123,8 @@ func redactTarget(s string, i int) string {
 	return scheme + "://" + Redacted + "#" + strconv.Itoa(i)
 }
 
-// destination is where a config sends its secrets: scheme, host and port.
+// destination is where a config sends its secrets: scheme, host and port,
+// and for a database also the database and user name.
 func destination(m map[string]any) string {
 	var out []string
 	for _, f := range []string{"url", "broker"} {
@@ -133,6 +134,10 @@ func destination(m map[string]any) string {
 		}
 		out = append(out, v)
 	}
+	host, _ := m["host"].(string)
+	db, _ := m["database"].(string)
+	user, _ := m["user"].(string)
+	out = append(out, strings.ToLower(host), portString(m["port"]), db, user)
 	return strings.Join(out, " ")
 }
 

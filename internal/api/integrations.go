@@ -14,6 +14,7 @@ import (
 	"github.com/vavallee/hoplight/internal/auth"
 	"github.com/vavallee/hoplight/internal/fanout"
 	"github.com/vavallee/hoplight/internal/store"
+	"github.com/vavallee/hoplight/internal/tsdb"
 )
 
 func (s *Server) mountIntegrations(r chi.Router) {
@@ -47,7 +48,7 @@ func (s *Server) listIntegrations(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) integrationEvents(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"events": fanout.Selectors, "types": []string{"webhook", "apprise", "mqtt", "community"}})
+	writeJSON(w, http.StatusOK, map[string]any{"events": fanout.Selectors, "types": []string{"webhook", "apprise", "mqtt", "community", "influxdb", "postgres"}, "measurements": tsdb.Measurements})
 }
 
 type integrationReq struct {
