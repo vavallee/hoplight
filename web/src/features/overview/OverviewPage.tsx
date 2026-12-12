@@ -34,8 +34,8 @@ const TYPES: { key: NodeTypeName; label: string }[] = [
 
 function RadioCard() {
   const { data, isLoading, error } = useRadio()
-  if (isLoading) return <Card title="Radio"><LoadingBlock /></Card>
-  if (error || !data) return <Card title="Radio"><ErrorBox error={error} /></Card>
+  if (isLoading) return <Card title="My radio"><LoadingBlock /></Card>
+  if (error || !data) return <Card title="My radio"><ErrorBox error={error} /></Card>
   const st = data.state
   const s = radioStateStyle(st.state)
   const self = st.self
@@ -43,7 +43,7 @@ function RadioCard() {
   const core = data.stats.core
   return (
     <Card
-      title="Radio"
+      title="My radio"
       actions={
         <span className="inline-flex items-center gap-1.5 text-xs">
           <span className={`h-2 w-2 rounded-full ${s.dot}`} aria-hidden="true" />
@@ -62,7 +62,7 @@ function RadioCard() {
           { k: 'Endpoint', v: <span className="font-mono text-xs">{st.endpoint}</span> },
           { k: 'Device', v: dev ? `${dev.model}` : '—' },
           { k: 'Firmware', v: dev ? `${dev.firmware_version} (${dev.build_date})` : '—' },
-          { k: 'Radio', v: self ? <span className="font-mono text-xs">{freqMHz(self.freq_khz)} · SF{self.sf} · {bandwidthKHz(self.bandwidth_hz)} · CR{self.cr} · {self.tx_power} dBm</span> : '—' },
+          { k: 'LoRa settings', v: self ? <span className="font-mono text-xs">{freqMHz(self.freq_khz)} · SF{self.sf} · {bandwidthKHz(self.bandwidth_hz)} · CR{self.cr} · {self.tx_power} dBm</span> : '—' },
           { k: 'Battery', v: battery(core?.battery_mv ?? st.battery?.battery_mv) },
           { k: 'Uptime', v: duration(core?.uptime_secs) },
           { k: 'Last RX', v: st.last_rx_at ? <RelativeTime ms={Date.parse(st.last_rx_at)} /> : '—' },

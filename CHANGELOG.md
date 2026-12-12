@@ -12,12 +12,14 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 - Packet grouping, and filters by node, hop count and SNR.
 - Community packet feed (`community` integration) and the `add-integration` command.
 - New logo.
+- Repeaters page listing repeaters and room servers, each with a link to its controls.
 
 ### Changed
 
 - Licence changed from MIT to GPL-3.0-or-later.
 - Shared hop hashes are resolved by observed links, distance and recency.
 - Pages fit a phone screen.
+- A repeater or room server opens on its Manage tab for users with `repeater:admin`. The Radio page is now My radio, and signal figures say whether they were measured at your radio or reported by the repeater.
 
 ### Fixed
 

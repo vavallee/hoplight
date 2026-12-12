@@ -43,6 +43,7 @@ function fixture(url: string): unknown {
   if (p === '/diag/runs') return [run]
   if (p === '/diag/runs/4') return run
   if (p === '/diag/policy') return { min_spacing_secs: 30, max_traces: 20, allowed_cli: ['clock', 'ver'], running_id: 0 }
+  if (p === '/network/repeaters') return [{ id: 'aa', key: KEY, name: 'Hilltop', ambiguous: false, relayed: 5, relayed_1h: 1, relayed_24h: 5, last_relayed: 1765360000000, hops_away: { '1': 5 } }]
   if (p === '/network/topology') return { nodes: [{ id: KEY, name: 'Hilltop', type: 'repeater', last_seen: 1, resolved: true, degree: 1, relayed: 0 }], edges: [], ambiguous_prefixes: {} }
   if (p === '/admin/users') return [{ id: 1, username: 'admin', email: '', display_name: '', source: 'local', role: 'admin', disabled: false, created_at: 1, last_login_at: 1 }]
   if (p === '/admin/audit') return [{ id: 1, ts: 1765360000000, user_id: 1, actor: 'admin', action: 'auth.login', target: '', detail: { method: 'local' }, ip: '127.0.0.1', outcome: 'ok' }]
@@ -101,6 +102,9 @@ describe('page smoke tests', () => {
     [`/nodes/${KEY}/path`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage')],
     [`/nodes/${KEY}/adverts`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage')],
     [`/nodes/${KEY}/repeater`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage')],
+    [`/nodes/${KEY}/admin`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage')],
+    [`/nodes/${KEY}/overview`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage')],
+    ['/repeaters', '/repeaters', () => import('../features/repeaters/RepeatersPage')],
     ['/messages', '/messages', () => import('../features/messages/MessagesPage')],
     [`/messages/dm:${KEY}`, '/messages/:conv', () => import('../features/messages/MessagesPage')],
     ['/messages/ch:1', '/messages/:conv', () => import('../features/messages/MessagesPage')],
@@ -130,6 +134,12 @@ describe('page smoke tests', () => {
   it('node detail shows the fetched contact', async () => {
     await mount(`/nodes/${KEY}`, '/nodes/:key', () => import('../features/nodes/NodeDetailPage'))
     expect(screen.getAllByText('Hilltop <b>RPT</b>').length).toBeGreaterThan(0)
+  })
+
+  it('repeaters page lists repeaters with their relay count and a manage link', async () => {
+    await mount('/repeaters', '/repeaters', () => import('../features/repeaters/RepeatersPage'))
+    expect(screen.getAllByText('Hilltop <b>RPT</b>').length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: /Manage/ }).getAttribute('href')).toBe(`/nodes/${KEY}/admin`)
   })
 
   it('run detail shows the report', async () => {

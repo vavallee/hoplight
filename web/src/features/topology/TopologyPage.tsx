@@ -353,7 +353,7 @@ function NodeDetails({ node, topo, level, onSelectEdge }: { node: TopoNode; topo
         )}
         {node.self && (
           <Link to="/radio" className="inline-flex items-center gap-1 text-emerald-400 hover:underline">
-            Radio <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            My radio <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         )}
         {hasLoc && (

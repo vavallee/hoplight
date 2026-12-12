@@ -43,6 +43,11 @@ export function isRelay(t: number): boolean {
   return t === 2 || t === 3
 }
 
+/** Where a repeater or room server is managed: its node page, Manage tab. */
+export function manageHref(key: string): string {
+  return `/nodes/${key}/admin`
+}
+
 /** Split a contact out_path hex string into per-hop prefixes. */
 export function splitPath(hex: string, hopBytes = 1): string[] {
   const out: string[] = []

@@ -330,7 +330,7 @@ function DeviceCard({ data }: { data: RadioResponse }) {
           { k: 'Capacity', v: d ? `${d.max_contacts} contacts · ${d.max_channels} channels` : '—' },
           { k: 'Name', v: s?.name ?? '—' },
           { k: 'Public key', v: s ? <KeyPrefix value={s.public_key} chars={16} /> : '—' },
-          { k: 'Radio', v: s ? <span className="font-mono text-xs">{freqMHz(s.freq_khz)} · {bandwidthKHz(s.bandwidth_hz)} · SF{s.sf} · CR4/{s.cr}</span> : '—' },
+          { k: 'LoRa settings', v: s ? <span className="font-mono text-xs">{freqMHz(s.freq_khz)} · {bandwidthKHz(s.bandwidth_hz)} · SF{s.sf} · CR4/{s.cr}</span> : '—' },
           { k: 'TX power', v: s ? `${s.tx_power} / ${s.max_tx_power} dBm` : '—' },
           { k: 'Location', v: s ? `${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}` : '—' },
           { k: 'Battery', v: battery(data.stats.core?.battery_mv ?? st.battery?.battery_mv) },
@@ -699,7 +699,7 @@ export default function RadioPage() {
   const connected = data.state.state === 'connected'
   return (
     <div className="space-y-4">
-      <PageHeader title="Radio" subtitle="Companion radio device, configuration and maintenance" />
+      <PageHeader title="My radio" subtitle="The companion radio HopLight is connected to: device, configuration and maintenance. Repeaters are managed under Repeaters." />
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4">
           <DeviceCard data={data} />

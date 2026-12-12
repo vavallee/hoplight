@@ -24,6 +24,7 @@ const MessagesPage = page(() => import('./features/messages/MessagesPage'))
 const PacketsPage = page(() => import('./features/packets/PacketsPage'))
 const DiagnosticsPage = page(() => import('./features/diagnostics/DiagnosticsPage'))
 const ChannelsPage = page(() => import('./features/channels/ChannelsPage'))
+const RepeatersPage = page(() => import('./features/repeaters/RepeatersPage'))
 const RadioPage = page(() => import('./features/radio/RadioPage'))
 const AdminPage = page(() => import('./features/admin/AdminPage'))
 const AccountPage = page(() => import('./features/account/AccountPage'))
@@ -75,6 +76,7 @@ export function App() {
                     <Route path="diagnostics/:tool" element={<DiagnosticsPage />} />
                     <Route path="diagnostics/:tool/:id" element={<DiagnosticsPage />} />
                     <Route path="channels" element={<ChannelsPage />} />
+                    <Route path="repeaters" element={<RepeatersPage />} />
                     <Route path="radio" element={<RadioPage />} />
                     <Route path="admin" element={<Navigate to="/admin/users" replace />} />
                     <Route path="admin/:tab" element={<AdminPage />} />

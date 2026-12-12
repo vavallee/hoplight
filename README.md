@@ -57,7 +57,7 @@ $EDITOR .env      # radio address, base URL, admin password or OIDC
 docker compose up -d
 ```
 
-> **One client per radio.** The companion firmware's TCP interface accepts one client. When HopLight connects, any other app using that radio over WiFi is disconnected, and vice versa. To run something else briefly, use **Radio → Disconnect**; HopLight then releases the radio until you click Reconnect.
+> **One client per radio.** The companion firmware's TCP interface accepts one client. When HopLight connects, any other app using that radio over WiFi is disconnected, and vice versa. To run something else briefly, use **My radio → Disconnect**; HopLight then releases the radio until you click Reconnect.
 
 Kubernetes users: see [deploy/k8s/hoplight.yaml](deploy/k8s/hoplight.yaml). The image is built for amd64 and arm64, runs as a non-root user and has no shell.
 
