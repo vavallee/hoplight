@@ -15,6 +15,7 @@ import { RssiPill, SnrPill } from '../../components/SignalPill'
 import { LoadingBlock } from '../../components/Spinner'
 import { absoluteTime } from '../../lib/format'
 import { payloadTypeName } from '../../lib/nodes'
+import { EchoCopies } from '../health/EchoPlot'
 import { DissectionView } from './Dissection'
 
 /** Detail drawer for one stored packet: reception metadata + dissection. */
@@ -59,6 +60,12 @@ export function PacketDrawer({ packet, onClose }: { packet: Packet | null; onClo
             ]}
           />
           {p.summary && <p className="rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm break-words text-zinc-200">{p.summary}</p>}
+          {p.route_type <= 1 && p.payload_type >= 0 && (
+            <section className="space-y-2">
+              <h3 className="text-sm font-medium text-zinc-200">Copies heard</h3>
+              <EchoCopies hash={p.hash} around={p.received_at} />
+            </section>
+          )}
           {isLoading && <LoadingBlock label="Dissecting…" />}
           <ErrorBox error={error} title="Could not load packet" />
           {data && <DissectionView d={data.decoded} rawHex={data.packet.raw} />}

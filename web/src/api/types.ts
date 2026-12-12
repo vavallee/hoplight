@@ -928,3 +928,80 @@ export interface NodeClock {
   adverts: number
   went_back: boolean
 }
+
+export interface Echo {
+  hash: string
+  packet_id: number
+  first_at: number // ms
+  spread_ms: number
+  copies: number
+  paths: number
+  payload_type: number
+  summary: string
+}
+
+export interface HeardNode {
+  key: string
+  name: string
+  type: string
+  lat: number
+  lon: number
+  km: number
+  bearing: number // degrees clockwise from north
+  count: number
+  avg_snr: number
+  best_snr: number
+  last_at: number // ms
+}
+
+export interface Coverage {
+  has_position: boolean
+  nodes: HeardNode[]
+  unplaced: number
+}
+
+export interface LinkEnd {
+  id: string
+  name: string
+}
+
+export interface LinkDirection {
+  snr: number
+  count: number
+  last_at: number
+  sources: string[]
+}
+
+export interface Link {
+  a: LinkEnd
+  b: LinkEnd
+  ab: LinkDirection // b hearing a
+  ba: LinkDirection // a hearing b
+  delta: number
+  uncertain?: boolean
+}
+
+export interface Links {
+  links: Link[]
+  one_way: number
+}
+
+export interface SharedPrefix {
+  prefix: string
+  nodes: { key: string; name: string }[]
+  heard: number
+}
+
+export interface HashWidth {
+  bytes: number
+  shared: number
+  groups: SharedPrefix[]
+  hops: number
+  ambiguous: number
+  unknown: number
+}
+
+export interface Collisions {
+  repeaters: number
+  widths: HashWidth[]
+}

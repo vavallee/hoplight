@@ -65,3 +65,31 @@ func TestPurgedMessagesDoNotHideNewOnes(t *testing.T) {
 		t.Fatalf("conversations = %+v, %v", cs, err)
 	}
 }
+
+func TestEchoes(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	start := time.Now().Add(-time.Hour).UnixMilli()
+	add := func(hash string, at int64, route int, path string) {
+		t.Helper()
+		if _, _, err := st.InsertPacket(ctx, &Packet{ReceivedAt: start + at, Raw: []byte{0}, Hash: hash, RouteType: route, PayloadType: 5, Path: path}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("flood", 0, 1, "")
+	add("flood", 200, 1, "aa")
+	add("flood", 500, 1, "aa")
+	add("once", 0, 1, "")
+	add("direct", 0, 2, "aa")
+	add("direct", 1, 2, "aa")
+	add("repeat", 0, 1, "")
+	add("repeat", echoWindowMS+1, 1, "") // the same content sent again, not an echo
+
+	got, err := st.Echoes(ctx, start-1, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Hash != "flood" || got[0].Copies != 3 || got[0].Paths != 2 || got[0].SpreadMS != 500 || got[0].PacketID == 0 {
+		t.Fatalf("echoes: %+v", got)
+	}
+}

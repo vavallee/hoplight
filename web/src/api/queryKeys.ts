@@ -45,6 +45,11 @@ export const qk = {
   networkNeighbours: ['network', 'neighbours'] as const,
   repeaterActivity: (since: string) => ['network', 'repeaters', since] as const,
   nodeClocks: (since: string) => ['network', 'clocks', since] as const,
+  echoes: (since: string) => ['network', 'echoes', since] as const,
+  echoCopies: (hash: string) => ['packets', 'copies', hash] as const,
+  coverage: (since: string) => ['network', 'coverage', since] as const,
+  links: (since: string) => ['network', 'links', since] as const,
+  collisions: (since: string) => ['network', 'collisions', since] as const,
 
   users: ['admin', 'users'] as const,
   audit: (action: string) => ['admin', 'audit', action] as const,

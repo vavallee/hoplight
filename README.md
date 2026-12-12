@@ -30,6 +30,7 @@ A mesh that mostly works is hard to debug: a message fails and you cannot tell w
 - **Read a message's route in the chat.** Every copy your radio heard, with its relays and signal.
 - **Test a link instead of guessing.** Traces with per-hop signal-to-noise ratio (SNR), path discovery in both directions, zero-hop neighbour discovery, repeated traces and a guided repeater link test.
 - **Watch the mesh's health.** How often each repeater relays, how well you hear it directly, and which nodes have wrong clocks.
+- **See what your radio hears.** When each copy of a message arrived and by which relays, how far you hear in each direction, links that are weaker one way than the other, and repeaters that share a path hash.
 - **Share it safely.** Single sign-on through OpenID Connect (OIDC), roles, an audit log, scoped API tokens, and stored secrets encrypted at rest.
 - **Use it from a phone.** The pages fit a narrow screen.
 
@@ -101,6 +102,10 @@ The full comparison with RemoteTerm is in [docs/parity.md](docs/parity.md).
 - Packet animation on both, with a one-hour replay.
 - Network health: relay activity and last-hop signal per repeater, and node clock error.
 - Per-node link history.
+- Echoes: every heard copy of a flood packet on a time axis, one row per relay path, also in the packet view.
+- Antenna: nodes heard with no relay, by bearing and distance.
+- Links: the signal-to-noise ratio measured in each direction, from traces, neighbour tables and adverts.
+- Hashes: repeaters sharing a 1, 2 or 3 byte path hash, and how many received hops were ambiguous.
 - Repeaters often share a one-byte hash. HopLight picks one by observed links, then distance, then how recently it was heard, and marks guesses.
 
 </details>

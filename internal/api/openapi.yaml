@@ -678,6 +678,46 @@ paths:
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
         default: {$ref: "#/components/responses/Error"}
+  /network/echoes:
+    get:
+      tags: [network]
+      summary: "Flood packets heard more than once"
+      x-permission: "read"
+      parameters:
+        - {name: since, in: query, schema: {type: string}, description: "Window, e.g. 24h"}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /network/coverage:
+    get:
+      tags: [network]
+      summary: "Nodes heard with no relay, by distance and bearing from this radio"
+      x-permission: "read"
+      parameters:
+        - {name: since, in: query, schema: {type: string}, description: "Window, e.g. 24h"}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /network/links:
+    get:
+      tags: [network]
+      summary: "SNR measured in each direction of a link"
+      x-permission: "read"
+      parameters:
+        - {name: since, in: query, schema: {type: string}, description: "Window, e.g. 24h"}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /network/collisions:
+    get:
+      tags: [network]
+      summary: "Repeaters sharing a path hash, and ambiguous hops received"
+      x-permission: "read"
+      parameters:
+        - {name: since, in: query, schema: {type: string}, description: "Window, e.g. 24h"}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
   /network/clocks:
     get:
       tags: [network]
