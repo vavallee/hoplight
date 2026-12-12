@@ -140,6 +140,10 @@ func (s *Server) mountMesh(r chi.Router) {
 	r.Get("/network/neighbours", auth.Require(read, s.networkNeighbours))
 	r.Get("/network/repeaters", auth.Require(read, s.networkRepeaters))
 	r.Get("/network/clocks", auth.Require(read, s.networkClocks))
+	r.Get("/network/echoes", auth.Require(read, s.networkEchoes))
+	r.Get("/network/coverage", auth.Require(read, s.networkCoverage))
+	r.Get("/network/links", auth.Require(read, s.networkLinks))
+	r.Get("/network/collisions", auth.Require(read, s.networkCollisions))
 	r.Get("/stats/overview", auth.Require(read, s.statsOverview))
 }
 
@@ -1170,6 +1174,50 @@ func (s *Server) networkRepeaters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, ns)
+}
+
+func (s *Server) networkEchoes(w http.ResponseWriter, r *http.Request) {
+	es, err := s.store.Echoes(r.Context(), sinceParam(r, 24*time.Hour), 100)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, es)
+}
+
+func (s *Server) networkCoverage(w http.ResponseWriter, r *http.Request) {
+	self := hops.Self{}
+	if st := s.radio.State().Self; st != nil {
+		self = hops.Self{Key: st.PublicKeyHex, Lat: st.Lat, Lon: st.Lon}
+	}
+	c, err := diag.BuildCoverage(r.Context(), s.store, self, sinceParam(r, 7*24*time.Hour))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, c)
+}
+
+func (s *Server) networkLinks(w http.ResponseWriter, r *http.Request) {
+	key, name := "", ""
+	if st := s.radio.State().Self; st != nil {
+		key, name = st.PublicKeyHex, st.Name
+	}
+	l, err := diag.BuildLinks(r.Context(), s.store, s.radio.Resolver(r.Context()), key, name, sinceParam(r, 7*24*time.Hour))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, l)
+}
+
+func (s *Server) networkCollisions(w http.ResponseWriter, r *http.Request) {
+	c, err := diag.BuildCollisions(r.Context(), s.store, sinceParam(r, 7*24*time.Hour))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, c)
 }
 
 func (s *Server) networkClocks(w http.ResponseWriter, r *http.Request) {

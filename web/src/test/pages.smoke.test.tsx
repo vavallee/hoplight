@@ -44,6 +44,10 @@ function fixture(url: string): unknown {
   if (p === '/diag/runs/4') return run
   if (p === '/diag/policy') return { min_spacing_secs: 30, max_traces: 20, allowed_cli: ['clock', 'ver'], running_id: 0 }
   if (p === '/network/repeaters') return [{ id: 'aa', key: KEY, name: 'Hilltop', ambiguous: false, relayed: 5, relayed_1h: 1, relayed_24h: 5, last_relayed: 1765360000000, hops_away: { '1': 5 } }]
+  if (p === '/network/echoes') return [{ hash: 'ABCDEF0123456789', packet_id: 9, first_at: 1765360000000, spread_ms: 300, copies: 2, paths: 2, payload_type: 5, summary: 'Public: hello' }]
+  if (p === '/network/coverage') return { has_position: true, unplaced: 1, nodes: [{ key: KEY, name: 'Hilltop <b>RPT</b>', type: 'repeater', lat: 45.1, lon: -66, km: 11.1, bearing: 0, count: 2, avg_snr: 6, best_snr: 8, last_at: 1765360000000 }] }
+  if (p === '/network/links') return { one_way: 1, links: [{ a: { id: 'ee', name: 'me' }, b: { id: KEY, name: 'Hilltop' }, ab: { snr: 8, count: 1, last_at: 1, sources: ['trace'] }, ba: { snr: -2, count: 1, last_at: 1, sources: ['advert'] }, delta: 10 }] }
+  if (p === '/network/collisions') return { repeaters: 2, widths: [1, 2, 3].map((bytes) => ({ bytes, shared: bytes === 1 ? 2 : 0, hops: 4, ambiguous: bytes === 1 ? 2 : 0, unknown: 0, groups: bytes === 1 ? [{ prefix: 'aa', heard: 3, nodes: [{ key: KEY, name: 'Hilltop' }, { key: 'aa', name: 'Other' }] }] : [] })) }
   if (p === '/network/topology') return { nodes: [{ id: KEY, name: 'Hilltop', type: 'repeater', last_seen: 1, resolved: true, degree: 1, relayed: 0 }], edges: [], ambiguous_prefixes: {} }
   if (p === '/admin/users') return [{ id: 1, username: 'admin', email: '', display_name: '', source: 'local', role: 'admin', disabled: false, created_at: 1, last_login_at: 1 }]
   if (p === '/admin/audit') return [{ id: 1, ts: 1765360000000, user_id: 1, actor: 'admin', action: 'auth.login', target: '', detail: { method: 'local' }, ip: '127.0.0.1', outcome: 'ok' }]
@@ -105,6 +109,11 @@ describe('page smoke tests', () => {
     [`/nodes/${KEY}/admin`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage')],
     [`/nodes/${KEY}/overview`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage')],
     ['/repeaters', '/repeaters', () => import('../features/repeaters/RepeatersPage')],
+    ['/health', '/health', () => import('../features/health/HealthPage')],
+    ['/health?tab=echoes', '/health', () => import('../features/health/HealthPage')],
+    ['/health?tab=antenna', '/health', () => import('../features/health/HealthPage')],
+    ['/health?tab=links', '/health', () => import('../features/health/HealthPage')],
+    ['/health?tab=hashes', '/health', () => import('../features/health/HealthPage')],
     ['/messages', '/messages', () => import('../features/messages/MessagesPage')],
     [`/messages/dm:${KEY}`, '/messages/:conv', () => import('../features/messages/MessagesPage')],
     ['/messages/ch:1', '/messages/:conv', () => import('../features/messages/MessagesPage')],

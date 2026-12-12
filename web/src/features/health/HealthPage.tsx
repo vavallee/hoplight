@@ -18,9 +18,12 @@ import { SnrPill } from '../../components/SignalPill'
 import { LoadingBlock } from '../../components/Spinner'
 import { Tabs } from '../../components/Tabs'
 import { duration, TIME_WINDOWS, windowToMs } from '../../lib/format'
+import { AntennaTab } from './AntennaTab'
+import { CollisionsTab } from './CollisionsTab'
+import { EchoTab } from './EchoTab'
+import { LinksTab } from './LinksTab'
 import { Sparkline } from './Sparkline'
 
-type Tab = 'repeaters' | 'clocks'
 
 function Name({ k, name, fallback }: { k?: string; name: string; fallback: string }) {
   const label = name || fallback
@@ -146,15 +149,27 @@ function Clocks({ since }: { since: string }) {
   )
 }
 
+const TABS = [
+  { id: 'repeaters', label: 'Repeaters', view: Repeaters },
+  { id: 'echoes', label: 'Echoes', view: EchoTab },
+  { id: 'antenna', label: 'Antenna', view: AntennaTab },
+  { id: 'links', label: 'Links', view: LinksTab },
+  { id: 'hashes', label: 'Hashes', view: CollisionsTab },
+  { id: 'clocks', label: 'Clocks', view: Clocks },
+] as const
+
+type Tab = (typeof TABS)[number]['id']
+
 export default function HealthPage() {
   const [params, setParams] = useSearchParams()
-  const tab: Tab = params.get('tab') === 'clocks' ? 'clocks' : 'repeaters'
+  const tab = TABS.find((t) => t.id === params.get('tab')) ?? TABS[0]
+  const View = tab.view
   const [since, setSince] = useState('24h')
   return (
     <div className="space-y-3">
       <PageHeader
         title="Network health"
-        subtitle="Repeater activity, signal and clock error."
+        subtitle="What your radio hears: relays, copies, range, links and clocks."
         actions={
           <label className="flex items-center gap-2 text-xs text-zinc-400">
             Window
@@ -170,14 +185,11 @@ export default function HealthPage() {
       />
       <Tabs<Tab>
         label="Health views"
-        value={tab}
+        value={tab.id}
         onChange={(t) => setParams({ tab: t }, { replace: true })}
-        tabs={[
-          { id: 'repeaters', label: 'Repeaters' },
-          { id: 'clocks', label: 'Clocks' },
-        ]}
+        tabs={TABS.map(({ id, label }) => ({ id, label }))}
       />
-      {tab === 'repeaters' ? <Repeaters since={since} /> : <Clocks since={since} />}
+      <View since={since} />
     </div>
   )
 }
