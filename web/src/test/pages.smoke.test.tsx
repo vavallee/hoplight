@@ -151,6 +151,12 @@ describe('page smoke tests', () => {
     expect(screen.getByRole('link', { name: /Manage/ }).getAttribute('href')).toBe(`/nodes/${KEY}/admin`)
   })
 
+  it('manage repeater tab charts every status figure at once', async () => {
+    await mount(`/nodes/${KEY}/admin`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage'))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Repeater history' })).toBeTruthy())
+    for (const title of ['Noise floor', 'Battery', 'Airtime', 'Packets per hour', 'Uptime']) expect(screen.getAllByText(title).length).toBeGreaterThan(0)
+  })
+
   it('run detail shows the report', async () => {
     await mount('/diagnostics/runs/4', '/diagnostics/:tool/:id', () => import('../features/diagnostics/DiagnosticsPage'))
     expect(screen.getAllByText(/v1\.11/).length).toBeGreaterThan(0)
