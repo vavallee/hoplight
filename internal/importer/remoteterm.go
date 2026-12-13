@@ -121,17 +121,18 @@ func importContacts(ctx context.Context, src *sql.DB, st *store.Store, res *Resu
 		if firstSeen == 0 {
 			firstSeen = lastSeen
 		}
-		_, err := st.DB.ExecContext(ctx, `INSERT INTO contacts(public_key, name, type, flags, out_path_len, out_path, last_advert, lat, lon, first_seen, last_seen, favorite, blocked)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+		_, err := st.DB.ExecContext(ctx, `INSERT INTO contacts(public_key, name, type, flags, out_path_len, out_path, last_advert, lat, lon, first_seen, last_seen, advert_seen, favorite, blocked)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(public_key) DO UPDATE SET
 				name = CASE WHEN contacts.name = '' THEN excluded.name ELSE contacts.name END,
 				first_seen = MIN(contacts.first_seen, excluded.first_seen),
 				last_seen = MAX(contacts.last_seen, excluded.last_seen),
+				advert_seen = MAX(contacts.advert_seen, excluded.advert_seen),
 				last_advert = MAX(contacts.last_advert, excluded.last_advert),
 				lat = COALESCE(contacts.lat, excluded.lat), lon = COALESCE(contacts.lon, excluded.lon),
 				favorite = MAX(contacts.favorite, excluded.favorite),
 				blocked = MAX(contacts.blocked, excluded.blocked)`,
-			key, name, typ, flags, outLen, strings.ToLower(path), lastAdvert, latV, lonV, firstSeen, lastSeen, fav, blocked[key])
+			key, name, typ, flags, outLen, strings.ToLower(path), lastAdvert, latV, lonV, firstSeen, lastSeen, lastSeen, fav, blocked[key])
 		if err != nil {
 			return err
 		}

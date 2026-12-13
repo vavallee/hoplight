@@ -107,8 +107,8 @@ func (s *Store) UpsertRadioContact(ctx context.Context, c ContactFromRadio) (*Co
 	if c.Lat != 0 || c.Lon != 0 {
 		lat, lon = c.Lat, c.Lon
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO contacts(public_key, name, type, flags, out_path_len, out_path, last_advert, lat, lon, lastmod, first_seen, last_seen, on_radio, favorite)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO contacts(public_key, name, type, flags, out_path_len, out_path, last_advert, lat, lon, lastmod, first_seen, last_seen, advert_seen, on_radio, favorite)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)
 		-- What the radio learned from adverts is taken only when its record
 		-- has changed since the last sync. A record it has not touched can be
 		-- older than what was heard here, from a node whose clock went back.
@@ -120,8 +120,9 @@ func (s *Store) UpsertRadioContact(ctx context.Context, c ContactFromRadio) (*Co
 			lat = CASE WHEN `+radioRecordChanged+` THEN COALESCE(excluded.lat, contacts.lat) ELSE contacts.lat END,
 			lon = CASE WHEN `+radioRecordChanged+` THEN COALESCE(excluded.lon, contacts.lon) ELSE contacts.lon END,
 			last_seen = CASE WHEN `+radioRecordChanged+` THEN MAX(contacts.last_seen, excluded.last_seen) ELSE contacts.last_seen END,
+			advert_seen = CASE WHEN `+radioRecordChanged+` THEN MAX(contacts.advert_seen, excluded.advert_seen) ELSE contacts.advert_seen END,
 			lastmod = excluded.lastmod, on_radio = 1, favorite = excluded.favorite`,
-		strings.ToLower(c.PublicKey), c.Name, c.Type, c.Flags, c.OutPathLen, c.OutPath, c.LastAdvert, lat, lon, c.LastMod, ts, c.LastAdvert, c.Flags&1)
+		strings.ToLower(c.PublicKey), c.Name, c.Type, c.Flags, c.OutPathLen, c.OutPath, c.LastAdvert, lat, lon, c.LastMod, ts, c.LastAdvert, c.LastAdvert, c.Flags&1)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +133,7 @@ func (s *Store) UpsertRadioContact(ctx context.Context, c ContactFromRadio) (*Co
 // the node as it is now. A contact added by hand has no advert time (0) and
 // never counts as having been heard.
 const advertCurrent = `(excluded.last_advert >= contacts.last_advert OR (excluded.last_advert > 0 AND
-	(contacts.last_advert > excluded.last_seen + 86400 OR excluded.last_seen - contacts.last_seen > 259200)))`
+	(contacts.last_advert > excluded.last_seen + 86400 OR excluded.last_seen - contacts.advert_seen > 259200)))`
 
 // AdvertSeen records a verified advert heard over the air (RX log).
 func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, advertTS int64, lat, lon *float64, snr *float64, rssi *int, hops int) (*Contact, bool, error) {
@@ -148,13 +149,13 @@ func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, adver
 	if hops >= 0 {
 		hopCount = hops
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO contacts(public_key, name, type, last_advert, lat, lon, first_seen, last_seen, last_snr, last_rssi, last_hops)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO contacts(public_key, name, type, last_advert, lat, lon, first_seen, last_seen, advert_seen, last_snr, last_rssi, last_hops)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(public_key) DO UPDATE SET
 			-- An advert older than the newest one seen is normally a replay or
 			-- a late copy and says nothing current about the node. It is taken
 			-- as current if the stored time is more than a day in the future,
-			-- or the node has been silent for three days, because its clock may
+			-- or no advert has been applied for three days, because its clock may
 			-- have gone back (a reboot without a battery-backed clock).
 			name = CASE WHEN `+advertCurrent+` AND excluded.name != '' THEN excluded.name ELSE contacts.name END,
 			type = CASE WHEN `+advertCurrent+` THEN excluded.type ELSE contacts.type END,
@@ -163,10 +164,11 @@ func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, adver
 			lon = CASE WHEN `+advertCurrent+` THEN COALESCE(excluded.lon, contacts.lon) ELSE contacts.lon END,
 			-- A second copy of the same advert does not move last_seen.
 			last_seen = CASE WHEN `+advertCurrent+` AND excluded.last_advert != contacts.last_advert THEN excluded.last_seen ELSE contacts.last_seen END,
+			advert_seen = CASE WHEN `+advertCurrent+` AND excluded.last_advert != contacts.last_advert THEN excluded.advert_seen ELSE contacts.advert_seen END,
 			last_snr = CASE WHEN `+advertCurrent+` THEN COALESCE(excluded.last_snr, contacts.last_snr) ELSE contacts.last_snr END,
 			last_rssi = CASE WHEN `+advertCurrent+` THEN COALESCE(excluded.last_rssi, contacts.last_rssi) ELSE contacts.last_rssi END,
 			last_hops = CASE WHEN `+advertCurrent+` THEN COALESCE(excluded.last_hops, contacts.last_hops) ELSE contacts.last_hops END`,
-		key, name, typ, advertTS, nullFloat(lat), nullFloat(lon), ts, ts, nullFloat(snr), nullInt(rssi), hopCount)
+		key, name, typ, advertTS, nullFloat(lat), nullFloat(lon), ts, ts, ts, nullFloat(snr), nullInt(rssi), hopCount)
 	if err != nil {
 		return nil, false, err
 	}
@@ -174,8 +176,8 @@ func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, adver
 	return c, existed == 0, err
 }
 
-// TouchContactHeard updates link metrics when any packet from a node is
-// attributed to it.
+// TouchContactHeard sets last_seen, and the signal figures that are given,
+// when something from a node shows it is alive.
 func (s *Store) TouchContactHeard(ctx context.Context, key string, snr *float64, rssi *int, hops *int) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE contacts SET last_seen = ?, last_snr = COALESCE(?, last_snr), last_rssi = COALESCE(?, last_rssi), last_hops = COALESCE(?, last_hops) WHERE public_key = ?`,
 		now().Unix(), nullFloat(snr), nullInt(rssi), nullInt(hops), strings.ToLower(key))

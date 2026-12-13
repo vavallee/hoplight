@@ -25,7 +25,7 @@ func TestNodeWhoseClockWentBackRecovers(t *testing.T) {
 	if c := seen("fixed", now); c.Name != "fixed" || c.LastAdvert != now {
 		t.Fatalf("bad future time kept: %s %d", c.Name, c.LastAdvert)
 	}
-	if _, err := s.DB.ExecContext(ctx, `UPDATE contacts SET last_seen = ?`, now-4*86400); err != nil {
+	if _, err := s.DB.ExecContext(ctx, `UPDATE contacts SET last_seen = ?, advert_seen = ?`, now-4*86400, now-4*86400); err != nil {
 		t.Fatal(err)
 	}
 	if c := seen("rebooted", 1000); c.Name != "rebooted" || c.LastAdvert != 1000 || c.LastSeen < now {
@@ -86,5 +86,26 @@ func TestRecoveryIsNotUndoneOrTriggeredByHand(t *testing.T) {
 	record.Name, record.LastMod = "renamed", now
 	if c, err = s.UpsertRadioContact(ctx, record); err != nil || c.Name != "renamed" {
 		t.Fatalf("changed radio record ignored: %+v, %v", c, err)
+	}
+}
+
+func TestRepliesDoNotBlockClockRecovery(t *testing.T) {
+	ctx := context.Background()
+	s := testStore(t)
+	key := "44444444444444444444444444444444444444444444444444444444444444dd"
+	now := time.Now().Unix()
+	if _, _, err := s.AdvertSeen(ctx, key, "node", 2, now-10*86400, nil, nil, nil, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB.ExecContext(ctx, `UPDATE contacts SET advert_seen = ?`, now-4*86400); err != nil {
+		t.Fatal(err)
+	}
+	// Still answering polls, but no advert since its clock went back.
+	if err := s.TouchContactHeard(ctx, key, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	c, _, err := s.AdvertSeen(ctx, key, "rebooted", 2, 1000, nil, nil, nil, nil, 0)
+	if err != nil || c.LastAdvert != 1000 {
+		t.Fatalf("not recovered: %+v, %v", c, err)
 	}
 }

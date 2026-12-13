@@ -255,10 +255,24 @@ func TestServiceWithSimulator(t *testing.T) {
 		if lr, err := f.svc.Login(ctx, "", "", true, false); err == nil {
 			t.Fatalf("login without key succeeded: %+v", lr)
 		}
+		stale := func(k string) {
+			t.Helper()
+			if _, err := f.st.DB.ExecContext(ctx, `UPDATE contacts SET last_seen = 1 WHERE public_key = ?`, k); err != nil {
+				t.Fatal(err)
+			}
+		}
+		wantHeard := func(k string) {
+			t.Helper()
+			if c, err := f.st.ContactByKey(ctx, k); err != nil || c.LastSeen <= 1 {
+				t.Fatalf("not marked heard: %+v %v", c, err)
+			}
+		}
+		stale(key)
 		st, err := f.svc.Status(ctx, key)
 		if err != nil || st.UptimeSecs == 0 || st.RxAirSecs == nil {
 			t.Fatalf("status %+v %v", st, err)
 		}
+		wantHeard(key)
 		tel, err := f.svc.Telemetry(ctx, key)
 		if err != nil || len(tel) == 0 || tel[0].Name != "voltage" {
 			t.Fatalf("telemetry %+v %v", tel, err)
@@ -283,9 +297,15 @@ func TestServiceWithSimulator(t *testing.T) {
 
 	t.Run("trace and path discovery", func(t *testing.T) {
 		direct := f.node(t, func(n sim.NodeInfo) bool { return n.Direct && n.Type == protocol.AdvTypeRepeater })
-		tr, err := f.svc.Trace(ctx, []string{hex.EncodeToString(direct.PublicKey[:1])}, 1, nil, nil)
+		if _, err := f.st.DB.ExecContext(ctx, `UPDATE contacts SET last_seen = 1 WHERE public_key = ?`, keyHex(direct)); err != nil {
+			t.Fatal(err)
+		}
+		tr, err := f.svc.Trace(ctx, []string{hex.EncodeToString(direct.PublicKey[:4])}, 4, nil, nil)
 		if err != nil || !tr.OK || len(tr.SNRs) != 2 || tr.ID == 0 {
 			t.Fatalf("trace %+v %v", tr, err)
+		}
+		if c, err := f.st.ContactByKey(ctx, keyHex(direct)); err != nil || c.LastSeen <= 1 {
+			t.Fatalf("traced relay not marked heard: %+v %v", c, err)
 		}
 		far := f.node(t, func(n sim.NodeInfo) bool { return n.Stored && n.Hops >= 2 })
 		pr, err := f.svc.DiscoverPath(ctx, keyHex(far))

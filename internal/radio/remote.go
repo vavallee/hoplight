@@ -104,6 +104,7 @@ func (s *Service) Login(ctx context.Context, key, password string, useSaved, sav
 	if err != nil {
 		return nil, err
 	}
+	s.heard(ctx, key)
 	res := &LoginResult{OK: lr.OK, Admin: lr.IsAdmin, Permissions: int(lr.Permissions), Role: protocol.RoleName(int(lr.Permissions)), ServerTime: lr.ServerTS, FwLevel: lr.FwLevel}
 	if !lr.HasACL {
 		res.Role = map[bool]string{true: "admin", false: "guest"}[lr.IsAdmin]
@@ -133,6 +134,7 @@ func (s *Service) Status(ctx context.Context, key string) (*protocol.RepeaterSta
 	if err != nil {
 		return nil, fmt.Errorf("status response: %w", err)
 	}
+	s.heard(ctx, key)
 	_ = s.store.InsertTelemetry(ctx, key, "status", st)
 	s.bus.Publish(events.StatusResult, map[string]any{"public_key": c.PublicKey, "status": st})
 	return st, nil
@@ -151,6 +153,7 @@ func (s *Service) Telemetry(ctx context.Context, key string) ([]protocol.LPPValu
 	if err != nil {
 		return nil, err
 	}
+	s.heard(ctx, key)
 	vals := protocol.ParseLPP(body)
 	_ = s.store.InsertTelemetry(ctx, key, "lpp", vals)
 	s.bus.Publish(events.TelemetryResult, map[string]any{"public_key": c.PublicKey, "values": vals})
@@ -218,6 +221,7 @@ func (s *Service) Neighbours(ctx context.Context, key string) ([]store.Neighbor,
 	if err != nil {
 		return nil, err
 	}
+	s.heard(ctx, key)
 	out := make([]store.Neighbor, 0, len(entries))
 	for _, e := range entries {
 		snr := e.SNR
@@ -247,6 +251,7 @@ func (s *Service) ACL(ctx context.Context, key string) ([]protocol.ACLEntry, err
 	if err != nil {
 		return nil, err
 	}
+	s.heard(ctx, key)
 	return protocol.ParseACL(body), nil
 }
 
@@ -263,6 +268,7 @@ func (s *Service) OwnerInfo(ctx context.Context, key string) (*protocol.OwnerInf
 	if err != nil {
 		return nil, err
 	}
+	s.heard(ctx, key)
 	return protocol.ParseOwnerInfo(body), nil
 }
 
@@ -351,6 +357,7 @@ func (s *Service) RemoteCLI(ctx context.Context, key, command string, timeout ti
 	defer t.Stop()
 	select {
 	case reply := <-ch:
+		s.heard(ctx, c.PublicKey)
 		s.bus.PublishPerm(events.RepeaterCLIReply, "repeater:admin", map[string]any{"public_key": c.PublicKey, "command": command, "reply": reply})
 		return reply, nil
 	case <-t.C:
@@ -414,6 +421,7 @@ func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID
 	} else {
 		res.OK = true
 		res.SNRs = td.SNRs
+		s.heardRelays(ctx, norm)
 	}
 	dur := res.DurationMS
 	rec := &store.TraceRecord{UserID: userID, RunID: runID, HashSize: hashSize, Path: norm, OK: res.OK, SNRs: res.SNRs, DurationMS: &dur, Error: res.Error}
@@ -466,6 +474,7 @@ func (s *Service) DiscoverPath(ctx context.Context, key string) (*PathResult, er
 	if err != nil {
 		return nil, err
 	}
+	s.heard(ctx, c.PublicKey)
 	res := &PathResult{PublicKey: c.PublicKey}
 	res.OutPath, res.HashSize = splitHops(pd.OutPathLen, pd.OutPath)
 	res.InPath, _ = splitHops(pd.InPathLen, pd.InPath)
@@ -532,6 +541,7 @@ func (s *Service) DiscoverNeighbours(ctx context.Context, typeFilter byte, windo
 			entry := map[string]any{"key": node.Key, "type": protocol.AdvTypeName(node.NodeType), "snr_them": node.SNR, "snr_us": d["rx_snr"], "rssi_us": d["rx_rssi"]}
 			if cs, err := s.store.ContactsByPrefix(ctx, node.Key[:min(len(node.Key), 16)]); err == nil && len(cs) == 1 {
 				entry["name"], entry["public_key"] = cs[0].Name, cs[0].PublicKey
+				s.heard(ctx, cs[0].PublicKey)
 			}
 			mu.Lock()
 			results = append(results, entry)
