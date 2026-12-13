@@ -26,6 +26,7 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Fixed
 
+- Last heard did not move when a node answered a request (status, telemetry, login and the rest) or forwarded an answered trace. A trace hash shared by several known relays moves none of them.
 - Signal readings and hop counts of relayed adverts were credited to the sender. The upgrade clears stored readings not known to be direct.
 
 ## Initial release
