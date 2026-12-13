@@ -231,8 +231,8 @@ export const api = {
   exportContact: (key: string) => request<ContactExport>(`${V1}/contacts/${enc(key)}/export`),
   contactAdverts: (key: string, since = '168h', limit = 500) =>
     request<AdvertObservation[]>(`${V1}/contacts/${enc(key)}/adverts`, { query: { since, limit } }),
-  contactHistory: <T = unknown>(key: string, kind: 'status' | 'lpp', since = '168h') =>
-    request<TelemetryPoint<T>[]>(`${V1}/contacts/${enc(key)}/history`, { query: { kind, since } }),
+  contactHistory: <T = unknown>(key: string, kind: 'status' | 'lpp', since = '168h', limit = 1000) =>
+    request<TelemetryPoint<T>[]>(`${V1}/contacts/${enc(key)}/history`, { query: { kind, since, limit } }),
   storedNeighbours: (key: string) => request<Neighbor[]>(`${V1}/contacts/${enc(key)}/neighbours`),
   resetPath: (key: string) => request<void>(`${V1}/contacts/${enc(key)}/reset-path`, { method: 'POST' }),
   setPath: (key: string, hops: string[]) => request<void>(`${V1}/contacts/${enc(key)}/path`, { method: 'PUT', body: { hops } }),
