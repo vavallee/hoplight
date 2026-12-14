@@ -2,7 +2,7 @@
 # current (.github/dependabot.yml).
 
 # Stage 1: web UI (arch-independent output, built on the native platform).
-FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:c6ad9e9c1d80f6eb607c26b4b0a132ff7a2344fad1c78ea3baa2a7d4c8de6d94 AS frontend
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS frontend
 WORKDIR /app/web
 COPY web/package*.json ./
 RUN npm ci
