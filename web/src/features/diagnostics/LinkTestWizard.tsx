@@ -4,7 +4,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Play, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../api/client'
 import { useContactIndex } from '../../api/hooks'
 import { qk } from '../../api/queryKeys'
@@ -56,7 +56,12 @@ export function LinkTestWizard() {
   const qc = useQueryClient()
   const nav = useNavigate()
   const toast = useToast()
-  const [repeater, setRepeater] = useState('')
+  const [search] = useSearchParams()
+  // Opened from a repeater's page: start with that repeater selected.
+  const [repeater, setRepeater] = useState(() => {
+    const k = (search.get('repeater') ?? '').toLowerCase()
+    return /^[0-9a-f]{64}$/.test(k) ? k : ''
+  })
   const [target, setTarget] = useState('')
   const [tracesA, setTracesA] = useState(3)
   const [tracesB, setTracesB] = useState(10)

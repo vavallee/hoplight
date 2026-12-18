@@ -339,12 +339,25 @@ type decoded struct {
 	detail    any
 }
 
+// contactLabel names the node behind a key prefix as "name (prefix)", so the
+// summary keeps the hash that is actually on the air. The companion radio is
+// not in its own contact list and is matched against its self key. A prefix
+// that matches more than one node, or none, stays bare.
 func (s *Service) contactLabel(ctx context.Context, prefix string) string {
-	cs, err := s.store.ContactsByPrefix(ctx, prefix)
-	if err != nil || len(cs) != 1 || cs[0].Name == "" {
+	prefix = strings.ToLower(prefix)
+	var names []string
+	if self := s.State().Self; self != nil && prefix != "" && strings.HasPrefix(self.PublicKeyHex, prefix) {
+		names = append(names, self.Name)
+	}
+	if cs, err := s.store.ContactsByPrefix(ctx, prefix); err == nil {
+		for _, c := range cs {
+			names = append(names, c.Name)
+		}
+	}
+	if len(names) != 1 || names[0] == "" {
 		return prefix
 	}
-	return cs[0].Name
+	return names[0] + " (" + prefix + ")"
 }
 
 func (s *Service) decode(ctx context.Context, p *packet.Packet, snr *float64, rssi *int) decoded {
@@ -448,7 +461,7 @@ func (s *Service) decode(ctx context.Context, p *packet.Packet, snr *float64, rs
 			case 0x80:
 				d.summary = "DISCOVER request"
 			case 0x90:
-				d.summary = fmt.Sprintf("DISCOVER response from %s (%s, heard at %.1f dB)", s.contactLabel(ctx, c.Key), protocol.AdvTypeName(byte(c.NodeType)), c.SNR) //nolint:gosec
+				d.summary = fmt.Sprintf("DISCOVER response from %s: %s, heard at %.1f dB", s.contactLabel(ctx, c.Key), protocol.AdvTypeName(byte(c.NodeType)), c.SNR) //nolint:gosec
 			default:
 				d.summary = fmt.Sprintf("CONTROL 0x%02x", c.SubType)
 			}

@@ -1005,3 +1005,17 @@ export interface Collisions {
   repeaters: number
   widths: HashWidth[]
 }
+
+/** One measurement of a repeater's link to another node (GET /contacts/{key}/links).
+ * source "neighbours": the repeater's neighbour table; rx_snr is how the repeater
+ * heard the peer, ts when it heard it. source "trace": a trace from the companion
+ * through the repeater; tx_snr is how the peer heard the repeater, rx_snr how the
+ * repeater heard the peer. peer "" is the companion radio. */
+export interface LinkSample {
+  ts: number
+  peer: string
+  source: 'neighbours' | 'trace'
+  ok: boolean
+  tx_snr?: number
+  rx_snr?: number
+}

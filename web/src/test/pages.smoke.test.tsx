@@ -34,6 +34,7 @@ function fixture(url: string): unknown {
   if (p === `/contacts/${KEY}`) return contact
   if (p.endsWith('/adverts')) return [{ id: 1, public_key: KEY, heard_at: 1765360000000, advert_ts: 1, route_type: 1, path_len: 1, path: 'cc', hash_size: 1, snr: 5, rssi: -90 }]
   if (p.endsWith('/history')) return [{ id: 1, public_key: KEY, ts: 1765360000000, kind: 'status', data: { battery_mv: 4000, noise_floor: -110, last_snr: 4, tx_queue_len: 0 } }]
+  if (p.startsWith('/contacts/') && p.endsWith('/links')) return [{ ts: 1765360000000, peer: 'cc', source: 'trace', ok: true, tx_snr: 9.5, rx_snr: 4 }, { ts: 1765360001000, peer: '', source: 'trace', ok: true, tx_snr: 12, rx_snr: 11 }]
   if (p.endsWith('/neighbours')) return [{ repeater_key: KEY, neighbor: 'cc', snr: 4, heard_secs_ago: 30, ts: 1 }]
   if (p === '/channels') return [{ id: 1, name: 'Public', hash: 17, radio_index: 0, muted: false, flood_scope: '', created_at: 1, secret: '8b33', public: true }]
   if (p === '/conversations') return [{ kind: 'dm', conversation: KEY, last_id: 3, last_at: 1765360000000, last_text: 'hello', last_sender: 'Hilltop', count: 1, unread: 1 }]
@@ -151,10 +152,12 @@ describe('page smoke tests', () => {
     expect(screen.getByRole('link', { name: /Manage/ }).getAttribute('href')).toBe(`/nodes/${KEY}/admin`)
   })
 
-  it('manage repeater tab charts every status figure at once', async () => {
+  it('manage repeater tab shows performance figures, links and every status chart', async () => {
     await mount(`/nodes/${KEY}/admin`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage'))
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Repeater history' })).toBeTruthy())
-    for (const title of ['Noise floor', 'Battery', 'Airtime', 'Packets per hour', 'Uptime']) expect(screen.getAllByText(title).length).toBeGreaterThan(0)
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Performance' })).toBeTruthy())
+    for (const title of ['Noise floor', 'Neighbours heard', 'Repeater hears its neighbours', 'Link to my radio', 'Receive error share', 'Battery', 'Airtime', 'Packets per hour', 'Uptime'])
+      expect(screen.getAllByText(title).length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: /Link test/ }).getAttribute('href')).toBe(`/diagnostics/link-test?repeater=${KEY}`)
   })
 
   it('run detail shows the report', async () => {
