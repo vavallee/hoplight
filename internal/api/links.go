@@ -27,7 +27,7 @@ import (
 // the repeater heard X at. A failed trace has OK false and no SNRs.
 type LinkSample struct {
 	TS     int64    `json:"ts"`
-	Peer   string   `json:"peer"` // key prefix; "" for the companion
+	Peer   string   `json:"peer"` // full key when one known node matches, else the prefix; "" for the companion
 	Source string   `json:"source"`
 	OK     bool     `json:"ok"`
 	TX     *float64 `json:"tx_snr,omitempty"`
@@ -51,6 +51,22 @@ func (s *Server) contactLinks(w http.ResponseWriter, r *http.Request) {
 func repeaterLinks(ctx context.Context, st *store.Store, key string, since int64) ([]LinkSample, error) {
 	key = strings.ToLower(key)
 	out := []LinkSample{}
+	// The same neighbour arrives as a 1-, 2- or 4-byte trace hash or as a
+	// neighbour-table prefix; name it by its full key when exactly one known
+	// node matches, so it is one peer everywhere.
+	canon := map[string]string{}
+	peer := func(p string) string {
+		p = strings.ToLower(p)
+		if c, ok := canon[p]; ok {
+			return c
+		}
+		c := p
+		if cs, err := st.ContactsByPrefix(ctx, p); err == nil && len(cs) == 1 {
+			c = cs[0].PublicKey
+		}
+		canon[p] = c
+		return c
+	}
 	ns, err := st.NeighborHistory(ctx, key, since)
 	if err != nil {
 		return nil, err
@@ -66,12 +82,13 @@ func repeaterLinks(ctx context.Context, st *store.Store, key string, since int64
 		}
 		// A neighbour heard once and reported by several snapshots differs
 		// only by rounding of heard_secs_ago; collapse within a minute.
-		id := n.Neighbor + "@" + strconv.FormatInt(ts/60000, 10)
+		pk := peer(n.Neighbor)
+		id := pk + "@" + strconv.FormatInt(ts/60000, 10)
 		if seen[id] || ts < since {
 			continue
 		}
 		seen[id] = true
-		out = append(out, LinkSample{TS: ts, Peer: n.Neighbor, Source: "neighbours", OK: true, RX: n.SNR})
+		out = append(out, LinkSample{TS: ts, Peer: pk, Source: "neighbours", OK: true, RX: n.SNR})
 	}
 	ts, err := st.TracesSince(ctx, since, 0)
 	if err != nil {
@@ -88,7 +105,7 @@ func repeaterLinks(ctx context.Context, st *store.Store, key string, since int64
 			}
 			out = append(out, l)
 		case len(p) == 3 && is(p[0]) && is(p[2]) && !is(p[1]):
-			l := LinkSample{TS: t.TS, Peer: strings.ToLower(p[1]), Source: "trace", OK: t.OK}
+			l := LinkSample{TS: t.TS, Peer: peer(p[1]), Source: "trace", OK: t.OK}
 			if t.OK && len(t.SNRs) >= 3 {
 				l.TX, l.RX = &t.SNRs[1], &t.SNRs[2]
 			}
