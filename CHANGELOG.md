@@ -15,10 +15,13 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 - Metrics export to InfluxDB (1, 2, 3) and PostgreSQL or TimescaleDB (`influxdb` and `postgres` integrations), and `HOPLIGHT_REPEATER_POLL` to request status and telemetry from favourite repeaters on a schedule. Repeater status and telemetry also appear on `/metrics`.
 - Repeaters page listing repeaters and room servers, each with a link to its controls.
 - Network health tabs: Echoes (copies of a flood packet over time, also in the packet view), Antenna (nodes heard with no relay, by bearing and distance), Links (signal in each direction) and Hashes (shared path hashes). API: `/api/v1/network/echoes`, `coverage`, `links` and `collisions`.
-- Repeater history on the Manage tab: every status figure charted at once (noise floor, battery, airtime, packets and receive errors per hour, last packet signal, uptime, transmit queue) plus each telemetry sensor, over 24 hours, 7 days or 30 days.
+- Repeater performance on the Manage tab, replacing Repeater history. Headline figures (noise floor, flood packets heard, receive error share, neighbour SNR, neighbours heard, trace replies, transmit airtime, reboots) against the period before; a neighbour links table with trace replies and median SNR each way, now and before; charts of neighbour SNR in both directions, the link to your radio, noise, error share, traffic, airtime, battery, uptime and each telemetry sensor. Ranges from 6 hours to all history, resolution from every reply to daily, drag across any chart to zoom every chart, one crosshair across charts, legend entries hide or show a series, reboots marked, and a table view per chart. Links to a link test or trace already set up for the repeater. API: `GET /api/v1/contacts/{key}/links`.
+- Repeater management section in the navigation: Repeaters, a direct entry for each repeater with a saved password or marked favourite, Health and Diagnostics.
 
 ### Changed
 
+- Packet summaries and the packet view show a node as name and hash, for example `blackmonday (aa)`, and resolve your own radio's hash to its name.
+- Status history requests may return up to 20,000 replies (was 5,000).
 - Licence changed from MIT to GPL-3.0-or-later.
 - Shared hop hashes are resolved by observed links, distance and recency.
 - Pages fit a phone screen.

@@ -34,6 +34,7 @@ import type {
   Me,
   Message,
   MessageFilter,
+  LinkSample,
   Neighbor,
   NodeActivity,
   NodeClock,
@@ -234,6 +235,7 @@ export const api = {
   contactHistory: <T = unknown>(key: string, kind: 'status' | 'lpp', since = '168h', limit = 1000) =>
     request<TelemetryPoint<T>[]>(`${V1}/contacts/${enc(key)}/history`, { query: { kind, since, limit } }),
   storedNeighbours: (key: string) => request<Neighbor[]>(`${V1}/contacts/${enc(key)}/neighbours`),
+  contactLinks: (key: string, since = '168h') => request<LinkSample[]>(`${V1}/contacts/${enc(key)}/links`, { query: { since } }),
   resetPath: (key: string) => request<void>(`${V1}/contacts/${enc(key)}/reset-path`, { method: 'POST' }),
   setPath: (key: string, hops: string[]) => request<void>(`${V1}/contacts/${enc(key)}/path`, { method: 'PUT', body: { hops } }),
   discoverPath: (key: string) => request<PathResult>(`${V1}/contacts/${enc(key)}/discover-path`, { method: 'POST' }),

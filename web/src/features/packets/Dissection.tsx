@@ -123,7 +123,7 @@ export function DissectionView({ d, rawHex }: { d: Dissection; rawHex?: string }
       <Section title={`Path (${d.path?.length ?? 0} hops)`}>
         {d.path && d.path.length > 0 ? (
           <div className="space-y-1">
-            <HopPath hops={d.path} />
+            <HopPath hops={d.path} showPrefix />
             <p className="font-mono text-[11px] text-zinc-500">{d.path.join(' ')}</p>
           </div>
         ) : (

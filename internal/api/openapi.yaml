@@ -350,6 +350,16 @@ paths:
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
         default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/links:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Link samples for a repeater: neighbour-table SNRs and traces through it (since=7d)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
   /contacts/{key}/reset-path:
     parameters:
       - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}

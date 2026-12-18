@@ -921,7 +921,7 @@ func (s *Store) InsertTelemetry(ctx context.Context, key, kind string, data any)
 
 // TelemetryHistory returns samples for a key and kind since a time.
 func (s *Store) TelemetryHistory(ctx context.Context, key, kind string, sinceMS int64, limit int) ([]TelemetryPoint, error) {
-	if limit <= 0 || limit > 5000 {
+	if limit <= 0 || limit > 20000 {
 		limit = 1000
 	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT id, public_key, ts, kind, data FROM telemetry WHERE public_key = ? AND kind = ? AND ts >= ? ORDER BY ts DESC LIMIT ?`,
@@ -1217,6 +1217,71 @@ func (s *Store) CountContactsSeen(ctx context.Context, since int64) (map[int]int
 			return nil, err
 		}
 		out[t] = n
+	}
+	return out, rows.Err()
+}
+
+// NeighborHistory returns every neighbour row a repeater reported since
+// sinceMS, oldest first.
+func (s *Store) NeighborHistory(ctx context.Context, repeater string, sinceMS int64) ([]Neighbor, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT repeater_key, neighbor, snr, heard_secs_ago, ts FROM neighbors
+		WHERE repeater_key = ? AND ts >= ? ORDER BY ts, id LIMIT 20000`, strings.ToLower(repeater), sinceMS)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Neighbor{}
+	for rows.Next() {
+		var n Neighbor
+		var snr sql.NullFloat64
+		var ago sql.NullInt64
+		if err := rows.Scan(&n.RepeaterKey, &n.Neighbor, &snr, &ago, &n.TS); err != nil {
+			return nil, err
+		}
+		if snr.Valid {
+			n.SNR = &snr.Float64
+		}
+		if ago.Valid {
+			n.HeardSecsAgo = &ago.Int64
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+// TracesSince returns trace attempts since sinceMS, oldest first, at most limit.
+func (s *Store) TracesSince(ctx context.Context, sinceMS int64, limit int) ([]TraceRecord, error) {
+	if limit <= 0 || limit > 20000 {
+		limit = 20000
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error FROM traces
+		WHERE ts >= ? ORDER BY ts, id LIMIT ?`, sinceMS, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []TraceRecord{}
+	for rows.Next() {
+		var t TraceRecord
+		var path, snrs string
+		var uid, rid, dur sql.NullInt64
+		if err := rows.Scan(&t.ID, &t.TS, &uid, &rid, &t.HashSize, &path, &t.OK, &snrs, &dur, &t.Error); err != nil {
+			return nil, err
+		}
+		if path != "" {
+			t.Path = strings.Split(path, ",")
+		}
+		_ = json.Unmarshal([]byte(snrs), &t.SNRs)
+		if uid.Valid {
+			t.UserID = &uid.Int64
+		}
+		if rid.Valid {
+			t.RunID = &rid.Int64
+		}
+		if dur.Valid {
+			t.DurationMS = &dur.Int64
+		}
+		out = append(out, t)
 	}
 	return out, rows.Err()
 }

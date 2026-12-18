@@ -55,6 +55,11 @@ export function statusRows(points: TelemetryPoint<RepeaterStatus>[]): Row[] {
     row.recv_errors = rate(s.recv_errors, prev?.recv_errors, 3600)
     row.flood_dups = rate(s.flood_dups, prev?.flood_dups, 3600)
     row.direct_dups = rate(s.direct_dups, prev?.direct_dups, 3600)
+    row.recv_total = rate(s.packets_recv, prev?.packets_recv, 3600)
+    // Share of everything the radio picked up that it could not decode.
+    const e = row.recv_errors
+    const g = row.recv_total
+    row.err_pct = e !== null && g !== null && e + g > 0 ? (100 * e) / (e + g) : null
     rows.push(row)
     prev = s
   }

@@ -4,7 +4,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Play, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { api } from '../../api/client'
 import { useContactIndex } from '../../api/hooks'
 import { qk } from '../../api/queryKeys'
@@ -56,8 +56,13 @@ export function TraceResultView({ res }: { res: TraceResult }) {
 }
 
 export function TraceTool() {
-  const [hops, setHops] = useState<string[]>([])
-  const [hashSize, setHashSize] = useState<HashSize>(1)
+  const [params] = useSearchParams()
+  // Opened from a repeater's page: start with a path to that repeater, at the
+  // widest hash the prefix allows.
+  const preset = (params.get('hops') ?? '').toLowerCase().split(',').filter((h) => /^[0-9a-f]{2,8}$/.test(h))
+  const [hops, setHops] = useState<string[]>(preset)
+  const shortest = preset.length ? Math.min(...preset.map((h) => h.length / 2)) : 1
+  const [hashSize, setHashSize] = useState<HashSize>(shortest >= 4 ? 4 : shortest >= 2 ? 2 : 1)
   const error = validateHops(hops, hashSize)
   const history = useQuery({ queryKey: qk.traces, queryFn: () => api.traces(100) })
   const run = useMutation({ mutationFn: () => api.trace({ hops: truncateHops(hops, hashSize), hash_size: hashSize }) })

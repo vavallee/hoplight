@@ -22,18 +22,18 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
-import { useRadio, useWsStatus } from '../api/hooks'
+import { useAllContacts, useRadio, useWsStatus } from '../api/hooks'
 import { qk } from '../api/queryKeys'
 import type { Contact, Permission, RadioConnState } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { CountBadge } from '../components/Badge'
 import { RelativeTime } from '../components/RelativeTime'
 import { bandwidthKHz, battery, batteryPercent, freqMHz } from '../lib/format'
-import { isRelay } from '../lib/nodes'
+import { isRelay, manageHref } from '../lib/nodes'
 import { useLiveUpdates } from './useLiveUpdates'
 
 interface NavItem {
@@ -45,15 +45,25 @@ interface NavItem {
   badge?: 'unread'
 }
 
-const NAV: { section: string; items: NavItem[] }[] = [
+const NAV: { section: string; items: NavItem[]; repeaters?: boolean }[] = [
   {
     section: 'Network',
     items: [
       { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
       { to: '/map', label: 'Map', icon: MapIcon },
       { to: '/topology', label: 'Topology', icon: Network },
-      { to: '/health', label: 'Health', icon: HeartPulse },
       { to: '/nodes', label: 'Nodes', icon: Users },
+    ],
+  },
+  {
+    // Everything about repeaters in one place: the fleet, the ones I manage,
+    // their health and the tests that measure their links.
+    section: 'Repeater management',
+    repeaters: true,
+    items: [
+      { to: '/repeaters', label: 'Repeaters', icon: RadioTower },
+      { to: '/health', label: 'Health', icon: HeartPulse },
+      { to: '/diagnostics', label: 'Diagnostics', icon: Stethoscope },
     ],
   },
   {
@@ -65,15 +75,27 @@ const NAV: { section: string; items: NavItem[] }[] = [
     ],
   },
   {
-    section: 'Operate',
+    section: 'Settings',
     items: [
-      { to: '/repeaters', label: 'Repeaters', icon: RadioTower },
-      { to: '/diagnostics', label: 'Diagnostics', icon: Stethoscope },
       { to: '/radio', label: 'My radio', icon: RadioIcon },
       { to: '/admin', label: 'Admin', icon: Shield, perm: 'admin' },
     ],
   },
 ]
+
+/** Repeaters and room servers I manage: those with an admin password saved
+ * in HopLight, then favourites. Each gets its own entry in the navigation. */
+function useManagedRepeaters(): Contact[] {
+  const { data } = useAllContacts()
+  return useMemo(
+    () =>
+      (data ?? [])
+        .filter((c) => isRelay(c.type) && (c.has_saved_password || c.favorite))
+        .sort((a, b) => Number(b.has_saved_password) - Number(a.has_saved_password) || (a.name || a.public_key).localeCompare(b.name || b.public_key))
+        .slice(0, 8),
+    [data],
+  )
+}
 
 const STATE_STYLE: Record<RadioConnState, { dot: string; text: string; label: string }> = {
   connected: { dot: 'bg-emerald-400', text: 'text-emerald-400', label: 'Connected' },
@@ -107,7 +129,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const unread = useUnreadTotal()
   // A repeater's node page belongs to Repeaters in the navigation, not Nodes.
   const onRelay = useOnRelayPage()
-  const active = (to: string, isActive: boolean) => (to === '/nodes' ? isActive && !onRelay : to === '/repeaters' ? isActive || onRelay : isActive)
+  const managed = useManagedRepeaters()
+  const { pathname } = useLocation()
+  const onManaged = managed.some((c) => pathname.startsWith(`/nodes/${c.public_key}`))
+  const active = (to: string, isActive: boolean) =>
+    to === '/nodes' ? isActive && !onRelay : to === '/repeaters' ? (isActive || onRelay) && !onManaged : isActive
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-4 overflow-y-auto px-2 py-3">
       {NAV.map((g) => {
@@ -143,6 +169,30 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                       </>
                     )}
                   </NavLink>
+                  {g.repeaters && i.to === '/repeaters' && managed.length > 0 && (
+                    <ul className="mt-0.5 space-y-0.5 md:hidden lg:block" aria-label="Repeaters I manage">
+                      {managed.map((c) => {
+                        const on = pathname.startsWith(`/nodes/${c.public_key}`)
+                        return (
+                          <li key={c.public_key}>
+                            <Link
+                              to={manageHref(c.public_key)}
+                              onClick={onNavigate}
+                              title={`${c.name || '(unnamed)'} (${c.public_key.slice(0, 2)})`}
+                              aria-current={on ? 'page' : undefined}
+                              className={clsx(
+                                'ml-6 flex items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors',
+                                on ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100',
+                              )}
+                            >
+                              <span className="min-w-0 flex-1 truncate">{c.name || '(unnamed)'}</span>
+                              <span className="shrink-0 font-mono text-[10px] text-zinc-500">{c.public_key.slice(0, 2)}</span>
+                            </Link>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ul>

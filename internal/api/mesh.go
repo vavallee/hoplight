@@ -104,6 +104,7 @@ func (s *Server) mountMesh(r chi.Router) {
 		r.Get("/adverts", auth.Require(read, s.contactAdverts))
 		r.Get("/history", auth.Require(read, s.contactHistory))
 		r.Get("/neighbours", auth.Require(read, s.storedNeighbours))
+		r.Get("/links", auth.Require(read, s.contactLinks))
 		r.Post("/reset-path", auth.Require(diag, s.resetPath))
 		r.Put("/path", auth.Require(diag, s.setPath))
 		r.Post("/discover-path", auth.Require(diag, s.discoverPath))

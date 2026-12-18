@@ -12,6 +12,7 @@ import { KeyValueList } from '../../components/KeyValue'
 import { Drawer } from '../../components/Modal'
 import { RelativeTime } from '../../components/RelativeTime'
 import { RssiPill, SnrPill } from '../../components/SignalPill'
+import { NodeName } from '../../components/NodeName'
 import { LoadingBlock } from '../../components/Spinner'
 import { absoluteTime } from '../../lib/format'
 import { payloadTypeName } from '../../lib/nodes'
@@ -45,8 +46,8 @@ export function PacketDrawer({ packet, onClose }: { packet: Packet | null; onClo
               { k: 'Hash', v: <KeyPrefix value={p.hash} chars={16} /> },
               { k: 'SNR', v: <SnrPill snr={p.snr} /> },
               { k: 'RSSI', v: <RssiPill rssi={p.rssi} /> },
-              { k: 'Source hash', v: <span className="font-mono">{p.src_hash || '—'}</span> },
-              { k: 'Dest hash', v: <span className="font-mono">{p.dst_hash || '—'}</span> },
+              { k: 'Source', v: p.src_hash ? <NodeName id={p.src_hash} showPrefix /> : '—' },
+              { k: 'Destination', v: p.dst_hash ? <NodeName id={p.dst_hash} showPrefix /> : '—' },
               {
                 k: 'Flags',
                 v: (
