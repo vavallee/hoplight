@@ -12,7 +12,7 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: hoplight
-  namespace: hoplight
+  namespace: meshcore
 type: Opaque
 stringData:
   # Generate with: head -c32 /dev/urandom | base64
@@ -25,7 +25,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: hoplight
-  namespace: hoplight
+  namespace: meshcore
 data:
   HOPLIGHT_BASE_URL: "https://hoplight.example.com"
   HOPLIGHT_RADIO_TRANSPORT: "tcp"
@@ -48,7 +48,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: hoplight-data
-  namespace: hoplight
+  namespace: meshcore
 spec:
   accessModes: [ReadWriteOnce]
   # storageClassName: <your-storage-class>   # unset uses the cluster default
@@ -60,7 +60,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: hoplight
-  namespace: hoplight
+  namespace: meshcore
   labels: {app.kubernetes.io/name: hoplight}
 spec:
   replicas: 1
@@ -81,8 +81,9 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: hoplight
-          # ":edge" tracks the main branch (development build); pin a release tag.
-          image: ghcr.io/vavallee/hoplight:v0.1.0-alpha.1
+          # ":edge" tracks the main branch (development build). To pin a release,
+          # use its image tag, which has no leading "v" (for example 0.1.0-alpha.1).
+          image: ghcr.io/vavallee/hoplight:edge
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef: {name: hoplight}
@@ -114,7 +115,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: hoplight
-  namespace: hoplight
+  namespace: meshcore
   labels: {app.kubernetes.io/name: hoplight}
 spec:
   selector: {app.kubernetes.io/name: hoplight}
@@ -126,7 +127,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: hoplight
-  namespace: hoplight
+  namespace: meshcore
 spec:
   # ingressClassName: <your-ingress-class>
   rules:

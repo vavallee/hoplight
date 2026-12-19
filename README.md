@@ -75,7 +75,7 @@ Compose prefixes the volume with the project name (by default the directory name
 
 ```sh
 docker run --rm -v <volume-name>:/data -v "$PWD/meshcore.db:/import.db:ro" \
-  ghcr.io/vavallee/hoplight:v0.1.0-alpha.1 import-remoteterm /import.db
+  ghcr.io/vavallee/hoplight:edge import-remoteterm /import.db
 docker compose start hoplight
 ```
 
