@@ -108,7 +108,7 @@ func newCommunity(raw json.RawMessage, p Policy, r Radio, version string, log *s
 	}
 	c.IATA = strings.ToUpper(strings.TrimSpace(c.IATA))
 	if !iataCode.MatchString(c.IATA) {
-		return nil, errors.New("iata must be a three-letter airport code, for example YHZ")
+		return nil, errors.New("iata must be a three-letter airport code, for example SEA")
 	}
 	if r == nil {
 		return nil, errors.New("this server has no radio to sign with")
