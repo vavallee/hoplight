@@ -35,16 +35,16 @@ describe('metrics exporter configs', () => {
 })
 
 describe('community feed', () => {
-  const feed = { ...emptyForm('community'), broker: ' wss://mqtt.example:443 ', iata: ' yhz ' }
+  const feed = { ...emptyForm('community'), broker: ' wss://mqtt.example:443 ', iata: ' sea ' }
 
   it('omits the topic root when none is set, so the server default applies', () => {
-    expect(buildConfig(feed)).toEqual({ events: ['packet.rx'], broker: 'wss://mqtt.example:443', iata: 'YHZ' })
+    expect(buildConfig(feed)).toEqual({ events: ['packet.rx'], broker: 'wss://mqtt.example:443', iata: 'SEA' })
   })
   it('sends a topic root', () => {
     expect(buildConfig({ ...feed, topic_root: ' testnet ' })).toMatchObject({ topic_root: 'testnet' })
   })
-  it.each(['YHZ', 'north-1', 'Halifax Harbour'])('accepts the region %s', (r) => expect(isValidRegion(r)).toBe(true))
-  it.each(['', '  ', 'YH+', '#', 'YHZ/ns', 'A'.repeat(33), 'YH\u0000'])('rejects the region %j', (r) => expect(isValidRegion(r)).toBe(false))
+  it.each(['SEA', 'north-1', 'Harbour Town'])('accepts the region %s', (r) => expect(isValidRegion(r)).toBe(true))
+  it.each(['', '  ', 'SE+', '#', 'SEA/ns', 'A'.repeat(33), 'SE\u0000'])('rejects the region %j', (r) => expect(isValidRegion(r)).toBe(false))
   it.each(['', 'meshcore', 'mesh/test'])('accepts the topic root %j', (r) => expect(isValidTopicRoot(r)).toBe(true))
   it.each(['/mesh', 'mesh/', 'mesh//test', 'mesh/#', 'a+b', 'a'.repeat(65)])('rejects the topic root %j', (r) => expect(isValidTopicRoot(r)).toBe(false))
 })

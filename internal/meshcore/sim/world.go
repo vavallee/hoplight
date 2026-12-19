@@ -114,12 +114,12 @@ var (
 	repeaterPlaces = []string{"Ridge", "Hilltop", "Harbour", "Water Tower", "North Ridge", "Old Mill", "Pine Hill", "Lakeside",
 		"Summit", "Clocktower", "Quarry", "Bluff", "Lighthouse", "Silo", "Overlook", "Ferry Point", "Mount Pleasant", "Grain Elevator",
 		"Radio Hill", "Belvedere"}
-	chatNames = []string{"Alice 🌲", "Bob T-Deck", "Marie", "Jean-Luc", "KD2QXR", "Sam's Heltec", "Nomad", "Priya", "Gus 🚲", "Hélène",
-		"Tomasz", "VE2MSH", "Ines", "Moe", "Kenji", "Zoë", "Rafael", "Old Fox", "Ngozi", "Pat (mobile)", "Lina", "Otto", "Mei", "Dario"}
+	chatNames = []string{"Alice 🌲", "Bob T-Deck", "Marie", "Jean-Luc", "Quentin", "Sam's Heltec", "Nomad", "Priya", "Gus 🚲", "Hélène",
+		"Tomasz", "Rosalind", "Ines", "Moe", "Kenji", "Zoë", "Rafael", "Old Fox", "Ngozi", "Pat (mobile)", "Lina", "Otto", "Mei", "Dario"}
 	roomNames   = []string{"Neighbourhood BBS", "Coffee Room", "Mesh Lounge", "Emergency Net", "Trail Reports"}
 	sensorNames = []string{"Weather Stn", "Garden Sensor", "River Gauge", "Snow Depth", "Air Quality"}
 	ownerTexts  = []string{"Maintained by the local mesh group", "Contact: mesh@example.org", "Solar powered, 6 W panel",
-		"Installed 2026, report outages on #test", "Owner: VE2MSH"}
+		"Installed 2026, report outages on #test", "Owner: Rosalind"}
 )
 
 // buildWorld generates nodes and topology deterministically from rng.

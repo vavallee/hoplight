@@ -24,9 +24,9 @@ func TestRepeaterLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	rep := "6d8f68e34e6a4fff56b0d7abfab4469efc07eba498576f38400b5397aaf7b737"
-	hemlock := "1bcece8b0d180488e2551ba9e5bdb11a48aa839831aa533fe5ac127acc033ea9"
-	if _, err := st.UpsertRadioContact(ctx, store.ContactFromRadio{PublicKey: hemlock, Name: "HEMLOCK", Type: 2}); err != nil {
+	rep := "c0ffee01aa11bb22cc33dd44ee55ff66778899aabbccddeeff00112233445566"
+	ridge := "b0b0cafe00112233445566778899aabbccddeeff00112233445566778899aabb"
+	if _, err := st.UpsertRadioContact(ctx, store.ContactFromRadio{PublicKey: ridge, Name: "Ridge", Type: 2}); err != nil {
 		t.Fatal(err)
 	}
 	since := time.Now().Add(-time.Hour).UnixMilli()
@@ -34,16 +34,16 @@ func TestRepeaterLinks(t *testing.T) {
 	snr, ago := 5.5, int64(120)
 	// Two snapshots of the same hearing collapse to one sample.
 	for range 2 {
-		if err := st.ReplaceNeighbors(ctx, rep, []store.Neighbor{{Neighbor: "1bcece8b", SNR: &snr, HeardSecsAgo: &ago}}); err != nil {
+		if err := st.ReplaceNeighbors(ctx, rep, []store.Neighbor{{Neighbor: "b0b0cafe", SNR: &snr, HeardSecsAgo: &ago}}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, tr := range []store.TraceRecord{
-		{TS: time.Now().UnixMilli(), HashSize: 4, Path: []string{"6d8f68e3"}, OK: true, SNRs: []float64{12, 11.5}},
-		{TS: time.Now().UnixMilli(), HashSize: 4, Path: []string{"6d8f68e3", "1bcece8b", "6d8f68e3"}, OK: true, SNRs: []float64{12, 10.2, -1.8, 11}},
-		{TS: time.Now().UnixMilli(), HashSize: 1, Path: []string{"6d", "1b", "6d"}, OK: true, SNRs: []float64{12, 9, -2, 11}},
-		{TS: time.Now().UnixMilli(), HashSize: 4, Path: []string{"6d8f68e3", "37cfe0ef", "6d8f68e3"}, OK: false},
-		{TS: time.Now().UnixMilli(), HashSize: 4, Path: []string{"1bcece8b"}, OK: true, SNRs: []float64{3, 4}}, // another repeater
+		{TS: time.Now().UnixMilli(), HashSize: 4, Path: []string{"c0ffee01"}, OK: true, SNRs: []float64{12, 11.5}},
+		{TS: time.Now().UnixMilli(), HashSize: 4, Path: []string{"c0ffee01", "b0b0cafe", "c0ffee01"}, OK: true, SNRs: []float64{12, 10.2, -1.8, 11}},
+		{TS: time.Now().UnixMilli(), HashSize: 1, Path: []string{"c0", "b0", "c0"}, OK: true, SNRs: []float64{12, 9, -2, 11}},
+		{TS: time.Now().UnixMilli(), HashSize: 4, Path: []string{"c0ffee01", "deadbeef", "c0ffee01"}, OK: false},
+		{TS: time.Now().UnixMilli(), HashSize: 4, Path: []string{"b0b0cafe"}, OK: true, SNRs: []float64{3, 4}}, // another repeater
 	} {
 		if _, err := st.InsertTrace(ctx, &tr); err != nil {
 			t.Fatal(err)
@@ -56,10 +56,10 @@ func TestRepeaterLinks(t *testing.T) {
 	if len(got) != 5 {
 		t.Fatalf("got %d samples, want 5: %+v", len(got), got)
 	}
-	// Every form of HEMLOCK's hash resolves to its full key; the unknown
+	// Every form of Ridge's hash resolves to its full key; the unknown
 	// neighbour keeps its prefix.
 	for _, i := range []int{0, 2, 3} {
-		if got[i].Peer != hemlock {
+		if got[i].Peer != ridge {
 			t.Errorf("sample %d peer %q, want the full key", i, got[i].Peer)
 		}
 	}
@@ -74,7 +74,7 @@ func TestRepeaterLinks(t *testing.T) {
 	if b := got[2]; *b.TX != 10.2 || *b.RX != -1.8 {
 		t.Errorf("neighbour trace sample %+v", b)
 	}
-	if f := got[3]; f.Peer != "37cfe0ef" || f.OK || f.TX != nil {
+	if f := got[3]; f.Peer != "deadbeef" || f.OK || f.TX != nil {
 		t.Errorf("failed trace sample %+v", f)
 	}
 }

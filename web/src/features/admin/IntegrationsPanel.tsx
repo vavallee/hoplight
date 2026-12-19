@@ -402,10 +402,10 @@ function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; 
         {feed && (
           <>
             <Field label="Broker" hint="wss://host:port, as your community publishes it.">
-              {(id, d) => <Input id={id} aria-describedby={d} placeholder="wss://mqtt1.meshcore.ca:443" value={f.broker} onChange={(e) => set({ broker: e.target.value })} />}
+              {(id, d) => <Input id={id} aria-describedby={d} placeholder="wss://mqtt.example.org:443" value={f.broker} onChange={(e) => set({ broker: e.target.value })} />}
             </Field>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Region" hint="Usually a three-letter airport code, for example YHZ. No # + or /.">
+              <Field label="Region" hint="Usually a three-letter airport code, for example SEA. No # + or /.">
                 {(id, d) => <Input id={id} aria-describedby={d} maxLength={MAX_REGION} pattern="[^#+/]+" className="uppercase" value={f.iata} onChange={(e) => set({ iata: e.target.value })} />}
               </Field>
               <Field label="Topic root" hint="Default: meshcore. Levels are separated by /, with no # or +.">

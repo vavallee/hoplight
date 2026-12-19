@@ -69,7 +69,7 @@ type CommunityConfig struct {
 	Common
 	Broker string `json:"broker"` // wss://host:443
 	// IATA names the region the radio is in, usually an airport code such as
-	// YHZ. Any text that is a valid topic level is accepted, upper-cased.
+	// SEA. Any text that is a valid topic level is accepted, upper-cased.
 	IATA string `json:"iata"`
 	// TopicRoot is the topic every message is published under; default
 	// "meshcore". It may hold "/" to nest levels.
@@ -116,7 +116,7 @@ func newCommunity(raw json.RawMessage, p Policy, r Radio, version string, log *s
 	}
 	c.IATA = strings.ToUpper(strings.TrimSpace(c.IATA))
 	if len(c.IATA) > maxRegionLen || !validTopicLevel(c.IATA) {
-		return nil, fmt.Errorf("iata must be a region name of up to %d characters without # + / or control characters, for example YHZ", maxRegionLen)
+		return nil, fmt.Errorf("iata must be a region name of up to %d characters without # + / or control characters, for example SEA", maxRegionLen)
 	}
 	c.TopicRoot = strings.TrimSpace(c.TopicRoot)
 	if c.TopicRoot == "" {

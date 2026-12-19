@@ -1,0 +1,14 @@
+title = "HopLight"
+
+[extend]
+useDefault = true
+
+# Placeholder credentials that appear in tests and the demo setup.
+[allowlist]
+description = "documented test and demo placeholders"
+regexes = [
+  '''hunter2''',
+  '''s3cret''',
+  '''correct-horse-battery''',
+  '''hoplight-demo-admin''',
+]
