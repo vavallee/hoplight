@@ -6,6 +6,7 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Added
 
+- Release pipeline: a `v*` tag publishes a GitHub release with binaries for Linux (amd64, arm64, armv7), macOS (amd64, arm64) and Windows (amd64), checksums and notes from this changelog; versions with a hyphen (`-alpha.1`) are prereleases, and their container image no longer takes the `latest` or `major.minor` tags. CI smoke-tests the amd64 and arm64 images, uploads coverage to Codecov, and runs CodeQL and dependency review.
 - Live packet animation on the map and topology graph, with a one-hour replay.
 - Messages show every heard copy with its relays and signal; reply, conversation search, resend and copy.
 - Network health page: repeater activity, last-hop signal and node clock error.
