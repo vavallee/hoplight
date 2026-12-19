@@ -51,11 +51,18 @@ export interface User {
   last_login_at: number // s
 }
 
+/** Raster basemap: a tile URL template and its (HTML) attribution. */
+export interface MapSettings {
+  tile_url: string
+  attribution: string
+}
+
 export interface Me {
   user: User
   via: 'session' | 'token' | 'proxy'
   permissions: Permission[]
   csrf_token?: string
+  map: MapSettings
 }
 
 export interface ApiToken {

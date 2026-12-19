@@ -128,7 +128,8 @@ Open a [private security advisory](https://github.com/vavallee/hoplight/security
 
 ## Third-party requests from the browser
 
-The Map page loads tiles from `tile.openstreetmap.org`. Those requests carry the
+The Map page loads tiles from `tile.openstreetmap.org`, or from the server named in
+`HOPLIGHT_MAP_TILE_URL`. Those requests carry the
 browser's IP address, the HopLight origin (scheme and host, never the path) as
 `Referer`, and the tile coordinates, which reveal the area being viewed. No other
 page contacts a third party.

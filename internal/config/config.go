@@ -45,6 +45,7 @@ type Config struct {
 
 	Radio RadioConfig
 	Auth  AuthConfig
+	Map   MapConfig
 
 	TrustedProxies []netip.Prefix
 
@@ -65,6 +66,23 @@ type Config struct {
 	EgressAllow []netip.Prefix
 	// SimSeed seeds the simulated radio (transport "sim").
 	SimSeed uint64
+}
+
+// MapConfig describes the raster basemap the UI draws.
+type MapConfig struct {
+	// TileURL is a template containing {z}, {x} and {y}.
+	TileURL     string
+	Attribution string
+}
+
+// TileOrigin returns scheme://host of the tile server, the one third-party
+// origin the Content-Security-Policy admits.
+func (m MapConfig) TileOrigin() string {
+	u, err := url.Parse(m.TileURL)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 // RadioConfig describes how to reach the companion radio.
@@ -231,6 +249,14 @@ func Load() (*Config, error) {
 		errs = append(errs, fmt.Errorf("HOPLIGHT_RADIO_TRANSPORT must be tcp, serial, sim or none, got %q", c.Radio.Transport))
 	}
 
+	c.Map = MapConfig{
+		TileURL:     get("MAP_TILE_URL", defaultTileURL),
+		Attribution: get("MAP_ATTRIBUTION", defaultAttribution),
+	}
+	if err := validateTileURL(c.Map.TileURL); err != nil {
+		errs = append(errs, fmt.Errorf("HOPLIGHT_MAP_TILE_URL: %w", err))
+	}
+
 	a := AuthConfig{
 		Mode:                   AuthMode(strings.ToLower(get("AUTH_MODE", "local"))),
 		OIDCIssuer:             get("OIDC_ISSUER", ""),
@@ -293,6 +319,24 @@ func Load() (*Config, error) {
 		return nil, errors.Join(errs...)
 	}
 	return c, nil
+}
+
+const (
+	defaultTileURL     = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+	defaultAttribution = `© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors`
+)
+
+func validateTileURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("must be an absolute http(s) URL, got %q", raw)
+	}
+	for _, placeholder := range []string{"{z}", "{x}", "{y}"} {
+		if !strings.Contains(raw, placeholder) {
+			return fmt.Errorf("must contain %s, got %q", placeholder, raw)
+		}
+	}
+	return nil
 }
 
 func validRole(r string) bool { return r == "admin" || r == "operator" || r == "viewer" }

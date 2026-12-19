@@ -19,6 +19,8 @@ HopLight reads its configuration from environment variables only. Any variable c
 | `HOPLIGHT_CONTACT_RETENTION` | `0` | Remove contacts not heard for this long that are not favourites, blocked, annotated, on the radio, in a direct conversation or holding a saved password; `0` keeps them all |
 | `HOPLIGHT_TX_MIN_SPACING` | `30s` | Minimum gap between transmissions in diagnostic runs |
 | `HOPLIGHT_EGRESS_ALLOW` | *(empty)* | Private CIDRs that integrations may connect to |
+| `HOPLIGHT_MAP_TILE_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Raster tile template for the map. An http(s) URL containing `{z}`, `{x}` and `{y}`. Its scheme and host become the only third-party origin the Content-Security-Policy allows. A key in the URL is visible to signed-in users. |
+| `HOPLIGHT_MAP_ATTRIBUTION` | OpenStreetMap contributors | Credit shown on the map. Rendered as HTML, so only set it to text you trust. |
 
 ## Radio
 
