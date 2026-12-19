@@ -254,13 +254,40 @@ func TestCommunityFeedTestPublishesNothing(t *testing.T) {
 	}
 }
 
+func TestCommunityTopic(t *testing.T) {
+	r := newFakeRadio(t)
+	for name, tc := range map[string]struct{ cfg, want string }{
+		"default root":    {`{"broker":"wss://mqtt.example:443","iata":"yhz"}`, "meshcore/YHZ/K/packets"},
+		"any region name": {`{"broker":"wss://mqtt.example:443","iata":"north-1"}`, "meshcore/NORTH-1/K/packets"},
+		"custom root":     {`{"broker":"wss://mqtt.example:443","iata":"YHZ","topic_root":"testnet"}`, "testnet/YHZ/K/packets"},
+		"nested root":     {`{"broker":"wss://mqtt.example:443","iata":"YHZ","topic_root":" mesh/test "}`, "mesh/test/YHZ/K/packets"},
+	} {
+		s, err := newCommunity([]byte(tc.cfg), Policy{}, r, "v", slog.Default())
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := s.topic("K", "packets"); got != tc.want {
+			t.Errorf("%s: topic %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
 func TestCommunityConfig(t *testing.T) {
 	r := newFakeRadio(t)
 	for name, cfg := range map[string]string{
-		"plain websocket":  `{"broker":"ws://mqtt.example:443","iata":"YHZ"}`,
-		"no region":        `{"broker":"wss://mqtt.example:443"}`,
-		"bad region":       `{"broker":"wss://mqtt.example:443","iata":"HALIFAX"}`,
-		"unknown settings": `{"broker":"wss://mqtt.example:443","iata":"YHZ","password":"x"}`,
+		"plain websocket":   `{"broker":"ws://mqtt.example:443","iata":"YHZ"}`,
+		"no region":         `{"broker":"wss://mqtt.example:443"}`,
+		"wildcard region":   `{"broker":"wss://mqtt.example:443","iata":"YH+"}`,
+		"multi-level":       `{"broker":"wss://mqtt.example:443","iata":"#"}`,
+		"region separator":  `{"broker":"wss://mqtt.example:443","iata":"YHZ/ns"}`,
+		"control in region": "{\"broker\":\"wss://mqtt.example:443\",\"iata\":\"YH\\u0000\"}",
+		"long region":       `{"broker":"wss://mqtt.example:443","iata":"` + strings.Repeat("A", 33) + `"}`,
+		"wildcard root":     `{"broker":"wss://mqtt.example:443","iata":"YHZ","topic_root":"mesh/#"}`,
+		"plus in root":      `{"broker":"wss://mqtt.example:443","iata":"YHZ","topic_root":"a+b"}`,
+		"leading slash":     `{"broker":"wss://mqtt.example:443","iata":"YHZ","topic_root":"/mesh"}`,
+		"empty segment":     `{"broker":"wss://mqtt.example:443","iata":"YHZ","topic_root":"mesh//test"}`,
+		"long root":         `{"broker":"wss://mqtt.example:443","iata":"YHZ","topic_root":"` + strings.Repeat("a", 65) + `"}`,
+		"unknown settings":  `{"broker":"wss://mqtt.example:443","iata":"YHZ","password":"x"}`,
 	} {
 		if _, err := newCommunity([]byte(cfg), Policy{}, r, "v", slog.Default()); err == nil {
 			t.Errorf("%s accepted", name)

@@ -79,10 +79,11 @@ hoplight add-integration community "MeshCore Canada" \
 | Setting | Meaning |
 |---|---|
 | `broker` | `wss://host:port`; TLS only |
-| `iata` | three-letter airport code of your region, as the broker's community uses it |
+| `iata` | your region, as the broker's community names it, usually a three-letter airport code. Up to 32 characters, upper-cased, with no `#`, `+`, `/` or control characters |
+| `topic_root` | topic every message is published under; default `meshcore`. Up to 64 characters; `/` separates non-empty levels (`mesh/test`); no `#` or `+` |
 | `audience` | broker name written into the login token; default: the broker host |
 
-Published to the broker, under `meshcore/<iata>/<radio public key>/`:
+Published to the broker, under `<topic_root>/<iata>/<radio public key>/` (by default `meshcore/<iata>/...`):
 
 - `packets`: every received packet as it was on air, with SNR, RSSI and time. Encrypted payloads stay encrypted.
 - `status` (retained): radio name, public key, board model, firmware version, radio settings, battery, noise floor and airtime.

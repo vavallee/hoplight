@@ -8,6 +8,7 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 - `HOPLIGHT_MAP_TILE_URL` and `HOPLIGHT_MAP_ATTRIBUTION` choose the map tile server; the Content-Security-Policy follows the configured host. The default is unchanged.
 - `HOPLIGHT_MAX_HOP_KM` (200) and `HOPLIGHT_MAX_COVERAGE_KM` (1000) replace the fixed distance limits used to resolve path hashes and to drop bad positions from the Antenna view.
+- The community feed takes a `topic_root` (default `meshcore`) and accepts any region name that is a valid MQTT topic level, not only a three-letter airport code.
 - Live packet animation on the map and topology graph, with a one-hour replay.
 - Messages show every heard copy with its relays and signal; reply, conversation search, resend and copy.
 - Network health page: repeater activity, last-hop signal and node clock error.

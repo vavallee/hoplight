@@ -27,11 +27,11 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/gorilla/websocket"
@@ -57,15 +57,23 @@ const (
 	retryMax        = 5 * time.Minute
 )
 
-var iataCode = regexp.MustCompile(`^[A-Z]{3}$`)
+const (
+	defaultTopicRoot = "meshcore"
+	maxRegionLen     = 32
+	maxTopicRootLen  = 64
+)
 
 // CommunityConfig publishes received packets to
-// meshcore/<IATA>/<radio public key>/packets on a community broker.
+// <topic root>/<region>/<radio public key>/packets on a community broker.
 type CommunityConfig struct {
 	Common
 	Broker string `json:"broker"` // wss://host:443
-	// IATA is the airport code of the region the radio is in.
+	// IATA names the region the radio is in, usually an airport code such as
+	// YHZ. Any text that is a valid topic level is accepted, upper-cased.
 	IATA string `json:"iata"`
+	// TopicRoot is the topic every message is published under; default
+	// "meshcore". It may hold "/" to nest levels.
+	TopicRoot string `json:"topic_root,omitempty"`
 	// Audience names the broker in the signed token; default: the broker host.
 	Audience string `json:"audience,omitempty"`
 }
@@ -107,8 +115,15 @@ func newCommunity(raw json.RawMessage, p Policy, r Radio, version string, log *s
 		return nil, err
 	}
 	c.IATA = strings.ToUpper(strings.TrimSpace(c.IATA))
-	if !iataCode.MatchString(c.IATA) {
-		return nil, errors.New("iata must be a three-letter airport code, for example YHZ")
+	if len(c.IATA) > maxRegionLen || !validTopicLevel(c.IATA) {
+		return nil, fmt.Errorf("iata must be a region name of up to %d characters without # + / or control characters, for example YHZ", maxRegionLen)
+	}
+	c.TopicRoot = strings.TrimSpace(c.TopicRoot)
+	if c.TopicRoot == "" {
+		c.TopicRoot = defaultTopicRoot
+	}
+	if !validTopicRoot(c.TopicRoot) {
+		return nil, fmt.Errorf("topic_root must be up to %d characters of non-empty levels separated by /, without # + or control characters", maxTopicRootLen)
 	}
 	if r == nil {
 		return nil, errors.New("this server has no radio to sign with")
@@ -124,11 +139,31 @@ func newCommunity(raw json.RawMessage, p Policy, r Radio, version string, log *s
 	}, nil
 }
 
+// validTopicLevel reports whether s is one level of a topic to publish to: not
+// empty, with no wildcard, separator or control character.
+func validTopicLevel(s string) bool {
+	return s != "" && !strings.ContainsFunc(s, func(r rune) bool {
+		return r == '#' || r == '+' || r == '/' || unicode.IsControl(r)
+	})
+}
+
+func validTopicRoot(root string) bool {
+	if len(root) > maxTopicRootLen {
+		return false
+	}
+	for _, level := range strings.Split(root, "/") {
+		if !validTopicLevel(level) {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *communitySink) common() Common { return s.cfg.Common }
 func (s *communitySink) host() string   { return s.u.Hostname() }
 
 func (s *communitySink) topic(pubkey, leaf string) string {
-	return "meshcore/" + s.cfg.IATA + "/" + pubkey + "/" + leaf
+	return s.cfg.TopicRoot + "/" + s.cfg.IATA + "/" + pubkey + "/" + leaf
 }
 
 var errRadioNotReady = errors.New("waiting for the radio to connect")

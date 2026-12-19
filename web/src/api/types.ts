@@ -774,6 +774,7 @@ export interface MQTTConfig extends IntegrationCommon {
 export interface CommunityConfig extends IntegrationCommon {
   broker: string
   iata: string
+  topic_root?: string
   audience?: string
 }
 

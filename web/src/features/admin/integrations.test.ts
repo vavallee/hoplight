@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { REDACTED } from '../../api/types'
-import { buildConfig, emptyForm, secretToSend } from './IntegrationsPanel'
+import { buildConfig, emptyForm, isValidRegion, isValidTopicRoot, secretToSend } from './IntegrationsPanel'
 
 describe('integration secret handling', () => {
   it('sends the redaction placeholder back to keep a stored secret', () => {
@@ -32,4 +32,19 @@ describe('metrics exporter configs', () => {
     const f = { ...emptyForm('postgres'), host: 'db', port: '5433', database: 'm', username: 'u', secret: 'pw', measurements: ['radio'] }
     expect(buildConfig(f)).toEqual({ measurements: ['radio'], host: 'db', port: 5433, database: 'm', user: 'u', password: 'pw', sslmode: 'require' })
   })
+})
+
+describe('community feed', () => {
+  const feed = { ...emptyForm('community'), broker: ' wss://mqtt.example:443 ', iata: ' yhz ' }
+
+  it('omits the topic root when none is set, so the server default applies', () => {
+    expect(buildConfig(feed)).toEqual({ events: ['packet.rx'], broker: 'wss://mqtt.example:443', iata: 'YHZ' })
+  })
+  it('sends a topic root', () => {
+    expect(buildConfig({ ...feed, topic_root: ' testnet ' })).toMatchObject({ topic_root: 'testnet' })
+  })
+  it.each(['YHZ', 'north-1', 'Halifax Harbour'])('accepts the region %s', (r) => expect(isValidRegion(r)).toBe(true))
+  it.each(['', '  ', 'YH+', '#', 'YHZ/ns', 'A'.repeat(33), 'YH\u0000'])('rejects the region %j', (r) => expect(isValidRegion(r)).toBe(false))
+  it.each(['', 'meshcore', 'mesh/test'])('accepts the topic root %j', (r) => expect(isValidTopicRoot(r)).toBe(true))
+  it.each(['/mesh', 'mesh/', 'mesh//test', 'mesh/#', 'a+b', 'a'.repeat(65)])('rejects the topic root %j', (r) => expect(isValidTopicRoot(r)).toBe(false))
 })
