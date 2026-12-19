@@ -225,10 +225,11 @@ func TestPointWorkerKeepsPointsWhileDown(t *testing.T) {
 		w.pts <- testPoint() // a full batch is written at once, and fails
 	}
 	waitFor(t, func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.hits == 1 })
-	got, _ := st.IntegrationByID(context.Background(), in.ID)
-	if got.LastError != "down" {
-		t.Fatalf("last error %q", got.LastError)
-	}
+	// The sink counts the attempt before the worker records its error.
+	waitFor(t, func() bool {
+		got, err := st.IntegrationByID(context.Background(), in.ID)
+		return err == nil && got.LastError == "down"
+	})
 	f.mu.Lock()
 	f.ok = true
 	f.mu.Unlock()
