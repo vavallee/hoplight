@@ -119,21 +119,21 @@ func TestOutAndBackTraceNamesTargetAndSender(t *testing.T) {
 func TestNeighbourPointsStampedWhenHeard(t *testing.T) {
 	snr, ago, stale, bogus := 5.25, int64(90), int64(31*24*3600), int64(-1)
 	ts := time.Date(2026, 12, 19, 4, 30, 40, 0, time.UTC)
-	d := map[string]any{"public_key": "6d8f68e34e6a4fff", "neighbours": []store.Neighbor{
-		{Neighbor: "f119eb34aaaaaaaaaaaa", SNR: &snr, HeardSecsAgo: &ago},
+	d := map[string]any{"public_key": "c0ffee0123456789", "neighbours": []store.Neighbor{
+		{Neighbor: "b0b0cafe11112222aaaa", SNR: &snr, HeardSecsAgo: &ago},
 		{Neighbor: "bb", SNR: &snr, HeardSecsAgo: &stale},
 		{Neighbor: "cc", SNR: &snr, HeardSecsAgo: &bogus},
 		{Neighbor: "dd", HeardSecsAgo: &ago},
 	}}
 	name := func(_ context.Context, k string) string {
-		return map[string]string{"6d8f68e34e6a4fff": "BRUNEL", "f119eb34aaaaaaaaaaaa": "Beverbank"}[k]
+		return map[string]string{"c0ffee0123456789": "Hilltop", "b0b0cafe11112222aaaa": "Ridge"}[k]
 	}
 	pts := FromEvent(context.Background(), events.Event{Type: events.NeighboursResult, TS: ts, Data: d}, name)
 	if len(pts) != 1 {
 		t.Fatalf("points: %+v", pts)
 	}
 	p := pts[0]
-	want := map[string]string{"node": "6d8f68e34e6a", "name": "BRUNEL", "neighbour": "f119eb34aaaa", "neighbour_name": "Beverbank"}
+	want := map[string]string{"node": "c0ffee012345", "name": "Hilltop", "neighbour": "b0b0cafe1111", "neighbour_name": "Ridge"}
 	for k, v := range want {
 		if p.Tags[k] != v {
 			t.Errorf("tag %s = %q, want %q", k, p.Tags[k], v)
