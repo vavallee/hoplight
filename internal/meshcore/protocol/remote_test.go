@@ -128,20 +128,20 @@ func TestParseLPP(t *testing.T) {
 }
 
 func TestParseLPPStopsOnUnknownOrTruncatedRecords(t *testing.T) {
-	if got := ParseLPP([]byte{1, 103, 0, 1, 2, 250, 1, 1, 103, 0, 1}); len(got) != 1 {
+	if got := ParseLPP(raw(1, 103, 0, 1, 2, 250, 1, 1, 103, 0, 1)); len(got) != 1 {
 		t.Errorf("unknown type must end parsing: %+v", got)
 	}
-	if got := ParseLPP([]byte{1, 103, 0}); len(got) != 0 {
+	if got := ParseLPP(raw(1, 103, 0)); len(got) != 0 {
 		t.Errorf("truncated record: %+v", got)
 	}
-	if got := ParseLPP([]byte{1, 136, 1, 2, 3}); len(got) != 0 {
+	if got := ParseLPP(raw(1, 136, 1, 2, 3)); len(got) != 0 {
 		t.Errorf("truncated gps: %+v", got)
 	}
-	acc := ParseLPP([]byte{4, 113, 0x03, 0xE8, 0xFC, 0x18, 0, 0})
+	acc := ParseLPP(raw(4, 113, 0x03, 0xE8, 0xFC, 0x18, 0, 0))
 	if len(acc) != 1 || acc[0].Value.(map[string]float64)["x"] != 1 || acc[0].Value.(map[string]float64)["y"] != -1 {
 		t.Errorf("accelerometer: %+v", acc)
 	}
-	if rgb := ParseLPP([]byte{5, 135, 1, 2, 3}); len(rgb) != 1 || rgb[0].Value.(map[string]int)["b"] != 3 {
+	if rgb := ParseLPP(raw(5, 135, 1, 2, 3)); len(rgb) != 1 || rgb[0].Value.(map[string]int)["b"] != 3 {
 		t.Errorf("colour: %+v", rgb)
 	}
 }

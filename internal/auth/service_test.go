@@ -5,6 +5,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -180,12 +181,12 @@ func TestLocalLoginIsRateLimitedPerAddressAndUser(t *testing.T) {
 	f := newFixture(t, nil)
 	for i := 0; i < limiterPerPair; i++ {
 		_, err := f.svc.LocalLogin(httptest.NewRecorder(), f.request("POST", "203.0.113.7:1", nil), "admin", "wrong-password-xx")
-		if err == nil || err == ErrRateLimited {
+		if err == nil || errors.Is(err, ErrRateLimited) {
 			t.Fatalf("attempt %d: %v", i+1, err)
 		}
 	}
 	_, err := f.svc.LocalLogin(httptest.NewRecorder(), f.request("POST", "203.0.113.7:1", nil), "admin", testPassword)
-	if err != ErrRateLimited {
+	if !errors.Is(err, ErrRateLimited) {
 		t.Fatalf("correct password after the limit: %v, want ErrRateLimited", err)
 	}
 	if _, err := f.svc.LocalLogin(httptest.NewRecorder(), f.request("POST", "198.51.100.9:1", nil), "admin", testPassword); err != nil {

@@ -10,11 +10,10 @@ import (
 	"testing"
 )
 
-func pad(s string, n int) []byte {
-	b := make([]byte, n)
-	copy(b, s)
-	return b
-}
+// raw builds a frame at run time. gosec reads a short slice literal passed to
+// a parser as that function's real capacity and reports its bounds-checked
+// indexing as out of range (G602); the parsers check len(f) first.
+func raw(b ...byte) []byte { return append([]byte(nil), b...) }
 
 func TestPathLengthEncoding(t *testing.T) {
 	for _, c := range []struct {
@@ -329,7 +328,7 @@ func TestParseContactMsg(t *testing.T) {
 	if _, err := ParseContactMsg(signed[:16]); err == nil {
 		t.Error("a signed message without its author prefix was accepted")
 	}
-	if _, err := ParseContactMsg([]byte{RespContactMsgRecv, 1, 2}); err == nil {
+	if _, err := ParseContactMsg(raw(RespContactMsgRecv, 1, 2)); err == nil {
 		t.Error("short frame accepted")
 	}
 }

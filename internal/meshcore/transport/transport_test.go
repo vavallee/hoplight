@@ -6,6 +6,7 @@ package transport
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"strings"
@@ -38,7 +39,7 @@ func TestReadFrame(t *testing.T) {
 			t.Fatalf("got %v, %v; want %v", got, err, want)
 		}
 	}
-	if _, err := c.ReadFrame(); err != io.EOF {
+	if _, err := c.ReadFrame(); !errors.Is(err, io.EOF) {
 		t.Fatalf("at end of stream: %v", err)
 	}
 }
@@ -100,7 +101,7 @@ func TestWriteFrameRejectsEmptyAndOversizeFrames(t *testing.T) {
 	if err := c.WriteFrame(nil); err == nil {
 		t.Error("empty frame accepted")
 	}
-	if err := c.WriteFrame(make([]byte, MaxFrame+1)); err != ErrFrameTooLarge {
+	if err := c.WriteFrame(make([]byte, MaxFrame+1)); !errors.Is(err, ErrFrameTooLarge) {
 		t.Errorf("oversize frame: %v", err)
 	}
 	if d.Len() != 0 {
