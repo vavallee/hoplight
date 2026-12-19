@@ -16,6 +16,8 @@
   <a href="https://github.com/vavallee/hoplight/blob/main/LICENSE"><img src="https://img.shields.io/github/license/vavallee/hoplight" alt="License: GPL v3" /></a>
 </p>
 
+> **Alpha.** The first release is [0.1.0-alpha.1](https://github.com/vavallee/hoplight/releases/tag/v0.1.0-alpha.1). Expect rough edges and breaking changes between alphas, and back up the `/data` volume before you upgrade. Images are published for amd64 and arm64, and the release has binaries for Linux (amd64, arm64, armv7), macOS and Windows.
+
 ---
 
 <p align="center">
@@ -29,6 +31,7 @@ A mesh that mostly works is hard to debug: a message fails and you cannot tell w
 - **See where packets go.** Packets move along their relay path on a live map and a topology graph, and you can replay the last hour. Hops that had to be guessed are drawn dashed.
 - **Read a message's route in the chat.** Every copy your radio heard, with its relays and signal.
 - **Test a link instead of guessing.** Traces with per-hop signal-to-noise ratio (SNR), path discovery in both directions, zero-hop neighbour discovery, repeated traces and a guided repeater link test.
+- **Manage repeaters in one place.** A Repeater management section holds every repeater: login, status, neighbours, access list, link tests and a performance panel with headline figures, a neighbour links table and interactive charts. Each figure is compared with the period before, so you can tell whether a change, such as a new antenna position, helped.
 - **Watch the mesh's health.** How often each repeater relays, how well you hear it directly, and which nodes have wrong clocks.
 - **See what your radio hears.** When each copy of a message arrived and by which relays, how far you hear in each direction, links that are weaker one way than the other, and repeaters that share a path hash.
 - **Share it safely.** Single sign-on through OpenID Connect (OIDC), roles, an audit log, scoped API tokens, and stored secrets encrypted at rest.
@@ -36,6 +39,14 @@ A mesh that mostly works is hard to debug: a message fails and you cannot tell w
 
 <p align="center">
   <img src="docs/screenshots/messages.png" alt="A channel conversation with one message's relay path expanded" width="1200">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/repeater.png" alt="A repeater's performance panel: headline figures against the previous period and a neighbour links table with the signal in each direction" width="1200">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/repeater-charts.png" alt="Linked repeater charts with one crosshair: noise floor, receive error share, signal and traffic" width="1200">
 </p>
 
 ## Quick start
@@ -103,7 +114,7 @@ Two good projects sit next to this one. The table summarises what each says abou
 - Decrypting stored packets after you add a channel.
 - Browser push notifications: use [Apprise](https://github.com/caronc/apprise) meanwhile.
 - Regions and transport codes.
-- Scheduled telemetry polling and periodic adverts.
+- Periodic adverts.
 - Installing as a phone app, or serving under a sub-path.
 
 The full comparison with RemoteTerm is in [docs/parity.md](docs/parity.md).
@@ -142,7 +153,24 @@ The full comparison with RemoteTerm is in [docs/parity.md](docs/parity.md).
 - Direct and channel messaging with delivery tracking, every heard copy and its path, reply, search and resend.
 - Contacts and channels.
 - Repeater and room server administration: login, status, telemetry, neighbours, access list, owner info, remote command line.
+- A Repeater management section in the navigation: all repeaters, a direct entry for each favourite or saved repeater, Health and Diagnostics.
+- Repeater performance on each repeater's Manage tab: noise floor, flood packets heard, receive error share, neighbour SNR, trace replies, airtime, battery, uptime and reboots, each against the period before. A neighbour links table shows trace replies and median SNR in each direction, with the change.
+- Charts from six hours to all history, from every reply to daily points. Drag across a chart to zoom all of them, hover for one crosshair across every chart, click a legend entry to hide a series, with reboots marked and a table view of each chart.
+- Auto refresh on a repeater's Manage tab, which can also ask the repeater for status at intervals of five minutes or more.
 - Full companion radio configuration.
+
+</details>
+
+<details>
+<summary><strong>Make it yours</strong></summary>
+
+- Map tiles: point `HOPLIGHT_MAP_TILE_URL` at any tile server; the Content-Security-Policy follows the host.
+- Community feed: choose the topic root and use any region name that is a valid MQTT topic level.
+- Distance limits for resolving path hashes and dropping bad positions are settings, not constants.
+- Radio presets for the regions in the MeshCore app's suggested settings.
+- Metric or imperial units, kept per browser.
+
+Every setting is in [docs/configuration.md](docs/configuration.md).
 
 </details>
 
@@ -153,7 +181,7 @@ The full comparison with RemoteTerm is in [docs/parity.md](docs/parity.md).
 - Role-based permissions, audit log, stored secrets encrypted at rest.
 - Everything the interface does goes through a versioned REST API (`/api/v1`, OpenAPI at `/api/v1/openapi.yaml`) plus a WebSocket event stream.
 - Signed webhooks, Apprise, MQTT and Prometheus metrics.
-- Metrics export to InfluxDB (1, 2 or 3) and PostgreSQL or TimescaleDB: your radio, every packet, messages, traces, and repeater status and telemetry, optionally polled on a schedule.
+- Metrics export to InfluxDB (1, 2 or 3) and PostgreSQL or TimescaleDB: your radio, every packet, messages, traces (tagged with path and target), the SNR each favourite repeater reports for each neighbour, and repeater status and telemetry, optionally polled on a schedule.
 - Community packet feed: act as a MeshCore observer for CoreScope, LetsMesh and similar sites, with the login signed on the radio.
 - No code execution inside the app.
 
@@ -171,7 +199,7 @@ The full comparison with RemoteTerm is in [docs/parity.md](docs/parity.md).
   <img src="docs/screenshots/mobile-health.png" alt="Network health on a phone" width="250">
 </p>
 
-<sub>All screenshots show the built-in simulator.</sub>
+<sub>All screenshots show the built-in simulator, with 14 days of generated repeater history on the performance panel.</sub>
 
 ## Documentation
 
