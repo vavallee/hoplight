@@ -10,6 +10,7 @@ import (
 	"github.com/vavallee/hoplight/internal/events"
 	"github.com/vavallee/hoplight/internal/meshcore/protocol"
 	"github.com/vavallee/hoplight/internal/meshcore/sim"
+	"github.com/vavallee/hoplight/internal/store"
 )
 
 func TestPollAsksOnlyFavouriteRepeaters(t *testing.T) {
@@ -27,7 +28,10 @@ func TestPollAsksOnlyFavouriteRepeaters(t *testing.T) {
 	}
 	sub := f.svc.bus.Subscribe(64, func(e events.Event) bool { return e.Type == events.StatusResult })
 	defer sub.Close()
-	f.svc.pollRound(Patient(f.ctx))
+	nsub := f.svc.bus.Subscribe(64, func(e events.Event) bool { return e.Type == events.NeighboursResult })
+	defer nsub.Close()
+	last := map[string]time.Time{}
+	f.svc.pollRound(Patient(f.ctx), last)
 	got := map[string]bool{}
 	timeout := time.After(10 * time.Second)
 	for len(got) == 0 {
@@ -44,5 +48,21 @@ func TestPollAsksOnlyFavouriteRepeaters(t *testing.T) {
 	pts, err := f.st.TelemetryHistory(f.ctx, key, "status", 0, 10)
 	if err != nil || len(pts) == 0 {
 		t.Fatalf("status not stored: %v %d", err, len(pts))
+	}
+	select {
+	case e := <-nsub.C:
+		d := e.Data.(map[string]any)
+		if d["public_key"] != key || len(d["neighbours"].([]store.Neighbor)) == 0 {
+			t.Fatalf("neighbours event: %+v", d)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("no neighbours result")
+	}
+	// A second round within the hour asks for status again but not neighbours.
+	f.svc.pollRound(Patient(f.ctx), last)
+	select {
+	case e := <-nsub.C:
+		t.Fatalf("neighbours fetched again within the hour: %+v", e.Data)
+	case <-time.After(500 * time.Millisecond):
 	}
 }

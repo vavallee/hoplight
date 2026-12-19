@@ -31,6 +31,7 @@ const (
 	RepeaterCLIReply = "repeater.cli"
 	DiagRunUpdated   = "diag.run"
 	DiscoverResponse = "discover.response"
+	NeighboursResult = "neighbours.result" // a repeater's neighbour table was fetched
 	LogLine          = "log"
 )
 

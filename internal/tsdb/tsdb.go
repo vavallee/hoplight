@@ -24,20 +24,21 @@ import (
 
 // Measurements, without the "hoplight_" prefix InfluxDB adds.
 const (
-	MRadio          = "radio"           // companion radio stats sample
-	MRadioState     = "radio_state"     // companion connection state
-	MPacket         = "packet"          // every packet heard
-	MMessage        = "message"         // every stored message
-	MDMDelivery     = "dm_delivery"     // final state of an outgoing direct message
-	MTrace          = "trace"           // trace outcome
-	MTraceHop       = "trace_hop"       // per-hop SNR of a trace
-	MRepeaterStatus = "repeater_status" // status reported by a repeater or room server
-	MTelemetry      = "telemetry"       // Cayenne LPP value reported by a node
-	MNodesHeard     = "nodes_heard"     // nodes heard within a window, by type
+	MRadio          = "radio"              // companion radio stats sample
+	MRadioState     = "radio_state"        // companion connection state
+	MPacket         = "packet"             // every packet heard
+	MMessage        = "message"            // every stored message
+	MDMDelivery     = "dm_delivery"        // final state of an outgoing direct message
+	MTrace          = "trace"              // trace outcome
+	MTraceHop       = "trace_hop"          // per-hop SNR of a trace
+	MRepeaterStatus = "repeater_status"    // status reported by a repeater or room server
+	MTelemetry      = "telemetry"          // Cayenne LPP value reported by a node
+	MNodesHeard     = "nodes_heard"        // nodes heard within a window, by type
+	MNeighbour      = "repeater_neighbour" // a repeater's last reading of one neighbour
 )
 
 // Measurements lists every measurement, for configuration checks.
-var Measurements = []string{MRadio, MRadioState, MPacket, MMessage, MDMDelivery, MTrace, MTraceHop, MRepeaterStatus, MTelemetry, MNodesHeard}
+var Measurements = []string{MRadio, MRadioState, MPacket, MMessage, MDMDelivery, MTrace, MTraceHop, MRepeaterStatus, MTelemetry, MNodesHeard, MNeighbour}
 
 // Point is one sample.
 type Point struct {
@@ -76,6 +77,24 @@ func nodeTags(ctx context.Context, name Namer, key string) map[string]string {
 		t["name"] = n
 	}
 	return t
+}
+
+// maxNeighbourAge drops neighbour readings older than 30 days; larger ages
+// come from a repeater clock that was set forward after the reading.
+const maxNeighbourAge = 30 * 24 * 3600
+
+// traceTarget names the far node of an out-and-back trace (a path that reads
+// the same both ways, such as R>X>R); other paths have no target.
+func traceTarget(path []string) string {
+	if len(path) == 0 || len(path)%2 == 0 {
+		return ""
+	}
+	for i := range len(path) / 2 {
+		if path[i] != path[len(path)-1-i] {
+			return ""
+		}
+	}
+	return path[len(path)/2]
 }
 
 func short(key string) string {
@@ -153,15 +172,53 @@ func FromEvent(ctx context.Context, e events.Event, name Namer) []Point {
 		if !ok {
 			return nil
 		}
-		out := one(MTrace, map[string]string{"ok": strconv.FormatBool(t.OK)}, map[string]float64{"count": 1, "hops": float64(len(t.Path)), "duration_ms": float64(t.DurationMS)})
+		path := strings.Join(t.Path, ">")
+		target := traceTarget(t.Path)
+		tt := map[string]string{"ok": strconv.FormatBool(t.OK), "path": path}
+		if target != "" {
+			tt["target"] = target
+		}
+		out := one(MTrace, tt, map[string]float64{"count": 1, "hops": float64(len(t.Path)), "duration_ms": float64(t.DurationMS)})
+		// SNR i is the receiver hearing the sender: the companion ("self")
+		// sends first and hears the last hop.
+		at := func(i int) string {
+			if i < 0 || i >= len(t.Path) {
+				return "self"
+			}
+			return t.Path[i]
+		}
 		for i, snr := range t.SNRs {
-			tags := map[string]string{"hop": strconv.Itoa(i + 1)}
-			if i < len(t.Path) {
-				tags["node"] = t.Path[i]
-			} else {
-				tags["node"] = "self" // the last SNR is the companion hearing the return
+			tags := map[string]string{"hop": strconv.Itoa(i + 1), "node": at(i), "from": at(i - 1), "path": path}
+			if target != "" {
+				tags["target"] = target
 			}
 			out = append(out, Point{Measurement: MTraceHop, Tags: tags, Fields: map[string]float64{"snr_db": snr}, Time: ts})
+		}
+		return out
+	case events.NeighboursResult:
+		d, ok := e.Data.(map[string]any)
+		if !ok {
+			return nil
+		}
+		key, _ := d["public_key"].(string)
+		ns, _ := d["neighbours"].([]store.Neighbor)
+		if key == "" {
+			return nil
+		}
+		var out []Point
+		for _, n := range ns {
+			if n.SNR == nil || n.HeardSecsAgo == nil || *n.HeardSecsAgo < 0 || *n.HeardSecsAgo > maxNeighbourAge {
+				continue
+			}
+			tags := nodeTags(ctx, name, key)
+			tags["neighbour"] = short(n.Neighbor)
+			if nn := name(ctx, n.Neighbor); nn != "" {
+				tags["neighbour_name"] = nn
+			}
+			// Stamped when the repeater heard the neighbour, to the minute,
+			// so the same reading fetched again overwrites itself.
+			heard := ts.Add(-time.Duration(*n.HeardSecsAgo) * time.Second).Truncate(time.Minute)
+			out = append(out, Point{Measurement: MNeighbour, Tags: tags, Fields: map[string]float64{"snr_db": *n.SNR}, Time: heard})
 		}
 		return out
 	case events.StatusResult:

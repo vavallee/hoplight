@@ -235,6 +235,7 @@ func (s *Service) Neighbours(ctx context.Context, key string) ([]store.Neighbor,
 	if err := s.store.ReplaceNeighbors(ctx, c.PublicKey, out); err != nil {
 		return nil, err
 	}
+	s.bus.Publish(events.NeighboursResult, map[string]any{"public_key": c.PublicKey, "neighbours": out})
 	return out, nil
 }
 
