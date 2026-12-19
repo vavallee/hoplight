@@ -2,7 +2,9 @@
 # accounts. Copy .env.example to .env and edit before `docker compose up -d`.
 services:
   hoplight:
-    image: ghcr.io/vavallee/hoplight:edge
+    # Set HOPLIGHT_VERSION in .env to change the tag. The tag ":edge" tracks the
+    # main branch and is a development build.
+    image: ghcr.io/vavallee/hoplight:${HOPLIGHT_VERSION:-v0.1.0-alpha.1}
     container_name: hoplight
     restart: unless-stopped
     env_file: .env

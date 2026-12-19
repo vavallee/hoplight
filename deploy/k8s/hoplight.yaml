@@ -1,18 +1,18 @@
-# Example Kubernetes deployment (tested shape: k3s + Longhorn). Adjust the
-# namespace, storage class, host names and radio address.
+# Example Kubernetes deployment. Adjust the namespace, storage class, ingress
+# class, host names and radio address.
 #
 # Exactly one replica, Recreate strategy: the companion radio accepts a
 # single TCP client and the database is SQLite on a ReadWriteOnce volume.
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: meshcore
+  name: hoplight
 ---
 apiVersion: v1
 kind: Secret
 metadata:
   name: hoplight
-  namespace: meshcore
+  namespace: hoplight
 type: Opaque
 stringData:
   # Generate with: head -c32 /dev/urandom | base64
@@ -25,7 +25,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: hoplight
-  namespace: meshcore
+  namespace: hoplight
 data:
   HOPLIGHT_BASE_URL: "https://hoplight.example.com"
   HOPLIGHT_RADIO_TRANSPORT: "tcp"
@@ -37,8 +37,10 @@ data:
   HOPLIGHT_OIDC_OPERATOR_GROUPS: "hoplight-operators"
   HOPLIGHT_OIDC_VIEWER_GROUPS: "hoplight-viewers"
   # The ingress controller's pod CIDR, so X-Forwarded-For is honoured for
-  # rate limiting and audit IPs (k3s default cluster CIDR shown).
-  HOPLIGHT_TRUSTED_PROXIES: "10.42.0.0/16"
+  # rate limiting and audit IPs. Find it with `kubectl get pods -o wide` in
+  # the ingress controller's namespace. Left empty, forwarded addresses are
+  # ignored and every client appears as the ingress.
+  HOPLIGHT_TRUSTED_PROXIES: ""
   HOPLIGHT_TX_MIN_SPACING: "30s"
   HOPLIGHT_METRICS_LISTEN: ":9090"
 ---
@@ -46,10 +48,10 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: hoplight-data
-  namespace: meshcore
+  namespace: hoplight
 spec:
   accessModes: [ReadWriteOnce]
-  storageClassName: longhorn
+  # storageClassName: <your-storage-class>   # unset uses the cluster default
   resources:
     requests:
       storage: 2Gi
@@ -58,7 +60,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: hoplight
-  namespace: meshcore
+  namespace: hoplight
   labels: {app.kubernetes.io/name: hoplight}
 spec:
   replicas: 1
@@ -79,7 +81,8 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: hoplight
-          image: ghcr.io/vavallee/hoplight:edge
+          # ":edge" tracks the main branch (development build); pin a release tag.
+          image: ghcr.io/vavallee/hoplight:v0.1.0-alpha.1
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef: {name: hoplight}
@@ -111,7 +114,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: hoplight
-  namespace: meshcore
+  namespace: hoplight
   labels: {app.kubernetes.io/name: hoplight}
 spec:
   selector: {app.kubernetes.io/name: hoplight}
@@ -123,8 +126,9 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: hoplight
-  namespace: meshcore
+  namespace: hoplight
 spec:
+  # ingressClassName: <your-ingress-class>
   rules:
     - host: hoplight.example.com
       http:

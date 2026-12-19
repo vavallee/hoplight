@@ -40,7 +40,7 @@ A mesh that mostly works is hard to debug: a message fails and you cannot tell w
 
 ## Quick start
 
-Try it without hardware, using the built-in simulated mesh:
+Try it without hardware, using the built-in simulated mesh (this runs the `:edge` development build from the main branch):
 
 ```sh
 curl -O https://raw.githubusercontent.com/vavallee/hoplight/main/deploy/compose/docker-compose.demo.yml
@@ -64,10 +64,25 @@ Kubernetes users: see [deploy/k8s/hoplight.yaml](deploy/k8s/hoplight.yaml). The 
 
 ### Coming from RemoteTerm
 
+Copy the RemoteTerm database file to the machine that runs HopLight, then stop HopLight so nothing else writes to its database:
+
 ```sh
-kubectl -n meshcore cp <remoteterm-pod>:/app/data/meshcore.db ./meshcore.db
-docker run --rm -v hoplight-data:/data -v $PWD/meshcore.db:/import.db:ro \
-  ghcr.io/vavallee/hoplight:edge import-remoteterm /import.db
+docker compose stop hoplight    # or: docker stop hoplight
+docker volume ls                # find the data volume
+```
+
+Compose prefixes the volume with the project name (by default the directory name), for example `compose_hoplight-data`. Run the import with that name:
+
+```sh
+docker run --rm -v <volume-name>:/data -v "$PWD/meshcore.db:/import.db:ro" \
+  ghcr.io/vavallee/hoplight:v0.1.0-alpha.1 import-remoteterm /import.db
+docker compose start hoplight
+```
+
+On Kubernetes, scale the HopLight deployment to zero, then run the same import command as a one-off Job that mounts the HopLight volume. To fetch the file from a RemoteTerm pod (placeholder namespace and pod):
+
+```sh
+kubectl -n <namespace> cp <remoteterm-pod>:/app/data/meshcore.db ./meshcore.db
 ```
 
 This imports contacts (with favourites and blocks), channels, message history with its paths, and advert paths. It is safe to run again.
