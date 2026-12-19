@@ -106,10 +106,18 @@ func startService(t *testing.T, o sim.Options) *fixture {
 	return &fixture{svc: svc, st: st, sim: r, ctx: ctx}
 }
 
+// node returns the first simulated node matching fn, once HopLight has stored it
+// as a contact. The simulator keeps adding contacts while it runs, and HopLight
+// learns of each one from an asynchronous push, so a node the simulator already
+// lists may not be in the store yet, most often when the machine is busy.
 func (f *fixture) node(t *testing.T, fn func(sim.NodeInfo) bool) sim.NodeInfo {
 	t.Helper()
 	for _, n := range f.sim.Nodes() {
 		if fn(n) {
+			eventually(t, 5*time.Second, "simulated node "+keyHex(n)[:8]+" to be stored as a contact", func() bool {
+				_, err := f.st.ContactByKey(f.ctx, keyHex(n))
+				return err == nil
+			})
 			return n
 		}
 	}
