@@ -65,6 +65,56 @@ func TestMapTileURLValidation(t *testing.T) {
 	}
 }
 
+// The tile host goes into the Content-Security-Policy, so anything that is not
+// one plain host (and optional port) must be refused at startup.
+func TestMapTileURLRejectsHostsThatWouldWidenTheCSP(t *testing.T) {
+	for _, bad := range []string{
+		"https://*.example.com/{z}/{x}/{y}.png",
+		"https://tiles.example;img-src/{z}/{x}/{y}.png",
+		"https://tiles.example,other.example/{z}/{x}/{y}.png",
+		"https://tiles.example other.example/{z}/{x}/{y}.png",
+		"https://user:secret@tiles.example/{z}/{x}/{y}.png",
+		"https://tiles.example:port/{z}/{x}/{y}.png",
+		"https://-tiles.example/{z}/{x}/{y}.png",
+		"https://'self'/{z}/{x}/{y}.png",
+	} {
+		if _, err := load(t, map[string]string{"MAP_TILE_URL": bad}); err == nil || !strings.Contains(err.Error(), "HOPLIGHT_MAP_TILE_URL") {
+			t.Errorf("%q: err = %v", bad, err)
+		}
+	}
+}
+
+func TestMapTileURLExplainsSubdomainPlaceholders(t *testing.T) {
+	for _, bad := range []string{
+		"https://{s}.tile.example/{z}/{x}/{y}.png",
+		"https://{a-c}.tile.example/{z}/{x}/{y}.png",
+	} {
+		_, err := load(t, map[string]string{"MAP_TILE_URL": bad})
+		if err == nil || !strings.Contains(err.Error(), "placeholder") || !strings.Contains(err.Error(), "host") {
+			t.Errorf("%q: err = %v, want an explanation that the host cannot hold a placeholder", bad, err)
+		}
+	}
+}
+
+func TestMapTileURLAcceptsPlainHosts(t *testing.T) {
+	for raw, origin := range map[string]string{
+		"https://tiles.example.org/{z}/{x}/{y}.png":          "https://tiles.example.org",
+		"http://tiles.lan:8080/styles/basic/{z}/{x}/{y}.png": "http://tiles.lan:8080",
+		"http://10.0.0.5:8080/{z}/{x}/{y}.png":               "http://10.0.0.5:8080",
+		"http://[::1]:8080/{z}/{x}/{y}.png":                  "http://[::1]:8080",
+		"https://tile-server.example/{z}/{x}/{y}.png?key=k":  "https://tile-server.example",
+	} {
+		c, err := load(t, map[string]string{"MAP_TILE_URL": raw})
+		if err != nil {
+			t.Errorf("%q: %v", raw, err)
+			continue
+		}
+		if got := c.Map.TileOrigin(); got != origin {
+			t.Errorf("%q: origin = %q, want %q", raw, got, origin)
+		}
+	}
+}
+
 func TestDistanceLimits(t *testing.T) {
 	c, err := load(t, nil)
 	if err != nil {

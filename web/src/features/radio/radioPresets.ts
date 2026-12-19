@@ -28,7 +28,6 @@ export const RADIO_PRESETS: RadioPreset[] = [
   { id: 'pt-868', name: 'Portugal 868', freq_khz: 869618, bandwidth_hz: 62500, sf: 7, cr: 6 },
   { id: 'cz-narrow', name: 'Czech Republic Narrow', freq_khz: 869432, bandwidth_hz: 62500, sf: 7, cr: 5 },
   { id: 'eu-long', name: 'EU/UK Long Range (deprecated)', freq_khz: 869525, bandwidth_hz: 250000, sf: 11, cr: 5 },
-  { id: 'eu-medium', name: 'EU/UK Medium Range', freq_khz: 869525, bandwidth_hz: 250000, sf: 10, cr: 5 },
   { id: 'eu-433-narrow', name: 'EU 433 MHz Narrow', freq_khz: 433650, bandwidth_hz: 62500, sf: 8, cr: 8 },
   { id: 'eu-433-long', name: 'EU 433 MHz Long Range', freq_khz: 433650, bandwidth_hz: 250000, sf: 11, cr: 5 },
   { id: 'pt-433', name: 'Portugal 433', freq_khz: 433375, bandwidth_hz: 62500, sf: 9, cr: 6 },

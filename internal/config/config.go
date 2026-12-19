@@ -15,6 +15,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -343,10 +344,31 @@ const (
 	defaultAttribution = `© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors`
 )
 
+// hostnamePattern is one DNS name: labels of letters, digits and inner hyphens.
+var hostnamePattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$`)
+
+// validateTileURL accepts a template whose host is one plain name or address
+// and an optional port. The scheme and host are copied into the
+// Content-Security-Policy, so a wildcard, a list, a quote or a semicolon in the
+// host would widen or break the policy.
 func validateTileURL(raw string) error {
+	if authority := authorityOf(raw); strings.Contains(authority, "{") {
+		return fmt.Errorf("the host cannot hold a placeholder such as {s}: the Content-Security-Policy needs one fixed host, so use a single tile host, got %q", raw)
+	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("must be an absolute http(s) URL, got %q", raw)
+	}
+	if u.User != nil {
+		return fmt.Errorf("must not contain credentials, got %q", raw)
+	}
+	if host := u.Hostname(); net.ParseIP(host) == nil && !hostnamePattern.MatchString(host) {
+		return fmt.Errorf("host %q must be one plain host name or IP address", host)
+	}
+	if port := u.Port(); port != "" {
+		if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+			return fmt.Errorf("port %q must be a number from 1 to 65535", port)
+		}
 	}
 	for _, placeholder := range []string{"{z}", "{x}", "{y}"} {
 		if !strings.Contains(raw, placeholder) {
@@ -354,6 +376,16 @@ func validateTileURL(raw string) error {
 		}
 	}
 	return nil
+}
+
+// authorityOf returns the part of raw between "://" and the next "/", or "".
+func authorityOf(raw string) string {
+	_, rest, found := strings.Cut(raw, "://")
+	if !found {
+		return ""
+	}
+	authority, _, _ := strings.Cut(rest, "/")
+	return authority
 }
 
 func validRole(r string) bool { return r == "admin" || r == "operator" || r == "viewer" }

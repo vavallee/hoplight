@@ -21,6 +21,13 @@ describe('radio presets', () => {
     expect(new Set(settings).size).toBe(RADIO_PRESETS.length)
   })
 
+  it('offers no preset that the MeshCore list does not publish', () => {
+    // EU/UK Medium Range (869.525 MHz, 250 kHz, SF10, CR5) was once offered
+    // here but is not in the published list; add a preset only with a source.
+    const medium = RADIO_PRESETS.filter((p) => p.freq_khz === 869525 && p.bandwidth_hz === 250000 && p.sf === 10)
+    expect(medium).toEqual([])
+  })
+
   it('labels a preset with its own numbers', () => {
     const eu = RADIO_PRESETS.find((p) => p.id === 'eu-narrow')!
     expect(presetLabel(eu)).toBe('EU/UK, Switzerland Narrow (869.618 MHz, 62.5 kHz, SF8, CR8)')
