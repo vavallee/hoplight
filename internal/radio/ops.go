@@ -738,20 +738,33 @@ func (s *Service) SendChannel(ctx context.Context, channelID int64, text string,
 	if err != nil {
 		return nil, err
 	}
-	ts := uint32(time.Now().Unix())                                                         //nolint:gosec
-	if _, err := cli.Do(ctx, protocol.SendChannelTxtMsg(byte(idx), ts, text)); err != nil { //nolint:gosec
-		return nil, err
-	}
+	ts := uint32(time.Now().Unix()) //nolint:gosec
 	uid := userID
 	m := &store.Message{Kind: "channel", Conversation: fmt.Sprint(ch.ID), Direction: "out", SenderKey: self.PublicKeyHex, SenderName: self.Name,
-		Text: text, SenderTimestamp: int64(ts), Status: "sent", SentByUserID: &uid}
-	// Same dedupe key the RX path computes, so repeater echoes of our own
-	// message increment heard_count on this row.
+		Text: text, SenderTimestamp: int64(ts), Status: "sending", SentByUserID: &uid}
+	// The row goes in before the frame goes out, under the dedupe key the RX
+	// path computes, so a repeater echo that beats us back is counted as a heard
+	// copy of this row instead of being stored as an incoming message.
 	stored, _, err := s.store.InsertMessage(ctx, m, fmt.Sprintf("ch:%d:%d:%s:%s", ch.ID, ts, self.Name, textDigest(text)))
 	if err != nil {
 		return nil, err
 	}
 	s.publishMessage(ctx, events.MessageNew, stored)
+	status := "sent"
+	_, sendErr := cli.Do(ctx, protocol.SendChannelTxtMsg(byte(idx), ts, text)) //nolint:gosec
+	if sendErr != nil {
+		status = "failed"
+	}
+	if err := s.store.UpdateMessageStatus(ctx, stored.ID, status, nil, 0); err != nil && sendErr == nil {
+		return nil, err
+	}
+	if latest, err := s.store.MessageByID(ctx, stored.ID); err == nil {
+		stored = latest
+		s.publishMessage(ctx, events.MessageUpdated, stored)
+	}
+	if sendErr != nil {
+		return nil, sendErr
+	}
 	return stored, nil
 }
 
