@@ -64,3 +64,30 @@ func TestMapTileURLValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestDistanceLimits(t *testing.T) {
+	c, err := load(t, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Radio.MaxHopKM != 200 || c.MaxCoverageKM != 1000 {
+		t.Errorf("defaults = %v, %v", c.Radio.MaxHopKM, c.MaxCoverageKM)
+	}
+	c, err = load(t, map[string]string{"MAX_HOP_KM": "350.5", "MAX_COVERAGE_KM": "2500"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Radio.MaxHopKM != 350.5 || c.MaxCoverageKM != 2500 {
+		t.Errorf("custom = %v, %v", c.Radio.MaxHopKM, c.MaxCoverageKM)
+	}
+}
+
+func TestDistanceLimitsRejectBadValues(t *testing.T) {
+	for _, name := range []string{"MAX_HOP_KM", "MAX_COVERAGE_KM"} {
+		for _, bad := range []string{"0", "-5", "far", "NaN", "Inf"} {
+			if _, err := load(t, map[string]string{name: bad}); err == nil || !strings.Contains(err.Error(), "HOPLIGHT_"+name) {
+				t.Errorf("%s=%q: err = %v", name, bad, err)
+			}
+		}
+	}
+}

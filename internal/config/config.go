@@ -10,6 +10,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/netip"
 	"net/url"
@@ -64,6 +65,9 @@ type Config struct {
 	// Apprise, MQTT targets inside the LAN/cluster). Loopback and cloud
 	// metadata addresses are always refused.
 	EgressAllow []netip.Prefix
+	// MaxCoverageKM drops heard nodes placed further away than this from
+	// the antenna coverage view, as bad GPS data.
+	MaxCoverageKM float64
 	// SimSeed seeds the simulated radio (transport "sim").
 	SimSeed uint64
 }
@@ -98,6 +102,9 @@ type RadioConfig struct {
 	// RepeaterPoll, when set, requests status and telemetry from favourite
 	// repeaters and room servers this often (0 = off).
 	RepeaterPoll time.Duration
+	// MaxHopKM is the furthest a single radio hop is taken to reach when
+	// choosing between relays that share a path hash.
+	MaxHopKM float64
 }
 
 // AuthConfig holds authentication settings.
@@ -176,6 +183,14 @@ func Load() (*Config, error) {
 		}
 		return d
 	}
+	positive := func(name, def string) float64 {
+		s := get(name, def)
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f <= 0 {
+			errs = append(errs, fmt.Errorf("HOPLIGHT_%s must be a number above 0, got %q", name, s))
+		}
+		return f
+	}
 	boolean := func(name string, def bool) bool {
 		s := get(name, strconv.FormatBool(def))
 		b, err := strconv.ParseBool(s)
@@ -196,6 +211,7 @@ func Load() (*Config, error) {
 		MessageRetention: dur("MESSAGE_RETENTION", "0"),
 		ContactRetention: dur("CONTACT_RETENTION", "0"),
 		SecretKey:        get("SECRET_KEY", ""),
+		MaxCoverageKM:    positive("MAX_COVERAGE_KM", "1000"),
 	}
 	for _, cidr := range list(get("EGRESS_ALLOW", "")) {
 		p, err := netip.ParsePrefix(cidr)
@@ -233,6 +249,7 @@ func Load() (*Config, error) {
 		TxMinGap:   dur("RADIO_TX_MIN_GAP", "2s"),
 		// Not under RADIO_: it is about the mesh, not the link to the radio.
 		RepeaterPoll: dur("REPEATER_POLL", "0"),
+		MaxHopKM:     positive("MAX_HOP_KM", "200"),
 	}
 	if p := c.Radio.RepeaterPoll; p != 0 && p < 15*time.Minute {
 		errs = append(errs, fmt.Errorf("HOPLIGHT_REPEATER_POLL must be 0 (off) or at least 15m, got %s", p))
