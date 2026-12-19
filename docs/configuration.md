@@ -34,7 +34,7 @@ HopLight reads its configuration from environment variables only. Any variable c
 | `HOPLIGHT_RADIO_SERIAL_BAUD` | `115200` | |
 | `HOPLIGHT_RADIO_CLOCK_SYNC` | `true` | Set the radio clock from the host at connect, if the host clock is synchronised. The protocol cannot move the clock backwards. |
 | `HOPLIGHT_RADIO_TX_MIN_GAP` | `2s` | Minimum gap between transmissions caused by requests (adverts, logins, status, traces and so on). Requests queue for up to 20 s, and one user can start at most 20 a minute; diagnostic runs wait their turn. Messages are not delayed. |
-| `HOPLIGHT_REPEATER_POLL` | `0` (off) | Request status and telemetry from every **favourite** repeater and room server this often, at least `15m`, so their figures reach the metrics exporters. Each request is a transmission and waits its turn; when a status request goes unanswered and a password is saved, HopLight logs in and asks again. |
+| `HOPLIGHT_REPEATER_POLL` | `0` (off) | Request status and telemetry from every **favourite** repeater and room server this often, at least `15m`, and each favourite repeater's neighbour table at most hourly, so their figures reach the metrics exporters. Each request is a transmission and waits its turn; when a status request goes unanswered and a password is saved, HopLight logs in and asks again. |
 | `HOPLIGHT_SIM_SEED` | `1` | Seed for the simulated mesh |
 
 ## Authentication
@@ -143,11 +143,12 @@ The `influxdb` and `postgres` integrations store time series. Add them under Adm
 | `packet` | `type`, `route`, `relay` (last hop) | `count`, `hops`, `bytes`, `snr_db`, `rssi_dbm`, `duplicate`, `decrypted` | every packet heard |
 | `message` | `kind`, `direction` | `count`, `heard`, `snr_db`, `rssi_dbm`, `hops` | every message |
 | `dm_delivery` | `status` | `count`, `attempts` | an outgoing direct message is delivered or fails |
-| `trace` | `ok` | `count`, `hops`, `duration_ms` | every trace |
-| `trace_hop` | `hop`, `node` (hash, or `self` for the return) | `snr_db` | every trace |
+| `trace` | `ok`, `path` (hops joined by `>`), `target` (far node of an out-and-back path such as `6d>ab>6d`) | `count`, `hops`, `duration_ms` | every trace |
+| `trace_hop` | `hop`, `node` (receiver: hash, or `self` for the return), `from` (sender), `path`, `target` | `snr_db` | every trace |
 | `repeater_status` | `node` (12-digit key prefix), `name` | `battery_v`, `noise_floor_dbm`, `last_rssi_dbm`, `last_snr_db`, `tx_queue`, `uptime_s`, `tx_air_s`, `tx_air_pct`, `rx_air_s`, `packets_recv`, `packets_sent`, flood/direct counters, `err_events`, `recv_errors` | each status request |
 | `telemetry` | `node`, `name`, `channel`, `sensor`, `unit` | `value`, or one field per component (`lat`, `lon`, …) | each telemetry request |
 | `nodes_heard` | `type`, `window` (`1h`, `24h`, `7d`) | `count` | every minute |
+| `repeater_neighbour` | `node`, `name` (the repeater), `neighbour` (12-digit key prefix, or the hash when the contact is unknown), `neighbour_name` | `snr_db` (how well the repeater hears that neighbour) | each neighbour-table request; stamped with the minute the repeater last heard the neighbour, so re-reading an unchanged entry overwrites it. Entries older than 30 days are skipped. |
 
 Every field is a float. Points are written every 10 seconds, or at 1000. While a destination is down, up to 50,000 points are kept and retried with a growing delay (at most 5 minutes); older points are dropped first.
 
@@ -175,6 +176,6 @@ SELECT time, tags->>'name' AS repeater, value FROM hoplight_metrics WHERE measur
 
 Both: `measurements` limits the export to a list; empty exports all. **Test** writes one point to `hoplight_test` (InfluxDB) or connects and creates the table (PostgreSQL).
 
-Repeater status and telemetry exist only when someone requests them. Mark repeaters as favourites and set `HOPLIGHT_REPEATER_POLL` to request them on a schedule.
+Repeater status, telemetry and neighbour readings exist only when someone requests them. Mark repeaters as favourites and set `HOPLIGHT_REPEATER_POLL` to request them on a schedule.
 
 The same repeater status and telemetry also appear on `/metrics` as `hoplight_repeater_<field>{node,name}` and `hoplight_telemetry_value`.

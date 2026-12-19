@@ -93,6 +93,55 @@ func TestTraceHops(t *testing.T) {
 	if len(pts) != 4 || pts[0].Measurement != MTrace || pts[3].Tags["node"] != "self" || pts[2].Tags["node"] != "bb" {
 		t.Fatalf("points: %+v", pts)
 	}
+	if pts[0].Tags["path"] != "aa>bb" || pts[0].Tags["target"] != "" || pts[1].Tags["from"] != "self" || pts[3].Tags["from"] != "bb" {
+		t.Fatalf("tags: %+v", pts)
+	}
+}
+
+func TestOutAndBackTraceNamesTargetAndSender(t *testing.T) {
+	tr := &radio.TraceResult{OK: true, Path: []string{"6d", "ab", "6d"}, SNRs: []float64{12, 9, -3, 11}}
+	pts := FromEvent(context.Background(), events.Event{Type: events.TraceResult, Data: tr}, noName)
+	if len(pts) != 5 || pts[0].Tags["target"] != "ab" {
+		t.Fatalf("points: %+v", pts)
+	}
+	// Hops 1 and 3 are both received by 6d; "from" separates them.
+	if h := pts[1].Tags; h["node"] != "6d" || h["from"] != "self" {
+		t.Fatalf("hop 1: %+v", h)
+	}
+	if h := pts[3].Tags; h["node"] != "6d" || h["from"] != "ab" || h["target"] != "ab" {
+		t.Fatalf("hop 3: %+v", h)
+	}
+	if traceTarget([]string{"6d", "ab"}) != "" || traceTarget([]string{"6d", "ab", "cd"}) != "" || traceTarget([]string{"6d"}) != "6d" {
+		t.Fatal("traceTarget")
+	}
+}
+
+func TestNeighbourPointsStampedWhenHeard(t *testing.T) {
+	snr, ago, stale, bogus := 5.25, int64(90), int64(31*24*3600), int64(-1)
+	ts := time.Date(2026, 12, 19, 4, 30, 40, 0, time.UTC)
+	d := map[string]any{"public_key": "c0ffee0123456789", "neighbours": []store.Neighbor{
+		{Neighbor: "b0b0cafe11112222aaaa", SNR: &snr, HeardSecsAgo: &ago},
+		{Neighbor: "bb", SNR: &snr, HeardSecsAgo: &stale},
+		{Neighbor: "cc", SNR: &snr, HeardSecsAgo: &bogus},
+		{Neighbor: "dd", HeardSecsAgo: &ago},
+	}}
+	name := func(_ context.Context, k string) string {
+		return map[string]string{"c0ffee0123456789": "Hilltop", "b0b0cafe11112222aaaa": "Ridge"}[k]
+	}
+	pts := FromEvent(context.Background(), events.Event{Type: events.NeighboursResult, TS: ts, Data: d}, name)
+	if len(pts) != 1 {
+		t.Fatalf("points: %+v", pts)
+	}
+	p := pts[0]
+	want := map[string]string{"node": "c0ffee012345", "name": "Hilltop", "neighbour": "b0b0cafe1111", "neighbour_name": "Ridge"}
+	for k, v := range want {
+		if p.Tags[k] != v {
+			t.Errorf("tag %s = %q, want %q", k, p.Tags[k], v)
+		}
+	}
+	if p.Measurement != MNeighbour || p.Fields["snr_db"] != 5.25 || !p.Time.Equal(time.Date(2026, 12, 19, 4, 29, 0, 0, time.UTC)) {
+		t.Fatalf("point: %+v", p)
+	}
 }
 
 func TestOnlyFinalOutgoingDMsCount(t *testing.T) {
