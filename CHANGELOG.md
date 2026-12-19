@@ -4,6 +4,8 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.1.0-alpha.1 - 2026-12-19
+
 ### Added
 
 - `HOPLIGHT_MAP_TILE_URL` and `HOPLIGHT_MAP_ATTRIBUTION` choose the map tile server; the Content-Security-Policy follows the configured host. The default is unchanged.
