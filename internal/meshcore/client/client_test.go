@@ -75,3 +75,21 @@ func TestShortErrorDuringContactDump(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestRequestTimeoutIsClampedAroundTheRadiosEstimate(t *testing.T) {
+	for _, c := range []struct {
+		sentMS uint32
+		factor float64
+		want   time.Duration
+	}{
+		{0, 1, 4 * time.Second},
+		{1000, 1, 4 * time.Second},
+		{4000, 1, 6500 * time.Millisecond},
+		{4000, 2, 11500 * time.Millisecond},
+		{10_000_000, 1, 120 * time.Second},
+	} {
+		if got := requestTimeout(c.sentMS, c.factor); got != c.want {
+			t.Errorf("requestTimeout(%d, %v) = %v, want %v", c.sentMS, c.factor, got, c.want)
+		}
+	}
+}
