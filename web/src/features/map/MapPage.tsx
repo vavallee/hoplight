@@ -37,6 +37,7 @@ import { Spinner } from '../../components/Spinner'
 import { coord, TIME_WINDOWS, windowToMs } from '../../lib/format'
 import { NODE_COLOR, NODE_TYPES, typeNameOf } from '../../lib/nodes'
 import { LEVEL_COLOR } from '../../lib/signal'
+import { useUnits } from '../../lib/units'
 import { LivePackets } from '../live/LivePackets'
 import { basemapStyle, LINK_COLOR_EXPR, LINK_WIDTH_EXPR, NODE_COLOR_EXPR, NODE_OPACITY_EXPR, NODE_RADIUS_EXPR, tileRequest } from './mapStyle'
 
@@ -64,6 +65,7 @@ function hasCoords(lat: number | null | undefined, lon: number | null | undefine
 
 export default function MapPage() {
   const tiles = useAuth().me!.map
+  const [units] = useUnits()
   const [params, setParams] = useSearchParams()
   const focus = params.get('focus')?.toLowerCase() ?? null
 
@@ -183,7 +185,7 @@ export default function MapPage() {
     mapRef.current = map
     map.addControl(new AttributionControl({ compact: true }), 'bottom-right')
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
-    map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left')
+    map.addControl(new ScaleControl({ unit: units }), 'bottom-left')
     map.touchZoomRotate.disableRotation()
 
     const hover = new Popup({ closeButton: false, closeOnClick: false, offset: 10 })
@@ -279,7 +281,7 @@ export default function MapPage() {
       mapRef.current = null
       setLoaded(false)
     }
-  }, [tiles])
+  }, [tiles, units])
 
   // Push node data.
   useEffect(() => {

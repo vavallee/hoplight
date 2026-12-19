@@ -57,6 +57,10 @@ HopLight reads its configuration from environment variables only. Any variable c
 | `HOPLIGHT_PROXY_EMAIL_HEADER` | `X-authentik-email` | |
 | `HOPLIGHT_PROXY_NAME_HEADER` | `X-authentik-name` | |
 
+## Display units
+
+Distances and temperatures are shown in metric (km, °C) by default. Each person can switch to imperial (mi, °F) under Account → Display; the choice is kept in that browser and affects only what is shown. The API, metrics and exports stay in km and °C.
+
 ## Commands
 
 ```

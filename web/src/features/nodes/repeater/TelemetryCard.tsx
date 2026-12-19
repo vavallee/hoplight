@@ -12,11 +12,14 @@ import { Card } from '../../../components/Card'
 import { ErrorBox } from '../../../components/ErrorBox'
 import { RelativeTime } from '../../../components/RelativeTime'
 import { Table, TBody, Td, Th, THead, Tr } from '../../../components/Table'
+import { lppInUnits } from '../../../lib/format'
+import { useUnits } from '../../../lib/units'
 import { lppValueText } from '../nodeUtils'
 
 export function TelemetryCard({ contact }: { contact: Contact }) {
   const key = contact.public_key
   const qc = useQueryClient()
+  const [units] = useUnits()
   const cached = useQuery<LPPValue[]>({ queryKey: qk.repeaterTelemetry(key), queryFn: skipToken, staleTime: Infinity })
   const req = useMutation({
     mutationFn: () => api.repeaterTelemetry(key),
@@ -55,7 +58,7 @@ export function TelemetryCard({ contact }: { contact: Contact }) {
               <Tr key={`${v.channel}-${v.type}-${i}`}>
                 <Td className="font-mono text-xs text-zinc-400">{v.channel}</Td>
                 <Td>{v.name || `type ${v.type}`}</Td>
-                <Td className="text-right font-mono text-xs">{lppValueText(v)}</Td>
+                <Td className="text-right font-mono text-xs">{lppValueText(lppInUnits(v, units))}</Td>
               </Tr>
             ))}
           </TBody>
