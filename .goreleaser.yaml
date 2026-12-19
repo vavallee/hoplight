@@ -1,0 +1,63 @@
+version: 2
+
+project_name: hoplight
+
+before:
+  hooks:
+    # The web UI is embedded in the binary (go:embed in internal/webui). Same
+    # steps as the frontend stage of the Dockerfile; vite writes to
+    # internal/webui/dist.
+    - npm ci --prefix web
+    - npm run build --prefix web
+
+builds:
+  - id: hoplight
+    main: ./cmd/hoplight
+    binary: hoplight
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Version }}
+      - -X main.commit={{ .FullCommit }}
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64, arm]
+    goarm: ["7"]
+    ignore:
+      - goos: darwin
+        goarch: arm
+      - goos: windows
+        goarch: arm
+      - goos: windows
+        goarch: arm64
+
+archives:
+  - id: default
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+      {{- if .Arm }}v{{ .Arm }}{{ end }}
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
+      - THIRD_PARTY_LICENSES.md
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
+
+# Notes come from CHANGELOG.md (.github/scripts/release-notes.sh), passed with
+# --release-notes. A tag with a pre-release suffix is published as a GitHub
+# prerelease.
+release:
+  prerelease: auto
+
+changelog:
+  disable: true
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot"
