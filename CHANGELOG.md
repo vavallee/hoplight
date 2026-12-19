@@ -23,12 +23,13 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Changed
 
-- Packet summaries and the packet view show a node as name and hash, for example `blackmonday (aa)`, and resolve your own radio's hash to its name.
+- Packet summaries and the packet view show a node as name and hash, for example `Hilltop (aa)`, and resolve your own radio's hash to its name.
 - Status history requests may return up to 20,000 replies (was 5,000).
 - Licence changed from MIT to GPL-3.0-or-later.
 - Shared hop hashes are resolved by observed links, distance and recency.
 - Pages fit a phone screen.
 - A repeater or room server opens on its Manage tab for users with `repeater:admin`. The Radio page is now My radio, and signal figures say whether they were measured at your radio or reported by the repeater.
+- Documentation and deploy examples no longer assume one site: placeholder region, broker, storage class and proxy range, pinned image tags, a compose-aware RemoteTerm import, and a secret-scanning CI job.
 
 ### Fixed
 

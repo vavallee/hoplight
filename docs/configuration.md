@@ -59,17 +59,55 @@ HopLight reads its configuration from environment variables only. Any variable c
 hoplight serve                    # default
 hoplight healthcheck              # container HEALTHCHECK
 hoplight import-remoteterm <db>   # one-shot import; run with the server stopped
-hoplight add-integration <type> <name> < config.json   # takes effect at the next start
+hoplight add-integration <type> <name> [json]   # config as an argument; takes effect at the next start
+hoplight reset-password <username>   # new password on standard input; re-enables the account and ends its sessions
 hoplight version
 ```
 
+## Notification and event integrations
+
+Add these under Admin → Integrations, or with `hoplight add-integration <type> <name> '<json>'`. The `webhook`, `apprise` and `mqtt` types share two keys:
+
+| Key | Meaning |
+|---|---|
+| `events` | Required list of events to forward: `message.dm`, `message.channel`, `node.new`, `radio.status`, `packet.rx` (every packet; high volume) and `diag.finished` |
+| `channels` | Channel ids to limit `message.channel` to; empty means every unmuted channel |
+
+**`webhook`** posts each event as JSON. Each request carries `X-HopLight-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<body>">` and `X-HopLight-Timestamp`, so receivers can verify the origin and reject replays.
+
+| Key | Meaning |
+|---|---|
+| `url` | `https` or `http` address to post to |
+| `secret` | Optional key for the signature |
+
+**`apprise`** posts to an [Apprise API](https://github.com/caronc/apprise-api) server. Events without human-readable text, such as raw packets, are skipped.
+
+| Key | Meaning |
+|---|---|
+| `url` | Apprise endpoint, for example `http://apprise:8000/notify/<config-key>` (stateful) or `/notify` (stateless) |
+| `urls` | Stateless mode: list of Apprise target URLs |
+| `tag` | Optional Apprise tag to notify |
+
+**`mqtt`** publishes each event to `<topic_prefix>/<event with / for .>`, for example `hoplight/message/dm`. Radio status is also published retained to `<topic_prefix>/status`, and `<topic_prefix>/online` is `true` while HopLight is connected.
+
+| Key | Meaning |
+|---|---|
+| `broker` | `tcp://host:1883` or `ssl://host:8883` |
+| `username`, `password` | Optional credentials |
+| `client_id` | Default: `hoplight-` and a random suffix |
+| `topic_prefix` | Default: `hoplight`; must not contain `#` or `+` |
+| `qos` | `0` (default), `1` or `2` |
+| `insecure_skip_verify` | Skip TLS certificate verification, for self-signed brokers on a trusted network |
+
+A destination on a private address needs `HOPLIGHT_EGRESS_ALLOW`.
+
 ## Community packet feed
 
-The `community` integration makes HopLight a MeshCore observer: each packet the radio hears is published over MQTT to a broker that map and analyzer sites read. Add one under Settings → Integrations, or:
+The `community` integration makes HopLight a MeshCore observer: each packet the radio hears is published over MQTT to a broker that map and analyzer sites read. The broker address and region code come from the community you join; the values below are placeholders. Add one under Admin → Integrations, or:
 
 ```sh
-hoplight add-integration community "MeshCore Canada" \
-  '{"broker":"wss://mqtt1.meshcore.ca:443","iata":"YHZ"}'
+hoplight add-integration community "Example community" \
+  '{"broker":"wss://mqtt.example.org:443","iata":"SEA"}'
 ```
 
 | Setting | Meaning |

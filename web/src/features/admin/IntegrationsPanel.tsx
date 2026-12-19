@@ -382,10 +382,10 @@ function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; 
         {feed && (
           <>
             <Field label="Broker" hint="wss://host:port, as your community publishes it.">
-              {(id, d) => <Input id={id} aria-describedby={d} placeholder="wss://mqtt1.meshcore.ca:443" value={f.broker} onChange={(e) => set({ broker: e.target.value })} />}
+              {(id, d) => <Input id={id} aria-describedby={d} placeholder="wss://mqtt.example.org:443" value={f.broker} onChange={(e) => set({ broker: e.target.value })} />}
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Region (IATA)" hint="Three-letter airport code, for example YHZ.">
+              <Field label="Region (IATA)" hint="Three-letter airport code, for example SEA.">
                 {(id, d) => <Input id={id} aria-describedby={d} maxLength={3} className="uppercase" value={f.iata} onChange={(e) => set({ iata: e.target.value })} />}
               </Field>
               <Field label="Token audience" hint="Default: the broker host.">
