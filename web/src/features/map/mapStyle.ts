@@ -2,48 +2,49 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
+import type { MapSettings } from '../../api/types'
 import { NODE_COLOR } from '../../lib/nodes'
 import { LEVEL_COLOR } from '../../lib/signal'
 
-const TILE_HOST = 'https://tile.openstreetmap.org/'
-
-/** OpenStreetMap raster basemap, darkened by the raster paint properties
- * (swapping brightness min/max inverts luminance; the hue rotation restores
+/** Raster basemap from the configured tile server, darkened by the raster
+ * paint properties (swapping brightness min/max inverts luminance; the hue rotation restores
  * colours). No glyphs/sprites: every overlay is a circle or line layer, labels
  * live in HTML (popups and the side panel). */
-export const BASEMAP_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: {
-      type: 'raster',
-      tiles: [`${TILE_HOST}{z}/{x}/{y}.png`],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution:
-        '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
-    },
-  },
-  layers: [
-    { id: 'background', type: 'background', paint: { 'background-color': '#09090b' } },
-    {
-      id: 'osm',
-      type: 'raster',
-      source: 'osm',
-      paint: {
-        'raster-brightness-min': 0.85,
-        'raster-brightness-max': 0.05,
-        'raster-hue-rotate': 180,
-        'raster-saturation': -0.6,
-        'raster-contrast': 0.1,
+export function basemapStyle(tiles: MapSettings): StyleSpecification {
+  return {
+    version: 8,
+    sources: {
+      basemap: {
+        type: 'raster',
+        tiles: [tiles.tile_url],
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: tiles.attribution,
       },
     },
-  ],
+    layers: [
+      { id: 'background', type: 'background', paint: { 'background-color': '#09090b' } },
+      {
+        id: 'basemap',
+        type: 'raster',
+        source: 'basemap',
+        paint: {
+          'raster-brightness-min': 0.85,
+          'raster-brightness-max': 0.05,
+          'raster-hue-rotate': 180,
+          'raster-saturation': -0.6,
+          'raster-contrast': 0.1,
+        },
+      },
+    ],
+  }
 }
 
-/** The tile server rejects requests without a Referer, and the app's own
+/** The tile server may reject requests without a Referer, and the app's own
  * Referrer-Policy is same-origin. Send the origin (never the path) to it. */
-export function tileRequest(url: string): { url: string; referrerPolicy?: ReferrerPolicy } {
-  return url.startsWith(TILE_HOST) ? { url, referrerPolicy: 'origin' } : { url }
+export function tileRequest(tileUrl: string): (url: string) => { url: string; referrerPolicy?: ReferrerPolicy } {
+  const origin = new URL(tileUrl).origin + '/'
+  return (url) => (url.startsWith(origin) ? { url, referrerPolicy: 'origin' } : { url })
 }
 
 /** Node colour by type_name property. */

@@ -42,7 +42,7 @@ func TestRepeaters(t *testing.T) {
 	add("A", 1, "bb", 1, 8) // the same packet by another path
 	add("B", 2, "aa", 1, 1) // direct routing: the path was not travelled
 
-	got, err := Repeaters(ctx, st, hops.New(nil, hops.Self{Key: "ee00"}), now.Add(-time.Hour).UnixMilli(), now)
+	got, err := Repeaters(ctx, st, hops.New(nil, hops.Self{Key: "ee00"}, 200), now.Add(-time.Hour).UnixMilli(), now)
 	if err != nil {
 		t.Fatal(err)
 	}

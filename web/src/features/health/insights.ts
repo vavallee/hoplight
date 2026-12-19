@@ -39,11 +39,11 @@ export function sectorRanges(nodes: HeardNode[]): number[] {
   return out
 }
 
-/** A round number at or above km, for the outer ring. */
-export function niceRange(km: number): number {
-  if (km <= 1) return 1
-  const step = 10 ** Math.floor(Math.log10(km))
-  for (const m of [1, 2, 3, 5, 10]) if (km <= m * step) return m * step
+/** A round number at or above a distance, in whatever unit it is in, for the outer ring. */
+export function niceRange(distance: number): number {
+  if (distance <= 1) return 1
+  const step = 10 ** Math.floor(Math.log10(distance))
+  for (const m of [1, 2, 3, 5, 10]) if (distance <= m * step) return m * step
   return 10 * step
 }
 

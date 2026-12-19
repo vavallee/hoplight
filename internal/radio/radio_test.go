@@ -79,7 +79,7 @@ func startService(t *testing.T, o sim.Options) *fixture {
 	r := sim.New(o)
 	logs := &logBuf{}
 	log := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	svc := New(config.RadioConfig{Transport: "sim", ClockSync: true}, st, events.New(), log, r.Dial)
+	svc := New(config.RadioConfig{Transport: "sim", ClockSync: true, MaxHopKM: 200}, st, events.New(), log, r.Dial)
 	done := make(chan struct{})
 	go func() { svc.Run(ctx); close(done) }()
 	t.Cleanup(func() {

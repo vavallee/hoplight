@@ -44,7 +44,8 @@ func newEnv(t *testing.T) env {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	cfg := &config.Config{Auth: config.AuthConfig{Mode: config.AuthLocal, SessionTTL: time.Hour, SessionIdleTTL: time.Hour}}
+	cfg := &config.Config{Auth: config.AuthConfig{Mode: config.AuthLocal, SessionTTL: time.Hour, SessionIdleTTL: time.Hour},
+		Map: config.MapConfig{TileURL: "https://tiles.example/{z}/{x}/{y}.png", Attribution: "Example tiles"}}
 	ts := httptest.NewUnstartedServer(nil)
 	cfg.BaseURL, _ = url.Parse("http://" + ts.Listener.Addr().String())
 	bus := events.New()

@@ -28,19 +28,8 @@ import { useToast } from '../../components/Toast'
 import { radioStateStyle } from '../../layout/Shell'
 import { bandwidthKHz, battery, bytes, duration, freqMHz, num } from '../../lib/format'
 import { cleanHex, isValidHex } from '../../lib/hexdump'
+import { BANDWIDTHS_HZ, FREQ_KHZ_MAX, FREQ_KHZ_MIN, RADIO_PRESETS, presetLabel } from './radioPresets'
 
-// Common MeshCore presets. Every node on a mesh must share freq/BW/SF/CR, so
-// check what your local community uses before switching.
-export const RADIO_PRESETS: { id: string; label: string; freq_khz: number; bandwidth_hz: number; sf: number; cr: number }[] = [
-  { id: 'eu-narrow', label: 'EU/UK Narrow (869.618 MHz, 62.5 kHz, SF8, CR8)', freq_khz: 869618, bandwidth_hz: 62500, sf: 8, cr: 8 },
-  { id: 'eu-long', label: 'EU/UK Long Range (869.525 MHz, 250 kHz, SF11, CR5)', freq_khz: 869525, bandwidth_hz: 250000, sf: 11, cr: 5 },
-  { id: 'eu-medium', label: 'EU/UK Medium Range (869.525 MHz, 250 kHz, SF10, CR5)', freq_khz: 869525, bandwidth_hz: 250000, sf: 10, cr: 5 },
-  { id: 'us-narrow', label: 'USA/Canada Narrow (910.525 MHz, 62.5 kHz, SF7, CR5)', freq_khz: 910525, bandwidth_hz: 62500, sf: 7, cr: 5 },
-  { id: 'au', label: 'Australia (915.800 MHz, 250 kHz, SF10, CR5)', freq_khz: 915800, bandwidth_hz: 250000, sf: 10, cr: 5 },
-  { id: 'nz', label: 'New Zealand (917.375 MHz, 250 kHz, SF11, CR5)', freq_khz: 917375, bandwidth_hz: 250000, sf: 11, cr: 5 },
-]
-
-const BANDWIDTHS = [7800, 10400, 15600, 20800, 31250, 41700, 62500, 125000, 250000, 500000]
 const TELEMETRY_MODES = [
   { v: 0, l: 'Deny' },
   { v: 1, l: 'Per-contact' },
@@ -146,7 +135,7 @@ function ConfigCard({ state }: { state: RadioState }) {
   const tx = Number(f.tx_power)
   const txErr = Number.isNaN(tx) || tx < -9 || tx > maxTx ? `-9..${maxTx} dBm` : undefined
   const fk = Number(f.freq_mhz) * 1000
-  const freqErr = Number.isNaN(fk) || fk < 150000 || fk > 2500000 ? '150-2500 MHz' : undefined
+  const freqErr = Number.isNaN(fk) || fk < FREQ_KHZ_MIN || fk > FREQ_KHZ_MAX ? `${FREQ_KHZ_MIN / 1000}-${FREQ_KHZ_MAX / 1000} MHz` : undefined
   const invalid = !!(nameErr || latErr || lonErr || txErr || freqErr)
   const readOnly = !can('radio:config')
   const preset = RADIO_PRESETS.find((p) => Math.round(Number(f.freq_mhz) * 1000) === p.freq_khz && p.bandwidth_hz === f.bandwidth_hz && p.sf === f.sf && p.cr === f.cr)?.id ?? ''
@@ -192,7 +181,7 @@ function ConfigCard({ state }: { state: RadioState }) {
                   <option value="">Custom</option>
                   {RADIO_PRESETS.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.label}
+                      {presetLabel(p)}
                     </option>
                   ))}
                 </Select>
@@ -205,7 +194,7 @@ function ConfigCard({ state }: { state: RadioState }) {
               <Field label="Bandwidth">
                 {(id) => (
                   <Select id={id} value={f.bandwidth_hz} onChange={(e) => set({ bandwidth_hz: Number(e.target.value) })}>
-                    {(BANDWIDTHS.includes(f.bandwidth_hz) ? BANDWIDTHS : [...BANDWIDTHS, f.bandwidth_hz]).map((b) => (
+                    {(BANDWIDTHS_HZ.includes(f.bandwidth_hz) ? BANDWIDTHS_HZ : [...BANDWIDTHS_HZ, f.bandwidth_hz]).map((b) => (
                       <option key={b} value={b}>
                         {bandwidthKHz(b)}
                       </option>

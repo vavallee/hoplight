@@ -28,8 +28,6 @@ const (
 const (
 	typeRepeater = 2
 	typeRoom     = 3
-	// maxHopKM is further than a single radio hop plausibly reaches.
-	maxHopKM = 200
 )
 
 // Self is this radio.
@@ -63,12 +61,15 @@ type Resolver struct {
 	relays []store.Contact // most recently heard first
 	byKey  map[string]store.Contact
 	links  map[[2]string]int
+	// maxHopKM is further than a single radio hop plausibly reaches.
+	maxHopKM float64
 }
 
-// New builds a resolver with no link evidence.
-func New(contacts []store.Contact, self Self) *Resolver {
+// New builds a resolver with no link evidence. A candidate further than
+// maxHopKM from the previous node is not taken as the relay on distance alone.
+func New(contacts []store.Contact, self Self, maxHopKM float64) *Resolver {
 	self.Key = strings.ToLower(self.Key)
-	r := &Resolver{self: self, byKey: map[string]store.Contact{}, links: map[[2]string]int{}}
+	r := &Resolver{self: self, maxHopKM: maxHopKM, byKey: map[string]store.Contact{}, links: map[[2]string]int{}}
 	for _, c := range contacts {
 		r.byKey[c.PublicKey] = c
 		if c.Type == typeRepeater || c.Type == typeRoom {
@@ -133,7 +134,7 @@ func (r *Resolver) pick(hash string, adjacent []string, near point) store.PathHo
 		}
 		if c, ok := r.byLinks(m, adjacent); ok {
 			chosen, by = c, ByLink
-		} else if c, ok := byDistance(m, near); ok {
+		} else if c, ok := r.byDistance(m, near); ok {
 			chosen, by = c, ByDistance
 		}
 	}
@@ -162,7 +163,7 @@ func (r *Resolver) byLinks(m []store.Contact, adjacent []string) (best store.Con
 // byDistance returns a candidate that is clearly the plausible one: the only
 // one in radio range, or less than half as far as the next. Every candidate
 // needs a position, or the unplaced one could be the right one.
-func byDistance(m []store.Contact, near point) (store.Contact, bool) {
+func (r *Resolver) byDistance(m []store.Contact, near point) (store.Contact, bool) {
 	if !near.ok {
 		return store.Contact{}, false
 	}
@@ -180,7 +181,7 @@ func byDistance(m []store.Contact, near point) (store.Contact, bool) {
 			second = d
 		}
 	}
-	return best, first <= maxHopKM && (second > maxHopKM || first*2 < second)
+	return best, first <= r.maxHopKM && (second > r.maxHopKM || first*2 < second)
 }
 
 // Path resolves a flood path, which runs from the sender (origin, if known) to
@@ -224,12 +225,12 @@ func (r *Resolver) addChain(keys []string) {
 
 // Load builds a resolver from the store, taking link evidence only from
 // observations whose hashes are unambiguous.
-func Load(ctx context.Context, st *store.Store, self Self) (*Resolver, error) {
+func Load(ctx context.Context, st *store.Store, self Self, maxHopKM float64) (*Resolver, error) {
 	contacts, err := st.ListContacts(ctx, store.ContactFilter{})
 	if err != nil {
 		return nil, err
 	}
-	r := New(contacts, self)
+	r := New(contacts, self, maxHopKM)
 
 	ns, err := st.LatestNeighbors(ctx, "")
 	if err != nil {

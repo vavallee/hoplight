@@ -40,7 +40,7 @@ func newFakeRadio(t *testing.T) *fakeRadio {
 	if err != nil {
 		t.Fatal(err)
 	}
-	self := &protocol.SelfInfo{Name: "observer-1", PublicKeyHex: hex.EncodeToString(pub), FreqKHz: 910525, BandwidthHz: 62500, SF: 7, CR: 5}
+	self := &protocol.SelfInfo{Name: "observer-1", PublicKeyHex: hex.EncodeToString(pub), FreqKHz: 869618, BandwidthHz: 62500, SF: 8, CR: 5}
 	copy(self.PublicKey[:], pub)
 	return &fakeRadio{prv: prv, state: radio.State{State: radio.StateConnected, Self: self,
 		Device: &protocol.DeviceInfo{Model: "Heltec V4", FirmwareVersion: "v1.9.0", BuildDate: "1 Dec 2026"}}}
@@ -106,7 +106,7 @@ func newFakeBroker(t *testing.T) *fakeBroker {
 // sink builds a community sink that trusts and may dial the fake broker.
 func (b *fakeBroker) sink(t *testing.T, r Radio) *communitySink {
 	t.Helper()
-	cfg, _ := json.Marshal(CommunityConfig{Broker: "wss://" + b.srv.Listener.Addr().String(), IATA: "yhz", Audience: "broker.example"})
+	cfg, _ := json.Marshal(CommunityConfig{Broker: "wss://" + b.srv.Listener.Addr().String(), IATA: "sea", Audience: "broker.example"})
 	s, err := newCommunity(cfg, Policy{}, r, "HopLight/test", slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -169,7 +169,7 @@ func TestCommunityFeed(t *testing.T) {
 	if claims.PublicKey != pub || claims.Owner != pub || claims.Aud != "broker.example" || claims.Client != "HopLight/test" || claims.Exp-claims.IAT != 55*60 {
 		t.Fatalf("claims %+v", claims)
 	}
-	if !c.WillFlag || !c.WillRetain || c.WillTopic != "meshcore/YHZ/"+pub+"/status" || !strings.Contains(string(c.WillMessage), `"offline"`) {
+	if !c.WillFlag || !c.WillRetain || c.WillTopic != "meshcore/SEA/"+pub+"/status" || !strings.Contains(string(c.WillMessage), `"offline"`) {
 		t.Fatalf("will %q %s", c.WillTopic, c.WillMessage)
 	}
 	if got := receive(t, states, "state"); got != "" {
@@ -177,8 +177,8 @@ func TestCommunityFeed(t *testing.T) {
 	}
 
 	st := receive(t, b.messages, "online status")
-	if st.topic != "meshcore/YHZ/"+pub+"/status" || !st.retain || st.body["status"] != "online" || st.body["origin"] != "observer-1" ||
-		st.body["radio"] != "910.525,62.5,7,5" || st.body["firmware_version"] != "v1.9.0 (Build: 1 Dec 2026)" {
+	if st.topic != "meshcore/SEA/"+pub+"/status" || !st.retain || st.body["status"] != "online" || st.body["origin"] != "observer-1" ||
+		st.body["radio"] != "869.618,62.5,8,5" || st.body["firmware_version"] != "v1.9.0 (Build: 1 Dec 2026)" {
 		t.Fatalf("status %+v", st)
 	}
 	if stats := st.body["stats"].(map[string]any); stats["battery_mv"] != 4100.0 || stats["errors"] != 2.0 {
@@ -200,7 +200,7 @@ func TestCommunityFeed(t *testing.T) {
 		"path": "ab,cd", "raw": "0A02ABCD11223344", "len": "8", "payload_len": "4", "SNR": -3.25, "RSSI": -91.0,
 		"timestamp": "2026-12-10T17:50:40.000000Z", "time": "17:50:40", "date": "10/12/2026",
 	}
-	if m.topic != "meshcore/YHZ/"+pub+"/packets" || m.retain {
+	if m.topic != "meshcore/SEA/"+pub+"/packets" || m.retain {
 		t.Fatalf("packet topic %q retain %v", m.topic, m.retain)
 	}
 	for k, v := range want {
@@ -254,13 +254,40 @@ func TestCommunityFeedTestPublishesNothing(t *testing.T) {
 	}
 }
 
+func TestCommunityTopic(t *testing.T) {
+	r := newFakeRadio(t)
+	for name, tc := range map[string]struct{ cfg, want string }{
+		"default root":    {`{"broker":"wss://mqtt.example:443","iata":"sea"}`, "meshcore/SEA/K/packets"},
+		"any region name": {`{"broker":"wss://mqtt.example:443","iata":"north-1"}`, "meshcore/NORTH-1/K/packets"},
+		"custom root":     {`{"broker":"wss://mqtt.example:443","iata":"SEA","topic_root":"testnet"}`, "testnet/SEA/K/packets"},
+		"nested root":     {`{"broker":"wss://mqtt.example:443","iata":"SEA","topic_root":" mesh/test "}`, "mesh/test/SEA/K/packets"},
+	} {
+		s, err := newCommunity([]byte(tc.cfg), Policy{}, r, "v", slog.Default())
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := s.topic("K", "packets"); got != tc.want {
+			t.Errorf("%s: topic %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
 func TestCommunityConfig(t *testing.T) {
 	r := newFakeRadio(t)
 	for name, cfg := range map[string]string{
-		"plain websocket":  `{"broker":"ws://mqtt.example:443","iata":"YHZ"}`,
-		"no region":        `{"broker":"wss://mqtt.example:443"}`,
-		"bad region":       `{"broker":"wss://mqtt.example:443","iata":"HALIFAX"}`,
-		"unknown settings": `{"broker":"wss://mqtt.example:443","iata":"YHZ","password":"x"}`,
+		"plain websocket":   `{"broker":"ws://mqtt.example:443","iata":"SEA"}`,
+		"no region":         `{"broker":"wss://mqtt.example:443"}`,
+		"wildcard region":   `{"broker":"wss://mqtt.example:443","iata":"SE+"}`,
+		"multi-level":       `{"broker":"wss://mqtt.example:443","iata":"#"}`,
+		"region separator":  `{"broker":"wss://mqtt.example:443","iata":"SEA/ns"}`,
+		"control in region": "{\"broker\":\"wss://mqtt.example:443\",\"iata\":\"SE\\u0000\"}",
+		"long region":       `{"broker":"wss://mqtt.example:443","iata":"` + strings.Repeat("A", 33) + `"}`,
+		"wildcard root":     `{"broker":"wss://mqtt.example:443","iata":"SEA","topic_root":"mesh/#"}`,
+		"plus in root":      `{"broker":"wss://mqtt.example:443","iata":"SEA","topic_root":"a+b"}`,
+		"leading slash":     `{"broker":"wss://mqtt.example:443","iata":"SEA","topic_root":"/mesh"}`,
+		"empty segment":     `{"broker":"wss://mqtt.example:443","iata":"SEA","topic_root":"mesh//test"}`,
+		"long root":         `{"broker":"wss://mqtt.example:443","iata":"SEA","topic_root":"` + strings.Repeat("a", 65) + `"}`,
+		"unknown settings":  `{"broker":"wss://mqtt.example:443","iata":"SEA","password":"x"}`,
 	} {
 		if _, err := newCommunity([]byte(cfg), Policy{}, r, "v", slog.Default()); err == nil {
 			t.Errorf("%s accepted", name)

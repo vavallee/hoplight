@@ -45,7 +45,7 @@ func TestBuildCoverage(t *testing.T) {
 	hear(ctx, t, st, bogus, 0, 1)
 	since := time.Now().Add(-time.Hour).UnixMilli()
 
-	got, err := BuildCoverage(ctx, st, hops.Self{Lat: 45, Lon: -66}, since)
+	got, err := BuildCoverage(ctx, st, hops.Self{Lat: 45, Lon: -66}, since, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,9 +59,26 @@ func TestBuildCoverage(t *testing.T) {
 	if e.Name != "east" || math.Abs(e.Bearing-90) > 0.2 {
 		t.Errorf("east: %+v", e)
 	}
-	none, err := BuildCoverage(ctx, st, hops.Self{}, since)
+	none, err := BuildCoverage(ctx, st, hops.Self{}, since, 1000)
 	if err != nil || none.HasPosition || len(none.Nodes) != 0 {
 		t.Fatalf("without a position: %+v %v", none, err)
+	}
+}
+
+func TestBuildCoverageHonoursTheDistanceLimit(t *testing.T) {
+	ctx, st := testStore(t)
+	north, east := key("aa"), key("bb")
+	addNode(ctx, t, st, north, "north", 2, 45.1, -66) // about 11 km
+	addNode(ctx, t, st, east, "east", 2, 45, -65.5)   // about 39 km
+	hear(ctx, t, st, north, 0, 4)
+	hear(ctx, t, st, east, 0, 4)
+
+	got, err := BuildCoverage(ctx, st, hops.Self{Lat: 45, Lon: -66}, time.Now().Add(-time.Hour).UnixMilli(), 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Nodes) != 1 || got.Nodes[0].Name != "north" || got.Unplaced != 1 {
+		t.Fatalf("coverage: %+v", got)
 	}
 }
 
@@ -81,7 +98,7 @@ func TestBuildLinks(t *testing.T) {
 	c := key("cc")
 	hear(ctx, t, st, c, 0, 3) // heard, but nothing says how it hears us
 
-	got, err := BuildLinks(ctx, st, hops.New(mustContacts(ctx, t, st), hops.Self{Key: me}), me, "me", time.Now().Add(-time.Hour).UnixMilli())
+	got, err := BuildLinks(ctx, st, hops.New(mustContacts(ctx, t, st), hops.Self{Key: me}, 200), me, "me", time.Now().Add(-time.Hour).UnixMilli())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +140,7 @@ func TestBuildCollisions(t *testing.T) {
 	add("B", 1, "aa22", 1)
 	add("C", 2, "aa", 1) // direct routing: not a travelled path
 
-	got, err := BuildCollisions(ctx, st, time.Now().Add(-time.Hour).UnixMilli())
+	got, err := BuildCollisions(ctx, st, time.Now().Add(-time.Hour).UnixMilli(), 200)
 	if err != nil {
 		t.Fatal(err)
 	}

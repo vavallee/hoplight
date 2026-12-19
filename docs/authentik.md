@@ -49,7 +49,7 @@ If an Authentik proxy outpost already protects the host (for example Traefik `fo
 
 ```env
 HOPLIGHT_AUTH_MODE=proxy
-HOPLIGHT_TRUSTED_PROXIES=10.42.0.0/16    # the proxy/ingress pod CIDR, nothing wider
+HOPLIGHT_TRUSTED_PROXIES=<proxy-cidr>    # the proxy/ingress address range, nothing wider
 HOPLIGHT_OIDC_ADMIN_GROUPS=hoplight-admins
 HOPLIGHT_OIDC_OPERATOR_GROUPS=hoplight-operators
 HOPLIGHT_OIDC_VIEWER_GROUPS=hoplight-viewers

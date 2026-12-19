@@ -6,6 +6,12 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Added
 
+- `HOPLIGHT_MAP_TILE_URL` and `HOPLIGHT_MAP_ATTRIBUTION` choose the map tile server; the Content-Security-Policy follows the configured host. The default is unchanged.
+- `HOPLIGHT_MAX_HOP_KM` (200) and `HOPLIGHT_MAX_COVERAGE_KM` (1000) replace the fixed distance limits used to resolve path hashes and to drop bad positions from the Antenna view.
+- The community feed takes a `topic_root` (default `meshcore`) and accepts any region name that is a valid MQTT topic level, not only a three-letter airport code.
+- Radio presets for the regions in the MeshCore app's suggested settings (Australia, Brazil, Costa Rica, Czech Republic, 433 MHz EU, Netherlands, Portugal, Thailand, Vietnam and more). The New Zealand preset is now labelled Gisborne, which is what its numbers are, and a Narrow one is added.
+- Metric or imperial units for distances (map scale, Antenna view) and telemetry temperatures, chosen under Account → Display and kept per browser. The API and exports are unchanged.
+- Release pipeline: a `v*` tag publishes a GitHub release with binaries for Linux (amd64, arm64, armv7), macOS (amd64, arm64) and Windows (amd64), checksums and notes from this changelog; versions with a hyphen (`-alpha.1`) are prereleases, and their container image no longer takes the `latest` or `major.minor` tags. CI smoke-tests the amd64 and arm64 images, uploads coverage to Codecov, and runs CodeQL and dependency review.
 - Live packet animation on the map and topology graph, with a one-hour replay.
 - Messages show every heard copy with its relays and signal; reply, conversation search, resend and copy.
 - Network health page: repeater activity, last-hop signal and node clock error.
@@ -19,15 +25,17 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 - Auto refresh on a repeater's Manage tab: off, 1, 5, 15 or 30 minutes. It reloads stored status, telemetry, links and neighbours without transmitting, and can also ask the repeater for status at intervals of 5 minutes or more. It pauses while the browser tab is hidden and is remembered per browser.
 - Repeater management section in the navigation: Repeaters, a direct entry for each repeater with a saved password or marked favourite, Health and Diagnostics.
 - Metrics export: `repeater_neighbour` measurement with the SNR each favourite repeater reports for each neighbour, requested hourly by `HOPLIGHT_REPEATER_POLL`; `trace` and `trace_hop` gain `path` and `target` tags, and `trace_hop` gains `from`.
+- Tests for secret storage, configuration, authentication, the store, the importer, the radio transport and client, the protocol codec and the event bus; `npm run test:coverage` in `web/` reports web coverage.
 
 ### Changed
 
-- Packet summaries and the packet view show a node as name and hash, for example `blackmonday (aa)`, and resolve your own radio's hash to its name.
+- Packet summaries and the packet view show a node as name and hash, for example `Hilltop (aa)`, and resolve your own radio's hash to its name.
 - Status history requests may return up to 20,000 replies (was 5,000).
 - Licence changed from MIT to GPL-3.0-or-later.
 - Shared hop hashes are resolved by observed links, distance and recency.
 - Pages fit a phone screen.
 - A repeater or room server opens on its Manage tab for users with `repeater:admin`. The Radio page is now My radio, and signal figures say whether they were measured at your radio or reported by the repeater.
+- Documentation and deploy examples no longer assume one site: placeholder region, broker, storage class and proxy range, pinned image tags, a compose-aware RemoteTerm import, and a secret-scanning CI job.
 
 ### Fixed
 

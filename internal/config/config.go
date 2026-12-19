@@ -10,10 +10,12 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/netip"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -45,6 +47,7 @@ type Config struct {
 
 	Radio RadioConfig
 	Auth  AuthConfig
+	Map   MapConfig
 
 	TrustedProxies []netip.Prefix
 
@@ -63,8 +66,28 @@ type Config struct {
 	// Apprise, MQTT targets inside the LAN/cluster). Loopback and cloud
 	// metadata addresses are always refused.
 	EgressAllow []netip.Prefix
+	// MaxCoverageKM drops heard nodes placed further away than this from
+	// the antenna coverage view, as bad GPS data.
+	MaxCoverageKM float64
 	// SimSeed seeds the simulated radio (transport "sim").
 	SimSeed uint64
+}
+
+// MapConfig describes the raster basemap the UI draws.
+type MapConfig struct {
+	// TileURL is a template containing {z}, {x} and {y}.
+	TileURL     string
+	Attribution string
+}
+
+// TileOrigin returns scheme://host of the tile server, the one third-party
+// origin the Content-Security-Policy admits.
+func (m MapConfig) TileOrigin() string {
+	u, err := url.Parse(m.TileURL)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 // RadioConfig describes how to reach the companion radio.
@@ -80,6 +103,9 @@ type RadioConfig struct {
 	// RepeaterPoll, when set, requests status and telemetry from favourite
 	// repeaters and room servers this often (0 = off).
 	RepeaterPoll time.Duration
+	// MaxHopKM is the furthest a single radio hop is taken to reach when
+	// choosing between relays that share a path hash.
+	MaxHopKM float64
 }
 
 // AuthConfig holds authentication settings.
@@ -158,6 +184,14 @@ func Load() (*Config, error) {
 		}
 		return d
 	}
+	positive := func(name, def string) float64 {
+		s := get(name, def)
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f <= 0 {
+			errs = append(errs, fmt.Errorf("HOPLIGHT_%s must be a number above 0, got %q", name, s))
+		}
+		return f
+	}
 	boolean := func(name string, def bool) bool {
 		s := get(name, strconv.FormatBool(def))
 		b, err := strconv.ParseBool(s)
@@ -178,6 +212,7 @@ func Load() (*Config, error) {
 		MessageRetention: dur("MESSAGE_RETENTION", "0"),
 		ContactRetention: dur("CONTACT_RETENTION", "0"),
 		SecretKey:        get("SECRET_KEY", ""),
+		MaxCoverageKM:    positive("MAX_COVERAGE_KM", "1000"),
 	}
 	for _, cidr := range list(get("EGRESS_ALLOW", "")) {
 		p, err := netip.ParsePrefix(cidr)
@@ -215,6 +250,7 @@ func Load() (*Config, error) {
 		TxMinGap:   dur("RADIO_TX_MIN_GAP", "2s"),
 		// Not under RADIO_: it is about the mesh, not the link to the radio.
 		RepeaterPoll: dur("REPEATER_POLL", "0"),
+		MaxHopKM:     positive("MAX_HOP_KM", "200"),
 	}
 	if p := c.Radio.RepeaterPoll; p != 0 && p < 15*time.Minute {
 		errs = append(errs, fmt.Errorf("HOPLIGHT_REPEATER_POLL must be 0 (off) or at least 15m, got %s", p))
@@ -229,6 +265,14 @@ func Load() (*Config, error) {
 	case "serial", "sim", "none":
 	default:
 		errs = append(errs, fmt.Errorf("HOPLIGHT_RADIO_TRANSPORT must be tcp, serial, sim or none, got %q", c.Radio.Transport))
+	}
+
+	c.Map = MapConfig{
+		TileURL:     get("MAP_TILE_URL", defaultTileURL),
+		Attribution: get("MAP_ATTRIBUTION", defaultAttribution),
+	}
+	if err := validateTileURL(c.Map.TileURL); err != nil {
+		errs = append(errs, fmt.Errorf("HOPLIGHT_MAP_TILE_URL: %w", err))
 	}
 
 	a := AuthConfig{
@@ -293,6 +337,55 @@ func Load() (*Config, error) {
 		return nil, errors.Join(errs...)
 	}
 	return c, nil
+}
+
+const (
+	defaultTileURL     = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+	defaultAttribution = `© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors`
+)
+
+// hostnamePattern is one DNS name: labels of letters, digits and inner hyphens.
+var hostnamePattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$`)
+
+// validateTileURL accepts a template whose host is one plain name or address
+// and an optional port. The scheme and host are copied into the
+// Content-Security-Policy, so a wildcard, a list, a quote or a semicolon in the
+// host would widen or break the policy.
+func validateTileURL(raw string) error {
+	if authority := authorityOf(raw); strings.Contains(authority, "{") {
+		return fmt.Errorf("the host cannot hold a placeholder such as {s}: the Content-Security-Policy needs one fixed host, so use a single tile host, got %q", raw)
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("must be an absolute http(s) URL, got %q", raw)
+	}
+	if u.User != nil {
+		return fmt.Errorf("must not contain credentials, got %q", raw)
+	}
+	if host := u.Hostname(); net.ParseIP(host) == nil && !hostnamePattern.MatchString(host) {
+		return fmt.Errorf("host %q must be one plain host name or IP address", host)
+	}
+	if port := u.Port(); port != "" {
+		if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+			return fmt.Errorf("port %q must be a number from 1 to 65535", port)
+		}
+	}
+	for _, placeholder := range []string{"{z}", "{x}", "{y}"} {
+		if !strings.Contains(raw, placeholder) {
+			return fmt.Errorf("must contain %s, got %q", placeholder, raw)
+		}
+	}
+	return nil
+}
+
+// authorityOf returns the part of raw between "://" and the next "/", or "".
+func authorityOf(raw string) string {
+	_, rest, found := strings.Cut(raw, "://")
+	if !found {
+		return ""
+	}
+	authority, _, _ := strings.Cut(rest, "/")
+	return authority
 }
 
 func validRole(r string) bool { return r == "admin" || r == "operator" || r == "viewer" }

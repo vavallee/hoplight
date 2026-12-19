@@ -78,6 +78,13 @@ type meResp struct {
 	Via         string      `json:"via"`
 	Permissions []string    `json:"permissions"`
 	CSRFToken   string      `json:"csrf_token,omitempty"`
+	Map         mapResp     `json:"map"`
+}
+
+// mapResp tells the UI which raster tiles to draw.
+type mapResp struct {
+	TileURL     string `json:"tile_url"`
+	Attribution string `json:"attribution"`
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
@@ -87,7 +94,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "account no longer exists")
 		return
 	}
-	resp := meResp{User: u, Via: p.Via, Permissions: p.Permissions()}
+	resp := meResp{User: u, Via: p.Via, Permissions: p.Permissions(), Map: mapResp{TileURL: s.cfg.Map.TileURL, Attribution: s.cfg.Map.Attribution}}
 	if p.Via == "session" {
 		resp.CSRFToken = s.auth.CSRFToken(r)
 	}

@@ -19,6 +19,10 @@ HopLight reads its configuration from environment variables only. Any variable c
 | `HOPLIGHT_CONTACT_RETENTION` | `0` | Remove contacts not heard for this long that are not favourites, blocked, annotated, on the radio, in a direct conversation or holding a saved password; `0` keeps them all |
 | `HOPLIGHT_TX_MIN_SPACING` | `30s` | Minimum gap between transmissions in diagnostic runs |
 | `HOPLIGHT_EGRESS_ALLOW` | *(empty)* | Private CIDRs that integrations may connect to |
+| `HOPLIGHT_MAP_TILE_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Raster tile template for the map. An http(s) URL containing `{z}`, `{x}` and `{y}`. Its scheme and host become the only third-party origin the Content-Security-Policy allows, so the host must be one fixed name or address with an optional port: no wildcard, no credentials, and no subdomain placeholder such as `{s}` (use a single tile host instead). A key in the URL is visible to signed-in users. |
+| `HOPLIGHT_MAP_ATTRIBUTION` | OpenStreetMap contributors | Credit shown on the map. Rendered as HTML, so only set it to text you trust. |
+| `HOPLIGHT_MAX_HOP_KM` | `200` | Furthest a single radio hop is taken to reach. When several repeaters share a path hash, a candidate beyond this distance is not chosen on distance alone. Raise it for long line-of-sight links. Must be above 0. |
+| `HOPLIGHT_MAX_COVERAGE_KM` | `1000` | Nodes heard directly but placed further away than this are left off the Antenna view as bad GPS data. Must be above 0. |
 
 ## Radio
 
@@ -53,32 +57,75 @@ HopLight reads its configuration from environment variables only. Any variable c
 | `HOPLIGHT_PROXY_EMAIL_HEADER` | `X-authentik-email` | |
 | `HOPLIGHT_PROXY_NAME_HEADER` | `X-authentik-name` | |
 
+## Display units
+
+Distances and temperatures are shown in metric (km, °C) by default. Each person can switch to imperial (mi, °F) under Account → Display; the choice is kept in that browser and affects only what is shown. The API, metrics and exports stay in km and °C.
+
 ## Commands
 
 ```
 hoplight serve                    # default
 hoplight healthcheck              # container HEALTHCHECK
 hoplight import-remoteterm <db>   # one-shot import; run with the server stopped
-hoplight add-integration <type> <name> < config.json   # takes effect at the next start
+hoplight add-integration <type> <name> [json]   # config as an argument; takes effect at the next start
+hoplight reset-password <username>   # new password on standard input; re-enables the account and ends its sessions
 hoplight version
 ```
 
+## Notification and event integrations
+
+Add these under Admin → Integrations, or with `hoplight add-integration <type> <name> '<json>'`. The `webhook`, `apprise` and `mqtt` types share two keys:
+
+| Key | Meaning |
+|---|---|
+| `events` | Required list of events to forward: `message.dm`, `message.channel`, `node.new`, `radio.status`, `packet.rx` (every packet; high volume) and `diag.finished` |
+| `channels` | Channel ids to limit `message.channel` to; empty means every unmuted channel |
+
+**`webhook`** posts each event as JSON. Each request carries `X-HopLight-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<body>">` and `X-HopLight-Timestamp`, so receivers can verify the origin and reject replays.
+
+| Key | Meaning |
+|---|---|
+| `url` | `https` or `http` address to post to |
+| `secret` | Optional key for the signature |
+
+**`apprise`** posts to an [Apprise API](https://github.com/caronc/apprise-api) server. Events without human-readable text, such as raw packets, are skipped.
+
+| Key | Meaning |
+|---|---|
+| `url` | Apprise endpoint, for example `http://apprise:8000/notify/<config-key>` (stateful) or `/notify` (stateless) |
+| `urls` | Stateless mode: list of Apprise target URLs |
+| `tag` | Optional Apprise tag to notify |
+
+**`mqtt`** publishes each event to `<topic_prefix>/<event with / for .>`, for example `hoplight/message/dm`. Radio status is also published retained to `<topic_prefix>/status`, and `<topic_prefix>/online` is `true` while HopLight is connected.
+
+| Key | Meaning |
+|---|---|
+| `broker` | `tcp://host:1883` or `ssl://host:8883` |
+| `username`, `password` | Optional credentials |
+| `client_id` | Default: `hoplight-` and a random suffix |
+| `topic_prefix` | Default: `hoplight`; must not contain `#` or `+` |
+| `qos` | `0` (default), `1` or `2` |
+| `insecure_skip_verify` | Skip TLS certificate verification, for self-signed brokers on a trusted network |
+
+A destination on a private address needs `HOPLIGHT_EGRESS_ALLOW`.
+
 ## Community packet feed
 
-The `community` integration makes HopLight a MeshCore observer: each packet the radio hears is published over MQTT to a broker that map and analyzer sites read. Add one under Settings → Integrations, or:
+The `community` integration makes HopLight a MeshCore observer: each packet the radio hears is published over MQTT to a broker that map and analyzer sites read. The broker address and region code come from the community you join; the values below are placeholders. Add one under Admin → Integrations, or:
 
 ```sh
-hoplight add-integration community "MeshCore Canada" \
-  '{"broker":"wss://mqtt1.meshcore.ca:443","iata":"YHZ"}'
+hoplight add-integration community "Example community" \
+  '{"broker":"wss://mqtt.example.org:443","iata":"SEA"}'
 ```
 
 | Setting | Meaning |
 |---|---|
 | `broker` | `wss://host:port`; TLS only |
-| `iata` | three-letter airport code of your region, as the broker's community uses it |
+| `iata` | your region, as the broker's community names it, usually a three-letter airport code. Up to 32 characters, upper-cased, with no `#`, `+`, `/` or control characters |
+| `topic_root` | topic every message is published under; default `meshcore`. Up to 64 characters; `/` separates non-empty levels (`mesh/test`); no `#` or `+` |
 | `audience` | broker name written into the login token; default: the broker host |
 
-Published to the broker, under `meshcore/<iata>/<radio public key>/`:
+Published to the broker, under `<topic_root>/<iata>/<radio public key>/` (by default `meshcore/<iata>/...`):
 
 - `packets`: every received packet as it was on air, with SNR, RSSI and time. Encrypted payloads stay encrypted.
 - `status` (retained): radio name, public key, board model, firmware version, radio settings, battery, noise floor and airtime.

@@ -79,6 +79,7 @@ interface FormState {
   tag: string
   broker: string
   iata: string
+  topic_root: string
   audience: string
   username: string
   client_id: string
@@ -116,6 +117,7 @@ export function emptyForm(type: IntegrationType = 'webhook'): FormState {
     tag: '',
     broker: '',
     iata: '',
+    topic_root: '',
     audience: '',
     username: '',
     client_id: '',
@@ -155,6 +157,7 @@ function formFrom(i: Integration): FormState {
     tag: c.tag ?? '',
     broker: c.broker ?? '',
     iata: c.iata ?? '',
+    topic_root: c.topic_root ?? '',
     audience: c.audience ?? '',
     client_id: c.client_id ?? '',
     topic_prefix: c.topic_prefix ?? '',
@@ -177,6 +180,23 @@ function formFrom(i: Integration): FormState {
 }
 
 /** The secret value to send: a new value, the placeholder (keep), or empty (clear). */
+const MAX_REGION = 32
+const MAX_TOPIC_ROOT = 64
+/** MQTT topic levels: no wildcard, separator or control character. */
+const TOPIC_LEVEL = /^[^#+/\p{Cc}]+$/u
+
+/** A community region is one topic level: any name up to 32 characters. */
+export function isValidRegion(region: string): boolean {
+  const r = region.trim()
+  return r.length <= MAX_REGION && TOPIC_LEVEL.test(r)
+}
+
+/** An empty topic root means the default; otherwise non-empty levels joined by "/". */
+export function isValidTopicRoot(root: string): boolean {
+  const r = root.trim()
+  return r === '' || (r.length <= MAX_TOPIC_ROOT && r.split('/').every((level) => TOPIC_LEVEL.test(level)))
+}
+
 export function secretToSend(f: Pick<FormState, 'secret' | 'hasStoredSecret' | 'clearSecret'>): string | undefined {
   if (f.secret) return f.secret
   if (f.hasStoredSecret && !f.clearSecret) return REDACTED
@@ -198,7 +218,7 @@ export function buildConfig(f: FormState): IntegrationConfig {
     }
     case 'community':
       // The server sets the events: a feed carries packets only.
-      return { events: ['packet.rx'], broker: f.broker.trim(), iata: f.iata.trim().toUpperCase(), ...(f.audience.trim() ? { audience: f.audience.trim() } : {}) }
+      return { events: ['packet.rx'], broker: f.broker.trim(), iata: f.iata.trim().toUpperCase(), ...(f.topic_root.trim() ? { topic_root: f.topic_root.trim() } : {}), ...(f.audience.trim() ? { audience: f.audience.trim() } : {}) }
     case 'mqtt':
       return {
         ...common,
@@ -280,7 +300,7 @@ function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; 
   const toggleIn = (list: string[], v: string, on: boolean) => (on ? [...list, v] : list.filter((x) => x !== v))
   const feed = f.type === 'community'
   const valid = feed
-    ? f.name.trim() && f.broker.trim() && /^[A-Za-z]{3}$/.test(f.iata.trim())
+    ? f.name.trim() && f.broker.trim() && isValidRegion(f.iata) && isValidTopicRoot(f.topic_root)
     : f.type === 'influxdb'
       ? f.name.trim() && f.url.trim() && (f.influxApi === 'v2' ? f.bucket.trim() : f.database.trim())
       : f.type === 'postgres'
@@ -382,11 +402,14 @@ function IntegrationModal({ editing, onClose }: { editing: Integration | 'new'; 
         {feed && (
           <>
             <Field label="Broker" hint="wss://host:port, as your community publishes it.">
-              {(id, d) => <Input id={id} aria-describedby={d} placeholder="wss://mqtt1.meshcore.ca:443" value={f.broker} onChange={(e) => set({ broker: e.target.value })} />}
+              {(id, d) => <Input id={id} aria-describedby={d} placeholder="wss://mqtt.example.org:443" value={f.broker} onChange={(e) => set({ broker: e.target.value })} />}
             </Field>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Region (IATA)" hint="Three-letter airport code, for example YHZ.">
-                {(id, d) => <Input id={id} aria-describedby={d} maxLength={3} className="uppercase" value={f.iata} onChange={(e) => set({ iata: e.target.value })} />}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Region" hint="Usually a three-letter airport code, for example SEA. No # + or /.">
+                {(id, d) => <Input id={id} aria-describedby={d} maxLength={MAX_REGION} pattern="[^#+/]+" className="uppercase" value={f.iata} onChange={(e) => set({ iata: e.target.value })} />}
+              </Field>
+              <Field label="Topic root" hint="Default: meshcore. Levels are separated by /, with no # or +.">
+                {(id, d) => <Input id={id} aria-describedby={d} placeholder="meshcore" maxLength={MAX_TOPIC_ROOT} pattern="[^#+]+" value={f.topic_root} onChange={(e) => set({ topic_root: e.target.value })} />}
               </Field>
               <Field label="Token audience" hint="Default: the broker host.">
                 {(id, d) => <Input id={id} aria-describedby={d} value={f.audience} onChange={(e) => set({ audience: e.target.value })} />}

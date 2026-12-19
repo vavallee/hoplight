@@ -83,8 +83,18 @@ jobs:
           missing=$(git ls-files '*.go' '*.ts' '*.tsx' '*.css' | xargs grep -L 'SPDX-License-Identifier: GPL-3.0-or-later' || true)
           test -z "$missing" || (echo "$missing"; exit 1)
 
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   image:
-    needs: [go, web, licences, vulnerabilities]
+    needs: [go, web, licences, vulnerabilities, secrets]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -102,12 +112,14 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302
         with:
           images: ghcr.io/${{ github.repository }}
+          # A tag with a hyphen (v0.1.0-alpha.1, v1.0.0-rc.1) is a prerelease:
+          # it gets only its full version, never {{major}}.{{minor}} or latest.
+          flavor: latest=auto
           tags: |
             type=ref,event=pr
             type=edge,branch=main
             type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ !contains(github.ref_name, '-') }}
       - if: github.event_name != 'pull_request'
         uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6
         with:
@@ -133,3 +145,25 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
+  smoke:
+    needs: [image]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux/amd64, linux/arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: matrix.platform == 'linux/arm64'
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          load: true
+          tags: hoplight:smoke
+          cache-from: type=gha
+      - name: the container answers /healthz
+        run: .github/scripts/smoke.sh hoplight:smoke ${{ matrix.platform }}
