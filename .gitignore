@@ -3,6 +3,7 @@
 /bin/
 web/node_modules/
 web/dist/
+web/coverage/
 internal/webui/dist/*
 !internal/webui/dist/.gitkeep
 coverage.out
