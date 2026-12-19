@@ -11,18 +11,21 @@ import { EmptyState } from '../../components/EmptyState'
 import { ErrorBox } from '../../components/ErrorBox'
 import { SnrPill } from '../../components/SignalPill'
 import { LoadingBlock } from '../../components/Spinner'
+import { distanceIn, formatDistance, type UnitSystem } from '../../lib/format'
 import { snrColor } from '../../lib/signal'
+import { useUnits } from '../../lib/units'
 import { niceRange, polar, SECTOR_DEG, sectorRanges } from './insights'
 
 const S = 320
 const C = S / 2
 const R = C - 22
 
-function PolarPlot({ nodes }: { nodes: HeardNode[] }) {
-  const max = niceRange(Math.max(...nodes.map((n) => n.km)))
-  const radius = (km: number) => (km / max) * R
+function PolarPlot({ nodes, units }: { nodes: HeardNode[]; units: UnitSystem }) {
+  const farthest = distanceIn(Math.max(...nodes.map((n) => n.km)), units)
+  const max = niceRange(farthest.value)
+  const radius = (km: number) => (distanceIn(km, units).value / max) * R
   return (
-    <svg viewBox={`0 0 ${S} ${S}`} className="mx-auto w-full max-w-md" role="img" aria-label={`Nodes heard directly, by bearing and distance, out to ${max} km`}>
+    <svg viewBox={`0 0 ${S} ${S}`} className="mx-auto w-full max-w-md" role="img" aria-label={`Nodes heard directly, by bearing and distance, out to ${max} ${farthest.unit}`}>
       {sectorRanges(nodes).map((km, i) => {
         if (km === 0) return null
         const [x1, y1] = polar(C, C, radius(km), i * SECTOR_DEG)
@@ -33,7 +36,7 @@ function PolarPlot({ nodes }: { nodes: HeardNode[] }) {
         <g key={f}>
           <circle cx={C} cy={C} r={R * f} fill="none" className="stroke-zinc-700" />
           <text x={C + 4} y={C - R * f + 12} className="fill-zinc-500 text-[10px]">
-            {Number((max * f).toFixed(1))} km
+            {Number((max * f).toFixed(1))} {farthest.unit}
           </text>
         </g>
       ))}
@@ -50,7 +53,7 @@ function PolarPlot({ nodes }: { nodes: HeardNode[] }) {
         const [x, y] = polar(C, C, radius(n.km), n.bearing)
         return (
           <circle key={n.key} cx={x} cy={y} r="5" fill={snrColor(n.best_snr)} className="stroke-zinc-900" strokeWidth="1.5">
-            <title>{`${n.name || n.key.slice(0, 8)}: ${n.km.toFixed(1)} km at ${Math.round(n.bearing)}°, best SNR ${n.best_snr} dB, heard ${n.count}×`}</title>
+            <title>{`${n.name || n.key.slice(0, 8)}: ${formatDistance(n.km, units)} at ${Math.round(n.bearing)}°, best SNR ${n.best_snr} dB, heard ${n.count}×`}</title>
           </circle>
         )
       })}
@@ -59,6 +62,7 @@ function PolarPlot({ nodes }: { nodes: HeardNode[] }) {
 }
 
 export function AntennaTab({ since }: { since: string }) {
+  const [units] = useUnits()
   const q = useQuery({ queryKey: qk.coverage(since), queryFn: () => api.coverage(since), refetchInterval: 60_000 })
   if (q.isLoading) return <LoadingBlock />
   if (q.error || !q.data) return <ErrorBox error={q.error} title="Could not load coverage" />
@@ -87,7 +91,7 @@ export function AntennaTab({ since }: { since: string }) {
       </p>
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-3">
-          <PolarPlot nodes={nodes} />
+          <PolarPlot nodes={nodes} units={units} />
         </div>
         <ul className="max-h-[28rem] divide-y divide-zinc-800 overflow-y-auto rounded-lg border border-zinc-800 bg-zinc-900">
           {nodes.map((n) => (
@@ -96,7 +100,7 @@ export function AntennaTab({ since }: { since: string }) {
                 {n.name || n.key.slice(0, 8)}
               </Link>
               <span className="font-mono text-zinc-400 tabular-nums">
-                {n.km.toFixed(1)} km · {Math.round(n.bearing)}°
+                {formatDistance(n.km, units)} · {Math.round(n.bearing)}°
               </span>
               <SnrPill snr={n.best_snr} />
             </li>

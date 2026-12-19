@@ -16,9 +16,6 @@ import (
 
 // --- coverage: who this radio hears with no relay ----------------------------
 
-// maxCoverageKM drops positions no LoRa link reaches, which are bad GPS data.
-const maxCoverageKM = 1000
-
 // HeardNode is one node whose own adverts this radio received.
 type HeardNode struct {
 	Key     string  `json:"key"`
@@ -53,8 +50,10 @@ func distanceBearing(lat1, lon1, lat2, lon2 float64) (km, bearing float64) {
 	return km, math.Mod(b+360, 360)
 }
 
-// BuildCoverage places the nodes heard with no relay since sinceMS.
-func BuildCoverage(ctx context.Context, st *store.Store, self hops.Self, sinceMS int64) (*Coverage, error) {
+// BuildCoverage places the nodes heard with no relay since sinceMS. Positions
+// further than maxKM are bad GPS data that no LoRa link reaches; those nodes
+// count as unplaced.
+func BuildCoverage(ctx context.Context, st *store.Store, self hops.Self, sinceMS int64, maxKM float64) (*Coverage, error) {
 	contacts, err := st.ListContacts(ctx, store.ContactFilter{})
 	if err != nil {
 		return nil, err
@@ -101,7 +100,7 @@ func BuildCoverage(ctx context.Context, st *store.Store, self hops.Self, sinceMS
 			continue
 		}
 		km, bearing := distanceBearing(self.Lat, self.Lon, *c.Lat, *c.Lon)
-		if km > maxCoverageKM {
+		if km > maxKM {
 			out.Unplaced++
 			continue
 		}
@@ -309,7 +308,7 @@ type Collisions struct {
 
 // BuildCollisions groups the repeaters heard since sinceMS by 1, 2 and 3 byte
 // prefix, and counts the hops of received flood packets that were ambiguous.
-func BuildCollisions(ctx context.Context, st *store.Store, sinceMS int64) (*Collisions, error) {
+func BuildCollisions(ctx context.Context, st *store.Store, sinceMS int64, maxHopKM float64) (*Collisions, error) {
 	contacts, err := st.ListContacts(ctx, store.ContactFilter{})
 	if err != nil {
 		return nil, err
@@ -322,7 +321,7 @@ func BuildCollisions(ctx context.Context, st *store.Store, sinceMS int64) (*Coll
 	}
 	// Hops are matched against every known repeater: one not heard from lately
 	// may still be relaying.
-	res := hops.New(contacts, hops.Self{})
+	res := hops.New(contacts, hops.Self{}, maxHopKM)
 
 	heard := map[string]int{}
 	err = st.Receptions(ctx, sinceMS, healthPacketLimit, func(r store.Reception) {

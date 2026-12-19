@@ -1,6 +1,8 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { LPPValue } from '../api/types'
+
 /** Human relative time, e.g. "3m ago", "in 5s", "2d ago". */
 export function relativeTime(ms: number, now = Date.now()): string {
   if (!ms) return 'never'
@@ -108,4 +110,28 @@ export function windowToMs(w: string): number {
   if (!m) return 0
   const n = Number(m[1])
   return n * ({ s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const)[m[2] as 's' | 'm' | 'h' | 'd']
+}
+
+/** Which units distances and temperatures are shown in. The API always speaks km and °C. */
+export type UnitSystem = 'metric' | 'imperial'
+
+const KM_PER_MILE = 1.609344
+
+export function distanceIn(km: number, units: UnitSystem): { value: number; unit: 'km' | 'mi' } {
+  return units === 'imperial' ? { value: km / KM_PER_MILE, unit: 'mi' } : { value: km, unit: 'km' }
+}
+
+export function formatDistance(km: number, units: UnitSystem): string {
+  const { value, unit } = distanceIn(km, units)
+  return `${value.toFixed(1)} ${unit}`
+}
+
+export function temperatureIn(celsius: number, units: UnitSystem): { value: number; unit: '°C' | '°F' } {
+  return units === 'imperial' ? { value: (celsius * 9) / 5 + 32, unit: '°F' } : { value: celsius, unit: '°C' }
+}
+
+/** A telemetry reading with a temperature shown in the chosen units; anything else is returned as is. */
+export function lppInUnits(v: LPPValue, units: UnitSystem): LPPValue {
+  if (units === 'metric' || v.unit !== '°C' || typeof v.value !== 'number') return v
+  return { ...v, ...temperatureIn(v.value, units) }
 }

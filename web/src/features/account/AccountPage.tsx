@@ -9,11 +9,13 @@ import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { ErrorBox } from '../../components/ErrorBox'
-import { Field, Input } from '../../components/Field'
+import { Field, Input, Select } from '../../components/Field'
 import { KeyValueList } from '../../components/KeyValue'
 import { PageHeader } from '../../components/PageHeader'
 import { RelativeTime } from '../../components/RelativeTime'
 import { useToast } from '../../components/Toast'
+import type { UnitSystem } from '../../lib/format'
+import { useUnits } from '../../lib/units'
 import { TokensPanel } from './TokensPanel'
 
 function PasswordCard() {
@@ -50,6 +52,24 @@ function PasswordCard() {
           Change password
         </Button>
       </form>
+    </Card>
+  )
+}
+
+function DisplayCard() {
+  const [units, setUnits] = useUnits()
+  return (
+    <Card title="Display">
+      <div className="max-w-sm">
+        <Field label="Units" hint="Distances and temperatures. Remembered in this browser.">
+          {(id, d) => (
+            <Select id={id} aria-describedby={d} value={units} onChange={(e) => setUnits(e.target.value as UnitSystem)}>
+              <option value="metric">Metric (km, °C)</option>
+              <option value="imperial">Imperial (mi, °F)</option>
+            </Select>
+          )}
+        </Field>
+      </div>
     </Card>
   )
 }
@@ -94,6 +114,7 @@ export default function AccountPage() {
           </Card>
         )}
       </div>
+      <DisplayCard />
       <TokensPanel />
     </div>
   )

@@ -13,7 +13,8 @@ import { Button } from '../../../components/Button'
 import { Card } from '../../../components/Card'
 import { ErrorBox } from '../../../components/ErrorBox'
 import { Segmented } from '../../../components/Field'
-import { absoluteTime } from '../../../lib/format'
+import { absoluteTime, lppInUnits } from '../../../lib/format'
+import { useUnits } from '../../../lib/units'
 import { lppRows, statusRows, type Row } from './historySeries'
 import { NeighbourLinks } from './perf/NeighbourLinks'
 import { fmtValue, PerfChart, SERIES_COLORS, type PerfChartDef } from './perf/PerfChart'
@@ -214,7 +215,8 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
   const links = useQuery({ queryKey: qk.contactLinks(key, since), queryFn: () => api.contactLinks(key, since), refetchInterval: 5 * 60_000 })
 
   const allRows = useMemo(() => statusRows(status.data ?? []), [status.data])
-  const sensors = useMemo(() => lppRows(lpp.data ?? []), [lpp.data])
+  const [units] = useUnits()
+  const sensors = useMemo(() => lppRows((lpp.data ?? []).map((p) => ({ ...p, data: Array.isArray(p.data) ? p.data.map((v) => lppInUnits(v, units)) : p.data }))), [lpp.data, units])
   const allLinks = useMemo(() => links.data ?? [], [links.data])
   const allLinkRows = useMemo(() => linkRows(allLinks), [allLinks])
   const boots = useMemo(() => reboots(allRows), [allRows])

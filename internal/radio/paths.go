@@ -33,7 +33,7 @@ func (s *Service) Resolver(ctx context.Context) *hops.Resolver {
 	if s.resolver != nil && time.Since(s.resolverAt) < resolverTTL {
 		return s.resolver
 	}
-	r, err := hops.Load(ctx, s.store, self)
+	r, err := hops.Load(ctx, s.store, self, s.cfg.MaxHopKM)
 	if err != nil {
 		if ctx.Err() == nil {
 			s.log.Warn("build path resolver", "err", err)
@@ -41,7 +41,7 @@ func (s *Service) Resolver(ctx context.Context) *hops.Resolver {
 		if s.resolver != nil {
 			return s.resolver
 		}
-		return hops.New(nil, self)
+		return hops.New(nil, self, s.cfg.MaxHopKM)
 	}
 	// Before the radio reports itself there is nothing to anchor on.
 	if self.Key != "" {

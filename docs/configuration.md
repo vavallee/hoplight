@@ -19,6 +19,10 @@ HopLight reads its configuration from environment variables only. Any variable c
 | `HOPLIGHT_CONTACT_RETENTION` | `0` | Remove contacts not heard for this long that are not favourites, blocked, annotated, on the radio, in a direct conversation or holding a saved password; `0` keeps them all |
 | `HOPLIGHT_TX_MIN_SPACING` | `30s` | Minimum gap between transmissions in diagnostic runs |
 | `HOPLIGHT_EGRESS_ALLOW` | *(empty)* | Private CIDRs that integrations may connect to |
+| `HOPLIGHT_MAP_TILE_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Raster tile template for the map. An http(s) URL containing `{z}`, `{x}` and `{y}`. Its scheme and host become the only third-party origin the Content-Security-Policy allows, so the host must be one fixed name or address with an optional port: no wildcard, no credentials, and no subdomain placeholder such as `{s}` (use a single tile host instead). A key in the URL is visible to signed-in users. |
+| `HOPLIGHT_MAP_ATTRIBUTION` | OpenStreetMap contributors | Credit shown on the map. Rendered as HTML, so only set it to text you trust. |
+| `HOPLIGHT_MAX_HOP_KM` | `200` | Furthest a single radio hop is taken to reach. When several repeaters share a path hash, a candidate beyond this distance is not chosen on distance alone. Raise it for long line-of-sight links. Must be above 0. |
+| `HOPLIGHT_MAX_COVERAGE_KM` | `1000` | Nodes heard directly but placed further away than this are left off the Antenna view as bad GPS data. Must be above 0. |
 
 ## Radio
 
@@ -52,6 +56,10 @@ HopLight reads its configuration from environment variables only. Any variable c
 | `HOPLIGHT_PROXY_GROUPS_HEADER` | `X-authentik-groups` | Pipe- or comma-separated |
 | `HOPLIGHT_PROXY_EMAIL_HEADER` | `X-authentik-email` | |
 | `HOPLIGHT_PROXY_NAME_HEADER` | `X-authentik-name` | |
+
+## Display units
+
+Distances and temperatures are shown in metric (km, °C) by default. Each person can switch to imperial (mi, °F) under Account → Display; the choice is kept in that browser and affects only what is shown. The API, metrics and exports stay in km and °C.
 
 ## Commands
 
@@ -113,10 +121,11 @@ hoplight add-integration community "Example community" \
 | Setting | Meaning |
 |---|---|
 | `broker` | `wss://host:port`; TLS only |
-| `iata` | three-letter airport code of your region, as the broker's community uses it |
+| `iata` | your region, as the broker's community names it, usually a three-letter airport code. Up to 32 characters, upper-cased, with no `#`, `+`, `/` or control characters |
+| `topic_root` | topic every message is published under; default `meshcore`. Up to 64 characters; `/` separates non-empty levels (`mesh/test`); no `#` or `+` |
 | `audience` | broker name written into the login token; default: the broker host |
 
-Published to the broker, under `meshcore/<iata>/<radio public key>/`:
+Published to the broker, under `<topic_root>/<iata>/<radio public key>/` (by default `meshcore/<iata>/...`):
 
 - `packets`: every received packet as it was on air, with SNR, RSSI and time. Encrypted payloads stay encrypted.
 - `status` (retained): radio name, public key, board model, firmware version, radio settings, battery, noise floor and airtime.

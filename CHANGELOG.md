@@ -6,6 +6,11 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Added
 
+- `HOPLIGHT_MAP_TILE_URL` and `HOPLIGHT_MAP_ATTRIBUTION` choose the map tile server; the Content-Security-Policy follows the configured host. The default is unchanged.
+- `HOPLIGHT_MAX_HOP_KM` (200) and `HOPLIGHT_MAX_COVERAGE_KM` (1000) replace the fixed distance limits used to resolve path hashes and to drop bad positions from the Antenna view.
+- The community feed takes a `topic_root` (default `meshcore`) and accepts any region name that is a valid MQTT topic level, not only a three-letter airport code.
+- Radio presets for the regions in the MeshCore app's suggested settings (Australia, Brazil, Costa Rica, Czech Republic, 433 MHz EU, Netherlands, Portugal, Thailand, Vietnam and more). The New Zealand preset is now labelled Gisborne, which is what its numbers are, and a Narrow one is added.
+- Metric or imperial units for distances (map scale, Antenna view) and telemetry temperatures, chosen under Account → Display and kept per browser. The API and exports are unchanged.
 - Release pipeline: a `v*` tag publishes a GitHub release with binaries for Linux (amd64, arm64, armv7), macOS (amd64, arm64) and Windows (amd64), checksums and notes from this changelog; versions with a hyphen (`-alpha.1`) are prereleases, and their container image no longer takes the `latest` or `major.minor` tags. CI smoke-tests the amd64 and arm64 images, uploads coverage to Codecov, and runs CodeQL and dependency review.
 - Live packet animation on the map and topology graph, with a one-hour replay.
 - Messages show every heard copy with its relays and signal; reply, conversation search, resend and copy.

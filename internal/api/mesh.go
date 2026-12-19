@@ -1191,7 +1191,7 @@ func (s *Server) networkCoverage(w http.ResponseWriter, r *http.Request) {
 	if st := s.radio.State().Self; st != nil {
 		self = hops.Self{Key: st.PublicKeyHex, Lat: st.Lat, Lon: st.Lon}
 	}
-	c, err := diag.BuildCoverage(r.Context(), s.store, self, sinceParam(r, 7*24*time.Hour))
+	c, err := diag.BuildCoverage(r.Context(), s.store, self, sinceParam(r, 7*24*time.Hour), s.cfg.MaxCoverageKM)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -1213,7 +1213,7 @@ func (s *Server) networkLinks(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) networkCollisions(w http.ResponseWriter, r *http.Request) {
-	c, err := diag.BuildCollisions(r.Context(), s.store, sinceParam(r, 7*24*time.Hour))
+	c, err := diag.BuildCollisions(r.Context(), s.store, sinceParam(r, 7*24*time.Hour), s.cfg.Radio.MaxHopKM)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

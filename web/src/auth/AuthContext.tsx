@@ -70,6 +70,7 @@ export function StaticAuthProvider({ permissions, children, me }: { permissions:
       user: { id: 1, username: 'test', email: '', display_name: '', source: 'local', role: 'admin', disabled: false, created_at: 0, last_login_at: 0 },
       via: 'session',
       permissions,
+      map: { tile_url: 'https://tiles.example/{z}/{x}/{y}.png', attribution: 'Example tiles' },
       ...me,
     },
     loading: false,
