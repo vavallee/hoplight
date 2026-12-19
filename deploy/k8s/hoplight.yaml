@@ -81,9 +81,10 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: hoplight
-          # ":edge" tracks the main branch (development build). To pin a release,
-          # use its image tag, which has no leading "v" (for example 0.1.0-alpha.1).
-          image: ghcr.io/vavallee/hoplight:edge
+          # Image tags have no leading "v": the git tag v0.1.0-alpha.1 is
+          # published as 0.1.0-alpha.1. ":edge" is the development build from
+          # the main branch.
+          image: ghcr.io/vavallee/hoplight:0.1.0-alpha.1
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef: {name: hoplight}
