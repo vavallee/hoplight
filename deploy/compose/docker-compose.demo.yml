@@ -3,8 +3,9 @@
 # then open http://localhost:8080 and sign in as admin / hoplight-demo-admin
 services:
   hoplight:
-    # The development build from the main branch.
-    image: ghcr.io/vavallee/hoplight:edge
+    # The 0.1.0-alpha.1 release. Use ":edge" for the development build from the
+    # main branch.
+    image: ghcr.io/vavallee/hoplight:0.1.0-alpha.1
     ports:
       - "8080:8080"
     environment:

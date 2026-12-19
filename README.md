@@ -40,7 +40,7 @@ A mesh that mostly works is hard to debug: a message fails and you cannot tell w
 
 ## Quick start
 
-Try it without hardware, using the built-in simulated mesh (this runs the `:edge` development build from the main branch):
+Try it without hardware, using the built-in simulated mesh (this runs the `0.1.0-alpha.1` release):
 
 ```sh
 curl -O https://raw.githubusercontent.com/vavallee/hoplight/main/deploy/compose/docker-compose.demo.yml
@@ -75,7 +75,7 @@ Compose prefixes the volume with the project name (by default the directory name
 
 ```sh
 docker run --rm -v <volume-name>:/data -v "$PWD/meshcore.db:/import.db:ro" \
-  ghcr.io/vavallee/hoplight:edge import-remoteterm /import.db
+  ghcr.io/vavallee/hoplight:0.1.0-alpha.1 import-remoteterm /import.db
 docker compose start hoplight
 ```
 
