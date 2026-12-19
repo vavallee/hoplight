@@ -7,6 +7,8 @@ import (
 	"context"
 
 	"github.com/vavallee/hoplight/internal/events"
+	"github.com/vavallee/hoplight/internal/meshcore/protocol"
+	"github.com/vavallee/hoplight/internal/store"
 )
 
 // heard records that a node has just shown it is alive, by answering a request
@@ -22,14 +24,24 @@ func (s *Service) heard(ctx context.Context, key string) {
 }
 
 // heardRelays marks the relays of an answered trace. A hash that more than one
-// known relay shares marks none of them.
+// known relay shares marks none of them. Relays are looked up in the store, not
+// in the cached path resolver, which can be up to resolverTTL out of date.
 func (s *Service) heardRelays(ctx context.Context, hashes []string) {
-	r := s.Resolver(ctx)
 	done := map[string]bool{}
 	for _, h := range hashes {
-		if m := r.Matches(h); len(m) == 1 && !done[m[0].PublicKey] {
-			done[m[0].PublicKey] = true
-			s.heard(ctx, m[0].PublicKey)
+		contacts, err := s.store.ContactsByPrefix(ctx, h)
+		if err != nil {
+			continue
+		}
+		var relays []store.Contact
+		for _, c := range contacts {
+			if c.Type == int(protocol.AdvTypeRepeater) || c.Type == int(protocol.AdvTypeRoom) {
+				relays = append(relays, c)
+			}
+		}
+		if len(relays) == 1 && !done[relays[0].PublicKey] {
+			done[relays[0].PublicKey] = true
+			s.heard(ctx, relays[0].PublicKey)
 		}
 	}
 }
