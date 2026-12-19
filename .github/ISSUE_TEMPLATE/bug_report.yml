@@ -4,7 +4,9 @@ labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: Remove channel keys, passwords, tokens and private keys from anything you paste.
+      value: |
+        Redact before you paste: remove channel keys, passwords, tokens, private keys, public URLs and your location from logs, screenshots and packet captures.
+        Questions about setup belong in [Discussions](https://github.com/vavallee/hoplight/discussions).
   - type: textarea
     id: current
     attributes:
@@ -26,15 +28,39 @@ body:
   - type: input
     id: version
     attributes:
-      label: Version
-      description: Image tag or commit.
+      label: HopLight version
+      description: The output of `hoplight version` (in a container, `docker exec <container> /hoplight version`), or the image tag.
+      placeholder: hoplight 0.1.0-alpha.1 (0123abc...)
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install method
+      options:
+        - Container image (Docker or Podman)
+        - Docker Compose
+        - Kubernetes
+        - Release binary
+        - Built from source
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Radio transport
+      options:
+        - tcp (WiFi companion)
+        - serial (USB)
+        - sim (simulated mesh)
+        - none
     validations:
       required: true
   - type: input
     id: radio
     attributes:
       label: Radio
-      description: Device, firmware version, and WiFi or USB.
+      description: Device model and firmware version.
   - type: textarea
     id: logs
     attributes:

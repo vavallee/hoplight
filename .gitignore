@@ -1,12 +1,14 @@
 # build output
 /hoplight
 /bin/
+/dist/
 web/node_modules/
 web/dist/
 web/coverage/
 internal/webui/dist/*
 !internal/webui/dist/.gitkeep
 coverage.out
+web/coverage/
 
 # local data / secrets
 /data/
