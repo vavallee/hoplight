@@ -114,6 +114,9 @@ type Manager struct {
 	// them. Set both before Run.
 	Radio   Radio
 	Version string
+	// RepeaterPoll is HOPLIGHT_REPEATER_POLL; the reachability states the
+	// exporters see depend on it.
+	RepeaterPoll time.Duration
 
 	mu      sync.Mutex
 	workers map[int64]*worker

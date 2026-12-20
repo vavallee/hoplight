@@ -6,6 +6,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"testing"
 	"time"
 
@@ -119,5 +120,72 @@ func TestRepeatersListCarriesReachability(t *testing.T) {
 	}
 	if len(list) != 1 || list[0].Key != rep || list[0].Reachability == nil || list[0].Reachability.State != "answering" {
 		t.Errorf("list: %s", body)
+	}
+}
+
+func TestReachabilityReportsAttempts(t *testing.T) {
+	e := newEnv(t)
+	viewer := e.login(t, "v", "viewer")
+	ctx := context.Background()
+	rep := "c0ffee01aa11bb22cc33dd44ee55ff66778899aabbccddeeff00112233445566"
+	if _, err := e.store.UpsertRadioContact(ctx, store.ContactFromRadio{PublicKey: rep, Name: "Pine Hill RPT", Type: 2, OutPathLen: 255}); err != nil {
+		t.Fatal(err)
+	}
+	type reach struct {
+		State         string `json:"state"`
+		Attempts      *int   `json:"attempts_since_reply"`
+		LastAttemptAt *int64 `json:"last_attempt_at"`
+		LastReplyKind string `json:"last_reply_kind"`
+	}
+	read := func() reach {
+		t.Helper()
+		_, body := viewer.do(t, "GET", "/api/v1/contacts/"+rep+"/reachability", "", nil)
+		var r reach
+		if err := json.Unmarshal([]byte(body), &r); err != nil || r.Attempts == nil {
+			t.Fatalf("%v %s", err, body)
+		}
+		return r
+	}
+	if r := read(); r.State != "never_replied" || *r.Attempts != 0 || r.LastAttemptAt != nil {
+		t.Errorf("not asked: %+v", r)
+	}
+	at := time.Now().Add(-10 * time.Minute)
+	for range 2 {
+		if err := e.store.RecordRequest(ctx, rep, store.ReplyStatus, at, false, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r := read(); r.State != "never_replied" || *r.Attempts != 2 || r.LastAttemptAt == nil || *r.LastAttemptAt != at.UnixMilli() {
+		t.Errorf("asked twice: %+v", r)
+	}
+	if err := e.store.RecordRequest(ctx, rep, store.ReplyCLI, time.Now(), true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if r := read(); r.State != "answering" || r.LastReplyKind != "cli" || *r.Attempts != 0 {
+		t.Errorf("answered: %+v", r)
+	}
+}
+
+func TestRadioTxState(t *testing.T) {
+	e := newEnv(t)
+	viewer := e.login(t, "v", "viewer")
+	code, body := viewer.do(t, "GET", "/api/v1/radio/tx", "", nil)
+	if code != 200 {
+		t.Fatalf("%d %s", code, body)
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(body), &got); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"min_gap_ms", "next_allowed_at", "queued", "estimated_wait_ms", "queue_limit_ms", "busy", "user_limit_per_minute", "user_used"} {
+		if _, ok := got[k]; !ok {
+			t.Errorf("missing %q in %s", k, body)
+		}
+	}
+	if got["next_allowed_at"] != nil || got["queued"].(float64) != 0 || got["user_limit_per_minute"].(float64) <= 0 {
+		t.Errorf("idle state: %s", body)
+	}
+	if code, _ := (session{c: &http.Client{}, base: viewer.base}).do(t, "GET", "/api/v1/radio/tx", "", nil); code != 401 {
+		t.Errorf("anonymous: %d", code)
 	}
 }

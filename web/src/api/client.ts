@@ -43,6 +43,7 @@ import type {
   NodeActivity,
   NodeClock,
   Reachability,
+  TxState,
   OwnerInfo,
   Packet,
   PacketDetail,
@@ -214,6 +215,7 @@ export const api = {
 
   // radio
   radio: () => request<RadioResponse>(`${V1}/radio`),
+  radioTx: () => request<TxState>(`${V1}/radio/tx`),
   patchRadioConfig: (patch: RadioConfigPatch) => request<RadioState>(`${V1}/radio/config`, { method: 'PATCH', body: patch }),
   radioAdvanced: () => request<RadioAdvanced>(`${V1}/radio/advanced`),
   radioSamples: (since = '24h') => request<RadioSample[]>(`${V1}/radio/samples`, { query: { since } }),

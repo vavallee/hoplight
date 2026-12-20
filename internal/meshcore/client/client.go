@@ -398,7 +398,7 @@ func (c *Client) meshRequestLocked(ctx context.Context, frame []byte, match func
 	}
 	s, err := protocol.ParseSent(reply)
 	if err != nil {
-		return nil, nil, fmt.Errorf("expected SENT reply: %w", err)
+		return nil, nil, err
 	}
 	sentMu.Lock()
 	sent = s

@@ -143,6 +143,14 @@ paths:
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
         default: {$ref: "#/components/responses/Error"}
+  /radio/tx:
+    get:
+      tags: [radio]
+      summary: "Transmit pacing a request made now would meet: min_gap_ms, next_allowed_at (Unix ms, null when one could go now), queued, estimated_wait_ms, queue_limit_ms, busy (a new interactive request is refused), and the caller's user_limit_per_minute and user_used. Read-only, sends nothing."
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {$ref: "#/components/schemas/TxState"}}}}
+        default: {$ref: "#/components/responses/Error"}
   /radio/config:
     patch:
       tags: [radio]
@@ -409,7 +417,7 @@ paths:
       - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
     get:
       tags: [contacts]
-      summary: "Reachability summary: answering, heard_not_answering, silent or never_replied, with last reply, last heard, expected interval and how the node is reached (route, hops, out path with relay names). Times are Unix ms. Rules in docs/api.md."
+      summary: "Reachability summary: answering, heard_not_answering, silent or never_replied, with last reply and its kind, last heard, expected interval, attempts_since_reply and last_attempt_at (requests HopLight sent that nobody answered), and how the node is reached (route, hops, out path with relay names). Times are Unix ms. Rules in docs/api.md."
       x-permission: "read"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
@@ -736,7 +744,7 @@ paths:
   /network/repeaters:
     get:
       tags: [network]
-      summary: "Relay activity and last-hop signal per node; nodes that are known contacts also carry a compact reachability object (state, since, last_reply_at, last_reply_kind, last_heard_at, expected_interval_secs, reply_window_secs)"
+      summary: "Relay activity and last-hop signal per node; nodes that are known contacts also carry a compact reachability object (state, since, last_reply_at, last_reply_kind, last_heard_at, expected_interval_secs, reply_window_secs, attempts_since_reply, last_attempt_at)"
       x-permission: "read"
       parameters:
         - {name: since, in: query, schema: {type: string}, description: "Window, e.g. 24h"}
@@ -1008,6 +1016,19 @@ components:
         via: {type: array, items: {type: string}, description: "relays before the repeater in path order (key when known, else hash); empty when direct"}
         from: {type: string, description: "segment end: 'companion', a key or a hash. Path order for traces; for neighbours the neighbour"}
         to: {type: string, description: "the other segment end, as from"}
+        sf: {type: [integer, "null"], description: "spreading factor of the radio when the sample was recorded; null on samples recorded before it was stored. Margin = SNR - decode limit at this sf"}
+    TxState:
+      type: object
+      required: [min_gap_ms, next_allowed_at, queued, estimated_wait_ms, queue_limit_ms, busy, user_limit_per_minute, user_used]
+      properties:
+        min_gap_ms: {type: integer, description: "least time between two transmissions"}
+        next_allowed_at: {type: [integer, "null"], description: "when the next transmission may start, ms since epoch; null when one could start now"}
+        queued: {type: integer, description: "requests waiting for a slot"}
+        estimated_wait_ms: {type: integer, description: "time to the next slot plus min_gap_ms for each queued request"}
+        queue_limit_ms: {type: integer, description: "longest an interactive request waits; diagnostic runs and the poller wait however long it takes"}
+        busy: {type: boolean, description: "estimated_wait_ms exceeds queue_limit_ms, so a new interactive request is refused"}
+        user_limit_per_minute: {type: integer, description: "transmissions one user may start per minute; 0 when the caller is not a signed-in user"}
+        user_used: {type: integer, description: "transmissions the caller started in the last minute"}
     LinkTest:
       type: object
       additionalProperties: false

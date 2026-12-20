@@ -31,6 +31,7 @@ import (
 // *radio.Service).
 type RadioAPI interface {
 	State() radio.State
+	TxState(ctx context.Context) radio.TxState
 	LastStats() map[string]any
 	Reconnect()
 	Disconnect()
@@ -81,6 +82,7 @@ func (s *Server) mountMesh(r chi.Router) {
 	radm, rcfg, secrets := auth.PermRepeaterAdmin, auth.PermRadioConfig, auth.PermSecrets
 
 	r.Get("/radio", auth.Require(read, s.getRadio))
+	r.Get("/radio/tx", auth.Require(read, s.getRadioTx))
 	r.Patch("/radio/config", auth.Require(rcfg, s.patchRadioConfig))
 	r.Get("/radio/advanced", auth.Require(read, s.getRadioAdvanced))
 	r.Get("/radio/samples", auth.Require(read, s.getRadioSamples))
@@ -155,6 +157,8 @@ func (s *Server) mountMesh(r chi.Router) {
 func (s *Server) radioError(w http.ResponseWriter, err error) {
 	var inv *radio.ErrInvalid
 	var de *protocol.DeviceError
+	var unexpected *protocol.UnexpectedReplyError
+	var short *protocol.ShortFrameError
 	switch {
 	case errors.As(err, &inv):
 		writeError(w, http.StatusBadRequest, inv.Msg)
@@ -170,6 +174,8 @@ func (s *Server) radioError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not found")
 	case errors.As(err, &de):
 		writeJSON(w, http.StatusBadGateway, apiError{Error: de.Error(), Code: "device_error"})
+	case errors.As(err, &unexpected), errors.As(err, &short):
+		writeJSON(w, http.StatusBadGateway, apiError{Error: err.Error(), Code: "unexpected_reply"})
 	case errors.Is(err, context.Canceled):
 		// client went away
 	default:
@@ -1268,4 +1274,10 @@ func (s *Server) networkClocks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, cs)
+}
+
+// getRadioTx reports the transmit pacing a request made now would meet, so a
+// client can show the queue and a countdown before sending one.
+func (s *Server) getRadioTx(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.radio.TxState(r.Context()))
 }

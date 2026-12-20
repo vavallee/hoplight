@@ -49,9 +49,18 @@ func (s *Store) UpdateDiagRun(ctx context.Context, id int64, status string, resu
 	return err
 }
 
-// FailStaleDiagRuns marks runs left "running" by a previous process.
+// StaleDiagRunError is the reason stored on a run that was still running when
+// the process that started it exited.
+const StaleDiagRunError = "interrupted: HopLight restarted while this run was in progress"
+
+// FailStaleDiagRuns marks runs left "running" by a previous process as failed
+// and stores StaleDiagRunError as the result's "error" member, keeping any
+// progress the run had already written.
 func (s *Store) FailStaleDiagRuns(ctx context.Context) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE diag_runs SET status = 'failed', finished_at = ? WHERE status = 'running'`, now().UnixMilli())
+	_, err := s.DB.ExecContext(ctx, `UPDATE diag_runs
+SET status = 'failed', finished_at = ?,
+    result = json_set(CASE WHEN json_valid(result) AND json_type(result) = 'object' THEN result ELSE '{}' END, '$.error', ?)
+WHERE status = 'running'`, now().UnixMilli(), StaleDiagRunError)
 	return err
 }
 

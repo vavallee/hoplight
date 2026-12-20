@@ -590,10 +590,53 @@ type Sent struct {
 	TimeoutMS uint32
 }
 
-// ParseSent decodes RESP_CODE_SENT.
+// sentLen is the length of RESP_CODE_SENT. Every companion firmware release
+// writes it as exactly 10 bytes; there is no shorter form.
+const sentLen = 10
+
+// ShortFrameError reports a frame that has the expected code but fewer bytes
+// than that code's fixed layout. It matches ErrShort.
+type ShortFrameError struct {
+	Code      byte
+	Got, Want int
+}
+
+func (e *ShortFrameError) Error() string {
+	return fmt.Sprintf("reply 0x%02x is %d bytes, want at least %d: %v", e.Code, e.Got, e.Want, ErrShort)
+}
+
+func (e *ShortFrameError) Unwrap() error { return ErrShort }
+
+// UnexpectedReplyError reports a reply whose code is not the one the command
+// is answered with, typically a stale reply to an earlier command.
+type UnexpectedReplyError struct {
+	Want, Got byte
+	Len       int
+}
+
+func (e *UnexpectedReplyError) Error() string {
+	return fmt.Sprintf("radio answered with reply 0x%02x (%d bytes) where reply 0x%02x (SENT) was expected", e.Got, e.Len, e.Want)
+}
+
+// ParseSent decodes RESP_CODE_SENT. An error reply is returned as a
+// *DeviceError and any other reply as an *UnexpectedReplyError.
 func ParseSent(f []byte) (*Sent, error) {
-	if len(f) < 10 || f[0] != RespSent {
+	if len(f) == 0 {
 		return nil, ErrShort
+	}
+	switch f[0] {
+	case RespSent:
+	case RespErr:
+		code := byte(0)
+		if len(f) > 1 {
+			code = f[1]
+		}
+		return nil, &DeviceError{Code: code}
+	default:
+		return nil, &UnexpectedReplyError{Want: RespSent, Got: f[0], Len: len(f)}
+	}
+	if len(f) < sentLen {
+		return nil, &ShortFrameError{Code: RespSent, Got: len(f), Want: sentLen}
 	}
 	return &Sent{Flood: f[1] == 1, Tag: le.Uint32(f[2:6]), TimeoutMS: le.Uint32(f[6:10])}, nil
 }
