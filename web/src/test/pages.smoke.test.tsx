@@ -35,6 +35,9 @@ function fixture(url: string): unknown {
   if (p === `/contacts/${KEY}/reachability`) return { public_key: KEY, state: 'answering', since: null, last_reply_at: 1765360000000, last_reply_kind: 'status', last_heard_at: 1765360000000, expected_interval_secs: 900, reply_window_secs: 1800, last_advert_at: null, route: 'remote', hops: 1, route_source: 'out_path', out_path_len: 1, out_path: 'cc', hash_size: 1, path: [{ hash: 'cc', key: KEY2, name: 'Ridge RPT', by: 'unique' }], last_hops: 1, path_disagrees: false, has_saved_password: false, clock_skew_secs: 2 }
   if (p.endsWith('/adverts')) return [{ id: 1, public_key: KEY, heard_at: 1765360000000, advert_ts: 1, route_type: 1, path_len: 1, path: 'cc', hash_size: 1, snr: 5, rssi: -90 }]
   if (p.endsWith('/history')) return [{ id: 1, public_key: KEY, ts: 1765360000000, kind: 'status', data: { battery_mv: 4000, noise_floor: -110, last_snr: 4, tx_queue_len: 0 } }]
+  if (p === `/contacts/${KEY}/route-segments`) return { public_key: KEY, route: 'remote', source: 'out_path', nodes: [{ role: 'companion', ambiguous: false }, { role: 'relay', key: KEY2, name: 'Ridge RPT', ambiguous: false }, { role: 'repeater', key: KEY, name: 'Hilltop', ambiguous: false }], segments: [{ index: 0, from: { role: 'companion', ambiguous: false }, to: { role: 'relay', key: KEY2, name: 'Ridge RPT', ambiguous: false }, samples: [{ ts: 1765360000000, trace_id: 1, fwd_snr: 5, rev_snr: 4, source: 'trace', sf: 8 }] }, { index: 1, from: { role: 'relay', key: KEY2, name: 'Ridge RPT', ambiguous: false }, to: { role: 'repeater', key: KEY, name: 'Hilltop', ambiguous: false }, samples: [] }] }
+  if (p === `/contacts/${KEY}/route-history`) return { public_key: KEY, from: 0, to: 0, changes: 0, routes: [{ route: 'remote', hops: 1, hash_size: 1, path: [{ hash: 'cc', key: KEY2, name: 'Ridge RPT', by: 'unique' }], first_seen: 1765000000000, last_seen: 1765360000000, until: null, heard_hops: 1, heard_count: 3 }] }
+  if (p === `/contacts/${KEY}/reached-through`) return { public_key: KEY, nodes: [] }
   if (p.startsWith('/contacts/') && p.endsWith('/links')) return [{ ts: 1765360000000, peer: 'cc', source: 'trace', ok: true, tx_snr: 9.5, rx_snr: 4 }, { ts: 1765360001000, peer: '', source: 'trace', ok: true, tx_snr: 12, rx_snr: 11 }]
   if (p.endsWith('/neighbours')) return [{ repeater_key: KEY, neighbor: 'cc', snr: 4, heard_secs_ago: 30, ts: 1 }]
   if (p === '/channels') return [{ id: 1, name: 'Public', hash: 17, radio_index: 0, muted: false, flood_scope: '', created_at: 1, secret: '8b33', public: true }]
@@ -167,6 +170,7 @@ describe('page smoke tests', () => {
     expect(within(header).getByText('REMOTE (1 relay)')).toBeTruthy()
     for (const title of ['Noise floor', 'Neighbours heard', 'Repeater hears its neighbours', 'Link to my radio', 'Receive error share', 'Battery', 'Airtime', 'Packets per hour', 'Uptime'])
       expect(screen.getAllByText(title).length).toBeGreaterThan(0)
+    expect(screen.getByTestId('remote-lane')).toBeTruthy()
     expect(screen.getAllByRole('link', { name: /Link test/ })[0].getAttribute('href')).toBe(`/diagnostics/link-test?repeater=${KEY}`)
   })
 

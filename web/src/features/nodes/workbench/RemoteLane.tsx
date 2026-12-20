@@ -162,9 +162,9 @@ export function RemoteLane({ contact }: { contact: Contact }) {
       sf={sf}
       limitDb={radio.data?.decode_limit_db ?? decodeLimit(sf)}
       links={links.data ?? []}
-      segments={segments.data}
-      history={history.data}
-      reached={reached.data}
+      segments={Array.isArray(segments.data?.segments) ? segments.data : undefined}
+      history={Array.isArray(history.data?.routes) ? history.data : undefined}
+      reached={Array.isArray(reached.data?.nodes) ? reached.data : undefined}
       q={{ segments: q(segments), history: q(history), reached: q(reached) }}
       from={from}
       to={to}

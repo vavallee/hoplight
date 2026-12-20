@@ -394,8 +394,7 @@ type ReachedThrough struct {
 // hopHit says whether hop h of a path is the repeater key, and whether that is
 // uncertain: the hash fits other nodes too.
 func hopHit(h store.PathHop, key string) (hit, ambiguous bool) {
-	switch {
-	case h.Key == key:
+	if h.Key == key {
 		return true, len(h.Candidates) > 1
 	}
 	for _, c := range h.Candidates {

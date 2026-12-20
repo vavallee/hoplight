@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 )
 
@@ -60,7 +61,7 @@ func (s *Store) recordContactPath(ctx context.Context, key string, pathLen int, 
 	var curPath string
 	err := s.DB.QueryRowContext(ctx, `SELECT id, path_len, path FROM contact_paths WHERE public_key = ? ORDER BY first_seen DESC, id DESC LIMIT 1`, key).Scan(&id, &curLen, &curPath)
 	switch {
-	case err == sql.ErrNoRows:
+	case errors.Is(err, sql.ErrNoRows):
 		if pathLen < 0 {
 			return nil
 		}
