@@ -8,6 +8,10 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 - An About page under Settings shows the running version, build type and commit, with links to the release notes, source, issue tracker and API description
 
+### Fixed
+
+- A reply from the radio that is not the expected SENT frame (a stale reply to an earlier command, for example) was reported as HTTP 500 "expected SENT reply: frame too short". It is now a 502 with code `unexpected_reply` whose message gives the reply code and length. A SENT frame that really is short is reported with its length. No firmware release, from companion-v1.0.0a to v1.19.0, sends a SENT frame shorter than 10 bytes, so the parser still requires 10.
+
 ## 0.1.0-alpha.1 - 2026-12-19
 
 ### Added

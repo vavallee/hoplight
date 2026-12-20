@@ -152,6 +152,8 @@ func (s *Server) mountMesh(r chi.Router) {
 func (s *Server) radioError(w http.ResponseWriter, err error) {
 	var inv *radio.ErrInvalid
 	var de *protocol.DeviceError
+	var unexpected *protocol.UnexpectedReplyError
+	var short *protocol.ShortFrameError
 	switch {
 	case errors.As(err, &inv):
 		writeError(w, http.StatusBadRequest, inv.Msg)
@@ -167,6 +169,8 @@ func (s *Server) radioError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not found")
 	case errors.As(err, &de):
 		writeJSON(w, http.StatusBadGateway, apiError{Error: de.Error(), Code: "device_error"})
+	case errors.As(err, &unexpected), errors.As(err, &short):
+		writeJSON(w, http.StatusBadGateway, apiError{Error: err.Error(), Code: "unexpected_reply"})
 	case errors.Is(err, context.Canceled):
 		// client went away
 	default:
