@@ -177,7 +177,7 @@ describe('page smoke tests', () => {
 
   it.each([
     ['experiment', 'Status reported by the repeater'],
-    ['manage', 'Remote CLI'],
+    ['manage', 'Console'],
   ])('workbench ?view=%s keeps its cards reachable under the header', async (view, card) => {
     await mount(`/nodes/${KEY}/admin?view=${view}`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage'))
     expect(screen.getByRole('region', { name: 'Connection' })).toBeTruthy()
@@ -185,10 +185,9 @@ describe('page smoke tests', () => {
     expect(screen.queryByRole('region', { name: 'Performance' })).toBeNull()
   })
 
-  it('workbench manage view holds login, owner, CLI and access list', async () => {
+  it('workbench manage view holds the session, settings, clock, console and access list', async () => {
     await mount(`/nodes/${KEY}/admin?view=manage`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage'))
-    for (const name of ['Admin login', 'Remote CLI']) expect(screen.getByRole('region', { name })).toBeTruthy()
-    expect(document.body.textContent).toMatch(/Access list|ACL/i)
+    for (const name of ['Repeater session', 'Settings', 'Clock', 'Console', 'Access list']) expect(screen.getByRole('region', { name })).toBeTruthy()
   })
 
   it('run detail shows the report', async () => {
