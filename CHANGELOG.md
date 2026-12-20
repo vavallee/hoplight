@@ -6,6 +6,7 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Added
 
+- Anonymous repeater requests: owner text, the regions a repeater floods for, and its clock and forwarding state, without logging in (`CMD_SEND_ANON_REQ`). Repeater firmware answers these only when they arrive direct, so the request is refused with an explanation when the radio has no known path to the repeater, and a repeater answers 4 per 3 minutes. New "Without logging in" card on a repeater's Manage tab. API: `POST /api/v1/contacts/{key}/anon-owner`, `anon-regions` and `anon-basic` (`network:diagnose`, like owner-info).
 - An About page under Settings shows the running version, build type and commit, with links to the release notes, source, issue tracker and API description
 
 ## 0.1.0-alpha.1 - 2026-12-19

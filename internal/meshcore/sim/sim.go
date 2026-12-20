@@ -169,7 +169,8 @@ type Radio struct {
 	conn     *conn
 	connSeq  int
 	stats    counters
-	sessions map[[32]byte]byte // logged-in nodes → ACL permissions
+	sessions map[[32]byte]byte        // logged-in nodes → ACL permissions
+	anonAt   map[[32]byte][]time.Time // when each repeater last handled anonymous requests
 	signBuf  []byte
 	signing  bool
 	vars     [][2]string // custom vars, ordered
@@ -185,6 +186,7 @@ func New(opts Options) *Radio {
 		rng:      rng,
 		start:    time.Now(),
 		sessions: map[[32]byte]byte{},
+		anonAt:   map[[32]byte][]time.Time{},
 		heard:    map[[32]byte]uint32{},
 		// A board without a set clock runs well behind real time.
 		clockOff: -int64(30 * 86400),

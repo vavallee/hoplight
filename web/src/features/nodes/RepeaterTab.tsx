@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { Contact, LoginResult } from '../../api/types'
 import { AclCard, OwnerCard } from './repeater/AclOwnerCards'
+import { AnonymousCard } from './repeater/AnonymousCard'
 import { CliCard } from './repeater/CliCard'
 import { LoginCard } from './repeater/LoginCard'
 import { NeighboursCard } from './repeater/NeighboursCard'
@@ -51,6 +52,7 @@ export function RepeaterTab({ contact }: { contact: Contact }) {
           <StatusCard contact={contact} />
           <TelemetryCard contact={contact} />
           <OwnerCard contact={contact} />
+          {contact.type === 2 && <AnonymousCard contact={contact} />}
         </div>
         <div className="space-y-4">
           <CliCard contact={contact} />

@@ -152,7 +152,7 @@ The full comparison with RemoteTerm is in [docs/parity.md](docs/parity.md).
 
 - Direct and channel messaging with delivery tracking, every heard copy and its path, reply, search and resend.
 - Contacts and channels.
-- Repeater and room server administration: login, status, telemetry, neighbours, access list, owner info, remote command line.
+- Repeater and room server administration: login, status, telemetry, neighbours, access list, owner info, remote command line. Owner, regions and clock can also be requested without logging in.
 - A Repeater management section in the navigation: all repeaters, a direct entry for each favourite or saved repeater, Health and Diagnostics.
 - Repeater performance on each repeater's Manage tab: noise floor, flood packets heard, receive error share, neighbour SNR, trace replies, airtime, battery, uptime and reboots, each against the period before. A neighbour links table shows trace replies and median SNR in each direction, with the change.
 - Charts from six hours to all history, from every reply to daily points. Drag across a chart to zoom all of them, hover for one crosshair across every chart, click a legend entry to hide a series, with reboots marked and a table view of each chart.

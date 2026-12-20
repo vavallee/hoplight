@@ -24,6 +24,18 @@ import (
 // silent rather than replying with a failure.
 var ErrNoResponse = errors.New("no response from node (out of range, busy, or — for logins — wrong password)")
 
+// noAnonResponse is ErrNoResponse for an anonymous request. A repeater answers
+// at most 4 of them every 3 minutes, counting everyone's, and stays silent past
+// that, so a timeout most likely means the limit. It matches ErrNoResponse, so
+// it maps to the same HTTP status as other remote timeouts.
+type noAnonResponse struct{}
+
+func (noAnonResponse) Error() string {
+	return "the repeater did not answer. Repeaters answer at most 4 anonymous requests every 3 minutes, counting all users, so wait a few minutes before trying again; otherwise it may be out of range or busy"
+}
+
+func (noAnonResponse) Is(target error) bool { return target == ErrNoResponse }
+
 // errNoTrace is the same failure for a trace, which involves no login.
 const errNoTrace = "no reply to the trace (a hop is out of range, busy or not forwarding)"
 
@@ -271,6 +283,84 @@ func (s *Service) OwnerInfo(ctx context.Context, key string) (*protocol.OwnerInf
 	}
 	s.heard(ctx, key)
 	return protocol.ParseOwnerInfo(body), nil
+}
+
+// --- anonymous requests -----------------------------------------------------
+
+// anonRequest sends an anonymous request (CMD_SEND_ANON_REQ) and returns the
+// response body after the tag. No login is involved, but a repeater answers one
+// only when it arrives direct, so the radio must already hold a path to it.
+// The path is read from the radio, which is what the send uses, not from the
+// database. The repeater limits itself to 4 answers per 3 minutes.
+func (s *Service) anonRequest(ctx context.Context, key string, kind byte) ([]byte, error) {
+	cli, c, pub, err := s.contactForOp(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	if c.Type != int(protocol.AdvTypeRepeater) {
+		return nil, invalid("anonymous requests are answered by repeaters; this contact is not one")
+	}
+	f, err := cli.Do(ctx, protocol.WithKey(protocol.CmdGetContactByKey, pub))
+	if err != nil {
+		return nil, err
+	}
+	pc, err := protocol.ParseContact(f)
+	if err != nil {
+		return nil, err
+	}
+	data, err := protocol.AnonReqBody(kind, pc.OutPathLen, pc.OutPath)
+	if err != nil {
+		return nil, invalid("the radio has no known direct path to this repeater, and a repeater only answers anonymous requests sent direct; discover a path first or log in so the radio learns one")
+	}
+	if err := s.pace(ctx); err != nil {
+		return nil, err
+	}
+	f, _, err = cli.MeshRequest(ctx, protocol.SendAnonReq(pub, data), func(sent *protocol.Sent, push []byte) bool {
+		if push[0] != protocol.PushBinaryResponse {
+			return false
+		}
+		br, err := protocol.ParseBinaryResponse(push)
+		return err == nil && br.Tag == sent.Tag
+	}, 1)
+	if errors.Is(err, client.ErrNoReply) {
+		return nil, noAnonResponse{}
+	}
+	if err != nil {
+		return nil, err
+	}
+	br, err := protocol.ParseBinaryResponse(f)
+	if err != nil {
+		return nil, err
+	}
+	s.heard(ctx, key)
+	return br.Body, nil
+}
+
+// AnonOwner asks a repeater for its name, owner text and clock without logging in.
+func (s *Service) AnonOwner(ctx context.Context, key string) (*protocol.AnonOwner, error) {
+	b, err := s.anonRequest(ctx, key, protocol.AnonReqOwner)
+	if err != nil {
+		return nil, err
+	}
+	return protocol.ParseAnonOwner(b)
+}
+
+// AnonRegions asks a repeater which regions it floods for, without logging in.
+func (s *Service) AnonRegions(ctx context.Context, key string) (*protocol.AnonRegions, error) {
+	b, err := s.anonRequest(ctx, key, protocol.AnonReqRegions)
+	if err != nil {
+		return nil, err
+	}
+	return protocol.ParseAnonRegions(b)
+}
+
+// AnonBasic asks a repeater for its clock and feature flags, without logging in.
+func (s *Service) AnonBasic(ctx context.Context, key string) (*protocol.AnonBasic, error) {
+	b, err := s.anonRequest(ctx, key, protocol.AnonReqBasic)
+	if err != nil {
+		return nil, err
+	}
+	return protocol.ParseAnonBasic(b)
 }
 
 // --- remote CLI -------------------------------------------------------------

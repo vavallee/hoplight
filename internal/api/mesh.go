@@ -66,6 +66,9 @@ type RadioAPI interface {
 	Neighbours(ctx context.Context, key string) ([]store.Neighbor, error)
 	ACL(ctx context.Context, key string) ([]protocol.ACLEntry, error)
 	OwnerInfo(ctx context.Context, key string) (*protocol.OwnerInfo, error)
+	AnonOwner(ctx context.Context, key string) (*protocol.AnonOwner, error)
+	AnonRegions(ctx context.Context, key string) (*protocol.AnonRegions, error)
+	AnonBasic(ctx context.Context, key string) (*protocol.AnonBasic, error)
 	RemoteCLI(ctx context.Context, key, command string, timeout time.Duration) (string, error)
 	Trace(ctx context.Context, hops []string, hashSize int, userID, runID *int64) (*radio.TraceResult, error)
 	DiscoverPath(ctx context.Context, key string) (*radio.PathResult, error)
@@ -112,6 +115,9 @@ func (s *Server) mountMesh(r chi.Router) {
 		r.Post("/telemetry", auth.Require(diag, s.contactTelemetry))
 		r.Post("/neighbours", auth.Require(diag, s.fetchNeighbours))
 		r.Post("/owner-info", auth.Require(diag, s.ownerInfo))
+		r.Post("/anon-owner", auth.Require(diag, s.anonOwner))
+		r.Post("/anon-regions", auth.Require(diag, s.anonRegions))
+		r.Post("/anon-basic", auth.Require(diag, s.anonBasic))
 		r.Post("/login", auth.Require(radm, s.contactLogin))
 		r.Delete("/saved-password", auth.Require(radm, s.forgetPassword))
 		r.Post("/acl", auth.Require(radm, s.contactACL))
@@ -647,6 +653,18 @@ func (s *Server) fetchNeighbours(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) ownerInfo(w http.ResponseWriter, r *http.Request) {
 	s.keyOp(w, r, "", func(ctx context.Context, k string) (any, error) { return s.radio.OwnerInfo(ctx, k) })
+}
+
+func (s *Server) anonOwner(w http.ResponseWriter, r *http.Request) {
+	s.keyOp(w, r, "", func(ctx context.Context, k string) (any, error) { return s.radio.AnonOwner(ctx, k) })
+}
+
+func (s *Server) anonRegions(w http.ResponseWriter, r *http.Request) {
+	s.keyOp(w, r, "", func(ctx context.Context, k string) (any, error) { return s.radio.AnonRegions(ctx, k) })
+}
+
+func (s *Server) anonBasic(w http.ResponseWriter, r *http.Request) {
+	s.keyOp(w, r, "", func(ctx context.Context, k string) (any, error) { return s.radio.AnonBasic(ctx, k) })
 }
 
 func (s *Server) contactACL(w http.ResponseWriter, r *http.Request) {

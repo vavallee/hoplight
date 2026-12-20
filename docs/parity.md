@@ -41,6 +41,7 @@ Legend: ✅ done · 🟡 partial or different by design · ❌ not yet · ⛔ in
 | Feature | Status | Notes |
 |---|---|---|
 | Repeater admin: login, status, LPP telemetry, neighbours (paged), ACL, owner info, remote CLI | ✅ | Passwords can be saved server-side, encrypted |
+| Anonymous repeater requests (owner, regions, clock) | ✅ | No login. Repeater firmware answers only direct requests, so the radio needs a known path; 4 answers per 3 minutes per repeater |
 | Room-server admin | ✅ | Same endpoints; room status uses the room struct layout |
 | Telemetry tracking scheduler | ❌ | History is recorded for every on-demand status/telemetry request; no scheduler yet |
 | Trace (single and multi-hop loops) | ✅ | 1/2/4/8-byte hashes, per-hop SNR, stored history, repeated traces with statistics |
