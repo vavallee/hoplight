@@ -355,10 +355,10 @@ paths:
       - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
     get:
       tags: [contacts]
-      summary: "Link samples for a repeater: neighbour-table SNRs and traces through it (since=7d)"
+      summary: "Link samples for a repeater: neighbour-table SNRs and traces through it, including traces routed through relays (since=7d)"
       x-permission: "read"
       responses:
-        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        "2XX": {description: Success, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/LinkSample"}}}}}
         default: {$ref: "#/components/responses/Error"}
   /contacts/{key}/reset-path:
     parameters:
@@ -574,17 +574,17 @@ paths:
   /diag/trace:
     post:
       tags: [diagnostics]
-      summary: "Trace a path ({hops, hash_size})"
+      summary: "Trace a path ({hops, hash_size, target?, via?}); target and via are stored with the trace"
       x-permission: "network:diagnose"
       requestBody:
-        content: {application/json: {schema: {type: object}}}
+        content: {application/json: {schema: {$ref: "#/components/schemas/TraceRequest"}}}
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
         default: {$ref: "#/components/responses/Error"}
   /diag/traces:
     get:
       tags: [diagnostics]
-      summary: "Trace history (run_id=, limit=)"
+      summary: "Trace history (run_id=, limit=); each trace carries target, route (direct, remote or unknown) and via"
       x-permission: "read"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
@@ -613,7 +613,7 @@ paths:
   /diag/repeat-trace:
     post:
       tags: [diagnostics]
-      summary: "Start a repeated trace"
+      summary: "Start a repeated trace ({hops, hash_size, count, spacing_secs, target?, via?})"
       x-permission: "network:diagnose"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
@@ -901,6 +901,28 @@ components:
         favorite: {type: boolean}
         blocked: {type: boolean}
         notes: {type: string}
+    TraceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        hops: {type: array, items: {type: string}, description: "hex hashes, hash_size bytes each"}
+        hash_size: {type: integer, description: "1, 2, 4 or 8; default 1"}
+        target: {type: string, description: "hex key or prefix of the node the trace measures; optional"}
+        via: {type: array, items: {type: string}, description: "relays before the target; must be the first hops. With a target and no via the route is stored as direct, with via as remote, otherwise unknown"}
+    LinkSample:
+      type: object
+      required: [ts, peer, source, ok, route, via, from, to]
+      properties:
+        ts: {type: integer, description: "ms since epoch"}
+        peer: {type: string, description: "the other end of the segment: full key when one known node matches, else the hash or prefix; empty for the companion radio"}
+        source: {type: string, enum: [neighbours, trace]}
+        ok: {type: boolean}
+        tx_snr: {type: number, description: "SNR at which the peer heard the repeater; absent when not measured"}
+        rx_snr: {type: number, description: "SNR at which the repeater heard the peer; absent when not measured"}
+        route: {type: string, enum: [direct, remote], description: "direct: no relay before the repeater (always so for neighbours); remote: the trace went through the relays in via"}
+        via: {type: array, items: {type: string}, description: "relays before the repeater in path order (key when known, else hash); empty when direct"}
+        from: {type: string, description: "segment end: 'companion', a key or a hash. Path order for traces; for neighbours the neighbour"}
+        to: {type: string, description: "the other segment end, as from"}
     LinkTest:
       type: object
       additionalProperties: false

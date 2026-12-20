@@ -546,6 +546,11 @@ export interface TraceRecord {
   snrs: number[] | null
   duration_ms: number | null
   error: string
+  /** Key or hash prefix of the node the trace was aimed at; "" when unknown. */
+  target: string
+  route: TraceRoute
+  /** Relays before the target, in order, as hashes of hash_size bytes. */
+  via: string[]
 }
 
 export interface DiscoverRequest {
@@ -1024,9 +1029,16 @@ export interface Collisions {
 
 /** One measurement of a repeater's link to another node (GET /contacts/{key}/links).
  * source "neighbours": the repeater's neighbour table; rx_snr is how the repeater
- * heard the peer, ts when it heard it. source "trace": a trace from the companion
- * through the repeater; tx_snr is how the peer heard the repeater, rx_snr how the
- * repeater heard the peer. peer "" is the companion radio. */
+ * heard the peer, ts when it heard it. source "trace": a trace from the companion;
+ * tx_snr is how the peer heard the repeater, rx_snr how the repeater heard the
+ * peer, either absent when that direction was not measured. peer "" is the
+ * companion radio.
+ * route "direct": no relay before the repeater (always so for neighbours).
+ * route "remote": the trace reached the repeater through the relays in via (in
+ * path order; a key when known, else a hash), so this is a link of a repeater
+ * reached through relays. from and to are the segment's ends: "companion", a key
+ * or a hash; path order for traces, neighbour then repeater for neighbours. */
+export type LinkRoute = 'direct' | 'remote'
 export interface LinkSample {
   ts: number
   peer: string
@@ -1034,4 +1046,12 @@ export interface LinkSample {
   ok: boolean
   tx_snr?: number
   rx_snr?: number
+  route: LinkRoute
+  via: string[]
+  from: string
+  to: string
 }
+
+/** How a stored trace reached its target; "unknown" for traces stored before
+ * routes were recorded. */
+export type TraceRoute = 'unknown' | LinkRoute

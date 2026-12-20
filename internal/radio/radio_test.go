@@ -315,6 +315,17 @@ func TestServiceWithSimulator(t *testing.T) {
 		if c, err := f.st.ContactByKey(ctx, keyHex(direct)); err != nil || c.LastSeen <= 1 {
 			t.Fatalf("traced relay not marked heard: %+v %v", c, err)
 		}
+		meta := TraceMeta{Target: keyHex(direct), Route: store.RouteDirect}
+		if tr, err := f.svc.Trace(ctx, []string{hex.EncodeToString(direct.PublicKey[:4])}, 4, nil, nil, meta); err != nil || !tr.OK {
+			t.Fatalf("trace with meta %+v %v", tr, err)
+		}
+		recs, err := f.st.ListTraces(ctx, 1, 0)
+		if err != nil || len(recs) != 1 || recs[0].Target != keyHex(direct) || recs[0].Route != store.RouteDirect {
+			t.Fatalf("stored trace %+v %v", recs, err)
+		}
+		if recs, _ := f.st.ListTraces(ctx, 2, 0); len(recs) != 2 || recs[1].Route != store.RouteUnknown || recs[1].Target != "" {
+			t.Fatalf("trace without meta must stay unknown: %+v", recs)
+		}
 		far := f.node(t, func(n sim.NodeInfo) bool { return n.Stored && n.Hops >= 2 })
 		pr, err := f.svc.DiscoverPath(ctx, keyHex(far))
 		if err != nil {
