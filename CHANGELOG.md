@@ -8,6 +8,10 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 - An About page under Settings shows the running version, build type and commit, with links to the release notes, source, issue tracker and API description
 
+### Fixed
+
+- A link test or other diagnostic run that was in progress when HopLight restarted is now marked failed with the reason "interrupted: HopLight restarted while this run was in progress", which the run page shows. It was marked failed with no explanation.
+
 ## 0.1.0-alpha.1 - 2026-12-19
 
 ### Added
