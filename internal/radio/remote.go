@@ -24,6 +24,18 @@ import (
 // silent rather than replying with a failure.
 var ErrNoResponse = errors.New("no response from node (out of range, busy, or — for logins — wrong password)")
 
+// noAnonResponse is ErrNoResponse for an anonymous request. A repeater answers
+// at most 4 of them every 3 minutes, counting everyone's, and stays silent past
+// that, so a timeout most likely means the limit. It matches ErrNoResponse, so
+// it maps to the same HTTP status as other remote timeouts.
+type noAnonResponse struct{}
+
+func (noAnonResponse) Error() string {
+	return "the repeater did not answer. Repeaters answer at most 4 anonymous requests every 3 minutes, counting all users, so wait a few minutes before trying again; otherwise it may be out of range or busy"
+}
+
+func (noAnonResponse) Is(target error) bool { return target == ErrNoResponse }
+
 // errNoTrace is the same failure for a trace, which involves no login.
 const errNoTrace = "no reply to the trace (a hop is out of range, busy or not forwarding)"
 
@@ -310,8 +322,11 @@ func (s *Service) anonRequest(ctx context.Context, key string, kind byte) ([]byt
 		br, err := protocol.ParseBinaryResponse(push)
 		return err == nil && br.Tag == sent.Tag
 	}, 1)
+	if errors.Is(err, client.ErrNoReply) {
+		return nil, noAnonResponse{}
+	}
 	if err != nil {
-		return nil, meshErr(err)
+		return nil, err
 	}
 	br, err := protocol.ParseBinaryResponse(f)
 	if err != nil {

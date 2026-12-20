@@ -77,4 +77,26 @@ func TestAnonymousRequests(t *testing.T) {
 			t.Fatalf("bad key: %v", err)
 		}
 	})
+	t.Run("a fifth request in the window gets an explanation", func(t *testing.T) {
+		// A login put the path back after the reset above; the repeater has
+		// answered 3 so far (owner, regions, basic), the fourth is answered too.
+		if _, err := f.svc.Login(ctx, key, "password", false, false); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.AnonBasic(ctx, key); err != nil {
+			t.Fatalf("fourth request: %v", err)
+		}
+		_, err := f.svc.AnonBasic(ctx, key)
+		if !errors.Is(err, ErrNoResponse) {
+			t.Fatalf("got %v, want a no-response error (HTTP 504)", err)
+		}
+		for _, want := range []string{"4 anonymous requests every 3 minutes", "all users", "wait"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error %q does not mention %q", err, want)
+			}
+		}
+		if strings.Contains(err.Error(), "password") {
+			t.Errorf("error %q mentions passwords", err)
+		}
+	})
 }
