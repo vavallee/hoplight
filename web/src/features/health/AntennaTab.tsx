@@ -6,60 +6,14 @@ import { Compass } from 'lucide-react'
 import { Link } from 'react-router'
 import { api } from '../../api/client'
 import { qk } from '../../api/queryKeys'
-import type { HeardNode } from '../../api/types'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorBox } from '../../components/ErrorBox'
 import { SnrPill } from '../../components/SignalPill'
 import { LoadingBlock } from '../../components/Spinner'
-import { distanceIn, formatDistance, type UnitSystem } from '../../lib/format'
+import { PolarPlot } from '../../components/PolarPlot'
+import { formatDistance } from '../../lib/format'
 import { snrColor } from '../../lib/signal'
 import { useUnits } from '../../lib/units'
-import { niceRange, polar, SECTOR_DEG, sectorRanges } from './insights'
-
-const S = 320
-const C = S / 2
-const R = C - 22
-
-function PolarPlot({ nodes, units }: { nodes: HeardNode[]; units: UnitSystem }) {
-  const farthest = distanceIn(Math.max(...nodes.map((n) => n.km)), units)
-  const max = niceRange(farthest.value)
-  const radius = (km: number) => (distanceIn(km, units).value / max) * R
-  return (
-    <svg viewBox={`0 0 ${S} ${S}`} className="mx-auto w-full max-w-md" role="img" aria-label={`Nodes heard directly, by bearing and distance, out to ${max} ${farthest.unit}`}>
-      {sectorRanges(nodes).map((km, i) => {
-        if (km === 0) return null
-        const [x1, y1] = polar(C, C, radius(km), i * SECTOR_DEG)
-        const [x2, y2] = polar(C, C, radius(km), (i + 1) * SECTOR_DEG)
-        return <path key={i} d={`M${C},${C} L${x1},${y1} A${radius(km)},${radius(km)} 0 0 1 ${x2},${y2} Z`} className="fill-emerald-400/15 stroke-emerald-400/50" />
-      })}
-      {[1 / 3, 2 / 3, 1].map((f) => (
-        <g key={f}>
-          <circle cx={C} cy={C} r={R * f} fill="none" className="stroke-zinc-700" />
-          <text x={C + 4} y={C - R * f + 12} className="fill-zinc-500 text-[10px]">
-            {Number((max * f).toFixed(1))} {farthest.unit}
-          </text>
-        </g>
-      ))}
-      {(['N', 'E', 'S', 'W'] as const).map((d, i) => {
-        const [x, y] = polar(C, C, R + 12, i * 90)
-        return (
-          <text key={d} x={x} y={y + 4} textAnchor="middle" className="fill-zinc-400 text-[11px]">
-            {d}
-          </text>
-        )
-      })}
-      <circle cx={C} cy={C} r="3" className="fill-zinc-100" />
-      {nodes.map((n) => {
-        const [x, y] = polar(C, C, radius(n.km), n.bearing)
-        return (
-          <circle key={n.key} cx={x} cy={y} r="5" fill={snrColor(n.best_snr)} className="stroke-zinc-900" strokeWidth="1.5">
-            <title>{`${n.name || n.key.slice(0, 8)}: ${formatDistance(n.km, units)} at ${Math.round(n.bearing)}°, best SNR ${n.best_snr} dB, heard ${n.count}×`}</title>
-          </circle>
-        )
-      })}
-    </svg>
-  )
-}
 
 export function AntennaTab({ since }: { since: string }) {
   const [units] = useUnits()
@@ -91,7 +45,17 @@ export function AntennaTab({ since }: { since: string }) {
       </p>
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-3">
-          <PolarPlot nodes={nodes} units={units} />
+          <PolarPlot
+            ariaLabel="Nodes heard directly, by bearing and distance"
+            units={units}
+            points={nodes.map((n) => ({
+              id: n.key,
+              km: n.km,
+              bearing: n.bearing,
+              color: snrColor(n.best_snr),
+              title: `${n.name || n.key.slice(0, 8)}: ${formatDistance(n.km, units)} at ${Math.round(n.bearing)}°, best SNR ${n.best_snr} dB, heard ${n.count}×`,
+            }))}
+          />
         </div>
         <ul className="max-h-[28rem] divide-y divide-zinc-800 overflow-y-auto rounded-lg border border-zinc-800 bg-zinc-900">
           {nodes.map((n) => (
