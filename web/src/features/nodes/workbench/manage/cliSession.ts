@@ -15,13 +15,13 @@ const isAllowanceError = (e: unknown): boolean => e instanceof ApiError && e.sta
  * A settings read or apply sends more than that in one go, so when a request is refused for that reason
  * it waits and sends the same request again, saying so, instead of failing half way.
  */
-async function withAllowance<T>(fn: () => Promise<T>, onPhase?: (text: string) => void): Promise<T> {
+export async function withAllowance<T>(fn: () => Promise<T>, onPhase?: (text: string) => void): Promise<T> {
   for (let n = 0; ; n++) {
     try {
       return await fn()
     } catch (e) {
       if (!isAllowanceError(e) || n >= allowanceRetry.tries) throw e
-      onPhase?.(`Waiting for the transmit allowance (${n + 1})`)
+      onPhase?.(`Waiting for the transmit allowance, sending again in ${Math.max(1, Math.round(allowanceRetry.waitMs / 1000))} s (try ${n + 1} of ${allowanceRetry.tries})`)
       await new Promise((r) => setTimeout(r, allowanceRetry.waitMs))
     }
   }
@@ -71,4 +71,15 @@ export async function cliCall(contact: Pick<Contact, 'public_key' | 'has_saved_p
     if (e instanceof ApiError && e.code === 'no_response' && loadSession(contact.public_key)?.status === 'active') markSession(contact.public_key, 'unanswered')
     throw e
   }
+}
+
+/**
+ * Any request to a repeater from a button: auto login with the saved password
+ * first (unless `login` is false), then the request, waiting out the transmit
+ * allowance instead of failing with "too many transmissions". `onPhase`
+ * receives what it is waiting for.
+ */
+export async function requestCall<T>(contact: Pick<Contact, 'public_key' | 'has_saved_password'>, send: () => Promise<T>, o: { onPhase?: (text: string) => void; login?: boolean } = {}): Promise<T> {
+  if (o.login !== false) await ensureSession(contact, o.onPhase)
+  return withAllowance(send, o.onPhase)
 }

@@ -19,13 +19,13 @@ function Direction({ d }: { d: Difference }) {
   return (
     <div className="space-y-0.5">
       <p className="font-mono text-xs tabular-nums text-zinc-100">
-        {fmt(d.medA)} <span className="text-zinc-500">to</span> {fmt(d.medB)} dB
+        {fmt(d.medA)} <span className="text-zinc-400">to</span> {fmt(d.medB)} dB
         {d.medB !== null && <span className="ml-1 text-[10px] text-zinc-400">{MARGIN_WORD[marginBand(d.medB)]}</span>}
       </p>
       <p className="font-mono text-[11px] tabular-nums text-zinc-300">
-        {sgn(d.diff)} dB{d.lo !== null && d.hi !== null && <span className="text-zinc-500"> ({fmt(d.lo)} to {fmt(d.hi)})</span>}
+        {sgn(d.diff)} dB{d.lo !== null && d.hi !== null && <span className="text-zinc-400"> ({fmt(d.lo)} to {fmt(d.hi)})</span>}
       </p>
-      <p className="font-mono text-[11px] tabular-nums text-zinc-500">
+      <p className="font-mono text-[11px] tabular-nums text-zinc-400">
         n {d.nA} / {d.nB}
       </p>
       <VerdictBadge verdict={d.verdict} up={WORDS.up} down={WORDS.down} />
@@ -38,9 +38,9 @@ function Reply({ r }: { r: RateDifference }) {
   return (
     <div className="space-y-0.5">
       <p className="font-mono text-xs tabular-nums text-zinc-100">
-        {pc(r.rateA)} <span className="text-zinc-500">to</span> {pc(r.rateB)}
+        {pc(r.rateA)} <span className="text-zinc-400">to</span> {pc(r.rateB)}
       </p>
-      <p className="font-mono text-[11px] tabular-nums text-zinc-500">
+      <p className="font-mono text-[11px] tabular-nums text-zinc-400">
         n {r.nA} / {r.nB}
       </p>
       {r.nA + r.nB > 0 && <VerdictBadge verdict={r.verdict} />}

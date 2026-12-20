@@ -124,11 +124,11 @@ function MetaCard({ contact: c }: { contact: Contact }) {
         <p className="text-xs text-zinc-400">Favourites are kept on the radio when the contact table is full. Blocked nodes are hidden from conversation lists.</p>
         <div>
           <label htmlFor="node-notes" className="mb-1 block text-xs font-medium text-zinc-300">
-            Notes <span className="font-normal text-zinc-500">(stored in HopLight only, not on the mesh)</span>
+            Notes <span className="font-normal text-zinc-400">(stored in HopLight only, not on the mesh)</span>
           </label>
           <Textarea id="node-notes" value={notes} onChange={(e) => setNotes(e.target.value)} disabled={!allowed} title={title} rows={4} placeholder="Site, owner, antenna, known issues…" />
           <div className="mt-1 flex items-center justify-between">
-            <span className={notesBytes > 4000 ? 'text-xs text-red-400' : 'text-xs text-zinc-500'}>{notesBytes}/4000 bytes</span>
+            <span className={notesBytes > 4000 ? 'text-xs text-red-400' : 'text-xs text-zinc-400'}>{notesBytes}/4000 bytes</span>
             <Button size="sm" variant="primary" disabled={!allowed || notes === c.notes || notesBytes > 4000} loading={m.isPending && m.variables?.notes !== undefined} onClick={() => m.mutate({ notes })}>
               Save notes
             </Button>

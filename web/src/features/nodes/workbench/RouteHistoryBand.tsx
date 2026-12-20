@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { absoluteTime, relativeTime } from '../../../lib/format'
+import { crosshairFraction, useCrosshair } from './page/crosshair'
 import { historyBand, type BandPeriod } from './remoteModel'
 import type { RouteHistory } from '../../../api/remoteTypes'
 
@@ -19,6 +20,8 @@ const STYLES = [
 ] as const
 
 const styleOf = (letter: string) => STYLES[(letter.charCodeAt(0) - 65) % STYLES.length]
+/** The fill for one chain letter (colour and pattern), for other bands that show the same routes. */
+export const periodFill = (letter: string): React.CSSProperties => styleOf(letter).css(styleOf(letter).color)
 const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 function periodDescription(p: BandPeriod, now: number): string {
@@ -30,6 +33,8 @@ function periodDescription(p: BandPeriod, now: number): string {
 
 /** When each stored route to this repeater was in use: a band over the range, a flag at each change, and the same facts as a list. */
 export function RouteHistoryBand({ history, from, to, now }: { history: RouteHistory; from: number; to: number; now: number }) {
+  const cross = useCrosshair()
+  const crossAt = crosshairFraction(cross, from, to)
   const band = historyBand(history, from, to)
   if (band.periods.length === 0)
     return (
@@ -55,6 +60,7 @@ export function RouteHistoryBand({ history, from, to, now }: { history: RouteHis
               <span className="rounded border border-zinc-300 bg-zinc-950 px-1.5 text-xs font-bold text-zinc-50">{p.letter}</span>
             </div>
           ))}
+          {crossAt !== null && <div aria-hidden="true" data-testid="crosshair" className="pointer-events-none absolute -inset-y-1 w-px bg-zinc-200" style={{ left: pct(crossAt) }} />}
           {band.marks.map((m, i) => (
             <div key={i} data-change={i} title={`Route changed ${absoluteTime(m.at)}: ${m.from} to ${m.to}`} className="absolute -inset-y-1 w-0.5 -translate-x-1/2 bg-zinc-50" style={{ left: pct(m.x) }}>
               <span aria-hidden="true" className="absolute -top-3.5 left-1/2 -translate-x-1/2 text-[10px] leading-none text-zinc-50">

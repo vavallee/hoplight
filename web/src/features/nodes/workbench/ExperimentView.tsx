@@ -25,6 +25,8 @@ import { useMarkers } from './markerHooks'
 import { MarkerBar } from './MarkerBar'
 import { overlayBucket, overlayRows } from './overlay'
 import { RunList } from './RunList'
+import { heatRange } from './page/range'
+import { useWorkbenchRange } from './page/useWorkbenchRange'
 import { usePeerLabel } from './usePeerLabel'
 import { useWorkbenchState } from './useWorkbenchState'
 import { defaultSetup, resolveWindows, windowProblem, type WindowSetup } from './windows'
@@ -68,11 +70,12 @@ export function ExperimentView({ contact }: { contact: Contact }) {
   const setup = override ?? defaultSetup(markers, now)
   const wins = resolveWindows(setup, markers, now)
   const problem = wins ? (windowProblem(wins.a, 'A') ?? windowProblem(wins.b, 'B')) : null
-  const [heatDays, setHeatDays] = useState(14)
+  const pageRange = useWorkbenchRange().range
+  const heat = useMemo(() => heatRange(pageRange), [pageRange])
 
   // Fetch from the earliest window start, and at least as far back as the heatmaps reach.
   const earliest = wins ? Math.min(wins.a.from, wins.b.from) : now - 14 * D
-  const needMs = Math.max(heatDays * D, now - earliest) + H
+  const needMs = Math.max(now - heat.from, now - earliest) + H
   const since = `${Math.min(24 * 365, Math.ceil(needMs / H))}h`
   const status = useQuery({ queryKey: [...qk.contactHistory(key, 'status'), since, LIMIT], queryFn: () => api.contactHistory<RepeaterStatus>(key, 'status', since, LIMIT), refetchInterval: 5 * 60_000 })
   const links = useQuery({ queryKey: qk.contactLinks(key, since), queryFn: () => api.contactLinks(key, since), refetchInterval: 5 * 60_000 })
@@ -197,7 +200,7 @@ export function ExperimentView({ contact }: { contact: Contact }) {
           </Card>
         </>
       )}
-      {!status.isLoading && !links.isLoading && !noData && <Heatmaps rows={rows} links={allLinks} peers={peers} peer={peer} onPeer={(p) => set({ sel: p })} days={heatDays} onDays={setHeatDays} now={now} markers={markers} />}
+      {!status.isLoading && !links.isLoading && !noData && <Heatmaps rows={rows} links={allLinks} peers={peers} peer={peer} onPeer={(p) => set({ sel: p })} range={heat} widened={heat.widened} markers={markers} />}
       <RunList contactKey={key} />
       <div>
         <h3 className="mb-2 text-sm font-medium text-zinc-200">Reported by the repeater</h3>

@@ -119,7 +119,7 @@ function DiscoverPath({ contact }: { contact: Contact }) {
             <p className="text-xs font-medium tracking-wide text-zinc-400 uppercase">In (them → us)</p>
             <HopPath hops={r.in_path} empty="direct" />
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-400">
             {r.hash_size}-byte hop hashes. The radio stored the out path on the contact. Asymmetric routes are normal on LoRa.
           </p>
         </div>
@@ -217,7 +217,7 @@ export function PathTab({ contact }: { contact: Contact }) {
         <DiscoverPath contact={contact} />
       </div>
       <ManualPath contact={contact} />
-      <p className="flex items-center gap-1.5 text-xs text-zinc-500 lg:col-span-2">
+      <p className="flex items-center gap-1.5 text-xs text-zinc-400 lg:col-span-2">
         <Route className="h-3.5 w-3.5" aria-hidden="true" /> Hop prefixes that match more than one repeater are shown in amber with a “?”.
       </p>
     </div>

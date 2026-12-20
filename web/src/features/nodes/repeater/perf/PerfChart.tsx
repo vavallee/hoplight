@@ -4,11 +4,12 @@
 import clsx from 'clsx'
 import { Table2 } from 'lucide-react'
 import { useState } from 'react'
-import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
 import type { Marker } from '../../../../api/types'
 import { chart } from '../../../../components/chartTheme'
 import { absoluteTime } from '../../../../lib/format'
 import { markerLines } from '../../workbench/MarkerLines'
+import { useBrush } from '../../workbench/page/useBrush'
 import type { Row } from '../historySeries'
 
 /** Categorical series colours, in fixed order. Checked with the dataviz
@@ -94,19 +95,22 @@ interface Props {
   /** Operator markers, drawn as labelled vertical lines (see MarkerLegend). */
   markers?: Marker[]
   syncId: string
+  /** A drag across the plot: the page's range becomes this span. */
   onZoom: (from: number, to: number) => void
+  /** The timeline playhead, drawn as a labelled line while the page replays an earlier time. */
+  playhead?: number | null
 }
 
 /**
  * One chart of the repeater page. Hover shows every series at that time and
- * moves a crosshair on the other charts; drag across the plot to zoom every
- * chart to that span; click a legend entry to hide or show its series.
+ * moves a crosshair on every other time chart on the page; drag across the plot to set the page's range (every
+ * chart follows); click a legend entry to hide or show its series.
  * Reboots are dashed vertical lines; markers are labelled lines. "Table" lists the plotted values.
  */
-export function PerfChart({ def, rows, domain, reboots, markers, syncId, onZoom }: Props) {
+export function PerfChart({ def, rows, domain, reboots, markers, syncId, onZoom, playhead }: Props) {
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [table, setTable] = useState(false)
-  const [drag, setDrag] = useState<{ a: number; b: number } | null>(null)
+  const brush = useBrush(domain, onZoom)
   const present = def.series.filter((s) => rows.some((r) => typeof r[s.key] === 'number'))
   const colorOf = (k: string) => SERIES_COLORS[Math.max(0, def.series.findIndex((s) => s.key === k)) % SERIES_COLORS.length]
   const visible = present.filter((s) => !hidden.has(s.key))
@@ -121,18 +125,13 @@ export function PerfChart({ def, rows, domain, reboots, markers, syncId, onZoom 
     })
   const tick = tickFor(domain[1] - domain[0])
   const head = present.length === 1 ? fmtValue((latest(rows, present[0].key) ?? NaN) * scale, def.digits, def.unit) : null
-  const label = (v: unknown) => (typeof v === 'number' ? v : undefined)
-  const finish = () => {
-    if (drag && Math.abs(drag.b - drag.a) > (domain[1] - domain[0]) / 200) onZoom(Math.min(drag.a, drag.b), Math.max(drag.a, drag.b))
-    setDrag(null)
-  }
 
   return (
     <div className="flex min-w-0 flex-col rounded-md border border-zinc-800 bg-zinc-950/40 p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h4 className="truncate text-xs font-medium text-zinc-200">{def.title}</h4>
-          <p className="truncate text-[11px] text-zinc-500" title={def.hint}>
+          <p className="truncate text-[11px] text-zinc-400" title={def.hint}>
             {def.hint}
           </p>
         </div>
@@ -143,7 +142,7 @@ export function PerfChart({ def, rows, domain, reboots, markers, syncId, onZoom 
             onClick={() => setTable((t) => !t)}
             aria-pressed={table}
             title={table ? 'Show the chart' : 'Show the values as a table'}
-            className={clsx('rounded p-1 hover:bg-zinc-800', table ? 'text-emerald-400' : 'text-zinc-500')}
+            className={clsx('rounded p-1 hover:bg-zinc-800', table ? 'text-emerald-400' : 'text-zinc-400')}
           >
             <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="sr-only">Table view of {def.title}</span>
@@ -173,7 +172,7 @@ export function PerfChart({ def, rows, domain, reboots, markers, syncId, onZoom 
         </ul>
       )}
       {present.length === 0 ? (
-        <p className="mt-auto flex h-36 items-center justify-center text-xs text-zinc-500">No data in this range</p>
+        <p className="mt-auto flex h-36 items-center justify-center text-xs text-zinc-400">No data in this range</p>
       ) : table ? (
         <div className="mt-2 max-h-36 overflow-auto rounded border border-zinc-800">
           <table className="w-full text-[11px]">
@@ -213,16 +212,7 @@ export function PerfChart({ def, rows, domain, reboots, markers, syncId, onZoom 
               syncId={syncId}
               syncMethod="value"
               margin={{ top: 6, right: 6, bottom: 0, left: -4 }}
-              onMouseDown={(s) => {
-                const v = label(s.activeLabel)
-                if (v !== undefined) setDrag({ a: v, b: v })
-              }}
-              onMouseMove={(s) => {
-                const v = label(s.activeLabel)
-                if (drag && v !== undefined) setDrag({ a: drag.a, b: v })
-              }}
-              onMouseUp={finish}
-              onMouseLeave={() => setDrag(null)}
+              {...brush.handlers}
             >
               <CartesianGrid stroke={chart.grid} vertical={false} />
               <XAxis dataKey="ts" type="number" scale="time" domain={domain} allowDataOverflow tickFormatter={tick} tick={chart.tick} stroke={chart.axis} minTickGap={40} />
@@ -241,6 +231,7 @@ export function PerfChart({ def, rows, domain, reboots, markers, syncId, onZoom 
                   <ReferenceLine key={t} x={t} stroke="#71717a" strokeDasharray="3 3" label={{ value: 'reboot', position: 'insideTopLeft', fill: '#a1a1aa', fontSize: 10 }} />
                 ))}
               {markerLines(markers, domain)}
+              {playhead != null && playhead >= domain[0] && playhead <= domain[1] && <ReferenceLine x={playhead} stroke="#fcd34d" strokeWidth={2} label={{ value: 'playhead', position: 'insideTopLeft', fill: '#fcd34d', fontSize: 10, fontWeight: 600 }} />}
               {visible.map((s) => (
                 <Line
                   key={s.key}
@@ -255,7 +246,7 @@ export function PerfChart({ def, rows, domain, reboots, markers, syncId, onZoom 
                   isAnimationActive={false}
                 />
               ))}
-              {drag && drag.a !== drag.b && <ReferenceArea x1={drag.a} x2={drag.b} fill="#34d399" fillOpacity={0.12} stroke="#34d399" strokeOpacity={0.4} />}
+              {brush.area}
             </LineChart>
           </ResponsiveContainer>
         </div>

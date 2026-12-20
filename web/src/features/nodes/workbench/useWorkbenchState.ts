@@ -3,17 +3,22 @@
 
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
+import { DEFAULT_PRESET, isPreset, type PresetId } from './page/range'
 
 export const VIEWS = ['links', 'experiment', 'manage', 'aim'] as const
 export type WorkbenchView = (typeof VIEWS)[number]
 
 export interface WorkbenchState {
   view: WorkbenchView
-  /** Time range, Unix ms; null for the page's default range. */
+  /** The preset span ("7d" when absent); from and to, when both or either is set, override it. */
+  range: PresetId
+  /** Custom time range, Unix ms; null for the preset. */
   from: number | null
   to: number | null
   /** The selected neighbour (hash or key). */
   sel: string | null
+  /** The timeline playhead, Unix ms; null is "now" (live). */
+  cursor: number | null
 }
 
 const num = (v: string | null): number | null => {
@@ -33,7 +38,8 @@ export function parseWorkbenchState(p: URLSearchParams): WorkbenchState {
     to = null
   }
   const sel = p.get('sel')
-  return { view, from, to, sel: sel ? sel : null }
+  const r = p.get('range')
+  return { view, range: isPreset(r) ? r : DEFAULT_PRESET, from, to, sel: sel ? sel : null, cursor: num(p.get('cursor')) }
 }
 
 /** Write a patch into search params, leaving every other param alone and omitting defaults. */
@@ -47,6 +53,8 @@ export function applyWorkbenchPatch(p: URLSearchParams, patch: Partial<Workbench
   if ('from' in patch) put('from', patch.from)
   if ('to' in patch) put('to', patch.to)
   if ('sel' in patch) put('sel', patch.sel)
+  if ('range' in patch) put('range', patch.range === DEFAULT_PRESET ? null : patch.range)
+  if ('cursor' in patch) put('cursor', patch.cursor)
   return next
 }
 

@@ -56,7 +56,7 @@ export function PathChain({ hops, from, to }: { hops: PathHop[]; from?: string; 
                   )}
                 >
                   <span className="truncate">{hopLabel(p.hop)}</span>
-                  {p.hop.name && <span className="font-mono text-zinc-500">{p.hop.hash}</span>}
+                  {p.hop.name && <span className="font-mono text-zinc-400">{p.hop.hash}</span>}
                 </button>
               )}
             </li>

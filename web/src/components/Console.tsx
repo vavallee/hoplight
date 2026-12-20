@@ -75,7 +75,7 @@ export function Console({
   return (
     <div className="flex flex-col overflow-hidden rounded-md border border-zinc-800 bg-zinc-950">
       <div ref={out} role="log" aria-label={`${label} output`} aria-live="polite" className="h-72 overflow-y-auto p-3 font-mono text-xs leading-5">
-        {lines.length === 0 && <p className="text-zinc-500">No output yet.</p>}
+        {lines.length === 0 && <p className="text-zinc-400">No output yet.</p>}
         {lines.map((l) => (
           <div key={l.id} className="flex gap-2">
             <span className="shrink-0 text-zinc-600 select-none">{clockTime(l.ts)}</span>
@@ -92,7 +92,7 @@ export function Console({
             </span>
           </div>
         ))}
-        {busy && <div className="text-zinc-500">waiting for reply…</div>}
+        {busy && <div className="text-zinc-400">waiting for reply…</div>}
       </div>
       <div className="flex items-center gap-2 border-t border-zinc-800 p-2">
         <span className="font-mono text-xs text-emerald-400" aria-hidden="true">

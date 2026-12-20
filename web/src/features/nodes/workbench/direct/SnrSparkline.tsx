@@ -1,6 +1,7 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { useCrosshair } from '../page/crosshair'
 import { bandColor } from '../RouteStrip'
 import { marginBand } from '../../../../lib/signal'
 import type { SparkPoint } from './model'
@@ -15,6 +16,7 @@ const PAD = 3
  * the words "no data", never a flat line.
  */
 export function SnrSparkline({ points, from, to, className }: { points: SparkPoint[]; from: number; to: number; className?: string }) {
+  const cross = useCrosshair()
   if (points.length === 0)
     return (
       <p className={className ?? 'text-xs text-zinc-400'} role="img" aria-label="no data in this range">
@@ -32,6 +34,7 @@ export function SnrSparkline({ points, from, to, className }: { points: SparkPoi
     <svg viewBox={`0 0 ${W} ${H}`} className={className ?? 'block h-7 w-full'} role="img" aria-label={`Margin of the weaker direction over the range, ${points.length} points, latest ${lvl}`} preserveAspectRatio="none">
       <line x1="0" x2={W} y1={y(0)} y2={y(0)} stroke="#a1a1aa" strokeWidth="1" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
       <path d={path} fill="none" stroke="#d4d4d8" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      {cross !== null && cross >= from && cross <= to && <line x1={x(cross)} x2={x(cross)} y1={0} y2={H} stroke="#e4e4e7" strokeWidth="1" strokeDasharray="2 2" vectorEffect="non-scaling-stroke" />}
       <circle cx={x(last.ts)} cy={y(last.v)} r="2.6" fill={bandColor(marginBand(last.v))} stroke="#18181b" strokeWidth="1" />
     </svg>
   )

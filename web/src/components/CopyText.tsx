@@ -20,7 +20,7 @@ export async function copyToClipboard(text: string): Promise<boolean> {
  */
 export function KeyPrefix({ value, chars = 12, className, full }: { value: string; chars?: number; className?: string; full?: boolean }) {
   const [copied, setCopied] = useState(false)
-  if (!value) return <span className="text-zinc-500">—</span>
+  if (!value) return <span className="text-zinc-400">—</span>
   const shown = full || value.length <= chars ? value : `${value.slice(0, chars)}…`
   return (
     <span className={clsx('inline-flex min-w-0 items-center gap-1 font-mono text-xs text-zinc-300', className)}>
@@ -36,7 +36,7 @@ export function KeyPrefix({ value, chars = 12, className, full }: { value: strin
             setTimeout(() => setCopied(false), 1200)
           }
         }}
-        className="shrink-0 rounded p-0.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200"
+        className="shrink-0 rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
         aria-label={copied ? 'Copied' : `Copy ${value}`}
         title={copied ? 'Copied' : 'Copy'}
       >

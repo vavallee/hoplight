@@ -1,7 +1,7 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Info, ShieldCheck } from 'lucide-react'
 import { api } from '../../../../api/client'
 import type { ACLEntry, Contact, OwnerInfo } from '../../../../api/types'
@@ -12,7 +12,7 @@ import { KeyPrefix } from '../../../../components/CopyText'
 import { ErrorBox } from '../../../../components/ErrorBox'
 import { NodeName } from '../../../../components/NodeName'
 import { RelativeTime } from '../../../../components/RelativeTime'
-import { requestKey } from '../useInFlight'
+import { RequestPhase, useRequest } from './useRequest'
 import { decodePermissions } from './acl'
 
 const ownerKey = (key: string) => ['repeater', 'owner', key] as const
@@ -22,9 +22,7 @@ export function OwnerPanel({ contact }: { contact: Contact }) {
   const key = contact.public_key
   const qc = useQueryClient()
   const cached = useQuery<OwnerInfo>({ queryKey: ownerKey(key), queryFn: skipToken, staleTime: Infinity })
-  const owner = useMutation({
-    mutationKey: requestKey(key, 'owner info'),
-    mutationFn: () => api.ownerInfo(key),
+  const owner = useRequest(contact, 'owner info', () => api.ownerInfo(key), {
     onSuccess: (o) => qc.setQueryData(ownerKey(key), o),
   })
   const o = cached.data
@@ -40,6 +38,7 @@ export function OwnerPanel({ contact }: { contact: Contact }) {
         </Gate>
       }
     >
+      <RequestPhase text={owner.phase} />
       <ErrorBox error={owner.error} title="Owner info request failed" />
       {o ? (
         <dl className="space-y-1 text-sm">
@@ -67,9 +66,7 @@ export function AclPanel({ contact }: { contact: Contact }) {
   const key = contact.public_key
   const qc = useQueryClient()
   const cached = useQuery<ACLEntry[]>({ queryKey: aclKey(key), queryFn: skipToken, staleTime: Infinity })
-  const acl = useMutation({
-    mutationKey: requestKey(key, 'acl'),
-    mutationFn: () => api.repeaterAcl(key),
+  const acl = useRequest(contact, 'acl', () => api.repeaterAcl(key), {
     onSuccess: (a) => qc.setQueryData(aclKey(key), a),
   })
   const list = cached.data
@@ -85,6 +82,7 @@ export function AclPanel({ contact }: { contact: Contact }) {
         </Gate>
       }
     >
+      <RequestPhase text={acl.phase} />
       <ErrorBox error={acl.error} title="ACL request failed" />
       {list ? (
         list.length === 0 ? (

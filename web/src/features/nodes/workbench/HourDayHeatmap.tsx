@@ -108,21 +108,21 @@ export function HourDayHeatmap({ title, hint, grid, kind, unit, digits = 1, mark
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h4 className="text-xs font-medium text-zinc-200">{title}</h4>
-          {hint && <p className="text-[11px] text-zinc-500">{hint}</p>}
+          {hint && <p className="text-[11px] text-zinc-400">{hint}</p>}
         </div>
         <button
           type="button"
           onClick={() => setTable((t) => !t)}
           aria-pressed={table}
           title={table ? 'Show the heatmap' : 'Show the values as a table'}
-          className={clsx('shrink-0 rounded p-1 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-emerald-500', table ? 'text-emerald-400' : 'text-zinc-500')}
+          className={clsx('shrink-0 rounded p-1 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-emerald-500', table ? 'text-emerald-400' : 'text-zinc-400')}
         >
           <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="sr-only">Table view of {title}</span>
         </button>
       </div>
       {!range ? (
-        <p className="flex h-24 items-center justify-center text-xs text-zinc-500">No readings in this range</p>
+        <p className="flex h-24 items-center justify-center text-xs text-zinc-400">No readings in this range</p>
       ) : table ? (
         <div className="mt-2 max-h-72 overflow-auto rounded border border-zinc-800">
           <table className="w-full text-[11px]">
@@ -144,7 +144,7 @@ export function HourDayHeatmap({ title, hint, grid, kind, unit, digits = 1, mark
                     <td className="px-2 py-0.5">{pad(c.hour)}</td>
                     <td className="px-2 py-0.5 text-right">
                       {(c.value as number).toFixed(digits)}
-                      {kind === 'margin' && <span className="ml-1 text-zinc-500">{MARGIN_WORD[marginBand(c.value)]}</span>}
+                      {kind === 'margin' && <span className="ml-1 text-zinc-400">{MARGIN_WORD[marginBand(c.value)]}</span>}
                     </td>
                     <td className="px-2 py-0.5 text-right">{c.n}</td>
                   </tr>

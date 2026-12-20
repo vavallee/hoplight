@@ -105,7 +105,7 @@ const STATE_STYLE: Record<RadioConnState, { dot: string; text: string; label: st
   connecting: { dot: 'bg-amber-400 animate-pulse', text: 'text-amber-400', label: 'Connecting' },
   disconnected: { dot: 'bg-red-400', text: 'text-red-400', label: 'Disconnected' },
   paused: { dot: 'bg-zinc-500', text: 'text-zinc-400', label: 'Paused' },
-  disabled: { dot: 'bg-zinc-600', text: 'text-zinc-500', label: 'Disabled' },
+  disabled: { dot: 'bg-zinc-600', text: 'text-zinc-400', label: 'Disabled' },
 }
 
 export function radioStateStyle(s: RadioConnState | undefined) {
@@ -143,7 +143,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         if (!items.length) return null
         return (
           <div key={g.section}>
-            <p className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase lg:block md:hidden">{g.section}</p>
+            <p className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase lg:block md:hidden">{g.section}</p>
             <ul className="space-y-0.5">
               {items.map((i) => (
                 <li key={i.to}>
@@ -188,7 +188,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                               )}
                             >
                               <span className="min-w-0 flex-1 truncate">{c.name || '(unnamed)'}</span>
-                              <span className="shrink-0 font-mono text-[10px] text-zinc-500">{c.public_key.slice(0, 2)}</span>
+                              <span className="shrink-0 font-mono text-[10px] text-zinc-400">{c.public_key.slice(0, 2)}</span>
                             </Link>
                           </li>
                         )
@@ -232,7 +232,7 @@ function RadioStatusBar() {
   const pct = batteryPercent(mv)
   return (
     <Link to="/radio" className="flex min-w-0 items-center gap-3 rounded-md px-2 py-1 text-xs hover:bg-zinc-800/60" title={st?.error ? `My radio: ${st.error}` : 'My radio: the companion HopLight is connected to'}>
-      <span className="hidden text-zinc-500 md:inline">My radio</span>
+      <span className="hidden text-zinc-400 md:inline">My radio</span>
       <span className="inline-flex items-center gap-1.5">
         <span className={clsx('h-2 w-2 rounded-full', style.dot)} aria-hidden="true" />
         <span className={clsx('font-medium', style.text)}>{style.label}</span>
@@ -258,7 +258,7 @@ function RadioStatusBar() {
         </span>
       )}
       {st?.last_rx_at && (
-        <span className="hidden text-zinc-500 xl:inline">
+        <span className="hidden text-zinc-400 xl:inline">
           Last received <RelativeTime ms={Date.parse(st.last_rx_at)} />
         </span>
       )}

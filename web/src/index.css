@@ -44,6 +44,21 @@
   }
 }
 
+/* Respect the operator's setting: no looping or sliding motion. The route strip
+ * and the timeline playhead also check the same media query in code. */
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
 /* Grid items and fieldsets default to being at least as wide as their widest
  * content, which pushes whole pages sideways on a phone. */
 @layer base {

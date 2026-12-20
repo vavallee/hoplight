@@ -43,7 +43,7 @@ function RadioInput({ id, value, onChange, disabled, invalid, describedBy }: { i
   const cell = (k: 'freq' | 'bw' | 'sf' | 'cr', label: string, unit: string) => (
     <div className="min-w-0">
       <label htmlFor={`${id}-${k}`} className="mb-0.5 block text-[11px] text-zinc-400">
-        {label} <span className="text-zinc-500">{unit}</span>
+        {label} <span className="text-zinc-400">{unit}</span>
       </label>
       <Input id={`${id}-${k}`} inputMode="decimal" value={p[k]} onChange={(e) => set({ [k]: e.target.value })} disabled={disabled} aria-invalid={invalid} aria-describedby={describedBy} className="font-mono" />
     </div>

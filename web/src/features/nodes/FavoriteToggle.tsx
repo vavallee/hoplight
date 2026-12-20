@@ -37,7 +37,7 @@ export function FavoriteToggle({ contact }: { contact: Contact }) {
         m.mutate(!contact.favorite)
       }}
     >
-      <Star className={clsx('h-3.5 w-3.5', contact.favorite ? 'fill-amber-400 text-amber-400' : 'text-zinc-500')} />
+      <Star className={clsx('h-3.5 w-3.5', contact.favorite ? 'fill-amber-400 text-amber-400' : 'text-zinc-400')} />
     </IconButton>
   )
 }

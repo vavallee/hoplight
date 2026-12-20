@@ -104,7 +104,7 @@ export function AdvertsTab({ contact }: { contact: Contact }) {
                       <Td className="text-right font-mono text-xs">{r.path_len}</Td>
                       <Td className="max-w-96">
                         <HopPath hops={splitHops(r.path)} empty="direct" />
-                        {r.hash_size > 1 && <span className="ml-1 text-[11px] text-zinc-500">({r.hash_size}B)</span>}
+                        {r.hash_size > 1 && <span className="ml-1 text-[11px] text-zinc-400">({r.hash_size}B)</span>}
                       </Td>
                       <Td>
                         <SnrPill snr={r.snr} />

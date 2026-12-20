@@ -15,6 +15,7 @@ import { Segmented } from '../../../../components/Field'
 import { absoluteTime, relativeTime } from '../../../../lib/format'
 import { MARGIN_WORD } from '../../../../lib/signal'
 import { SERIES_COLORS } from '../../repeater/perf/PerfChart'
+import { useBrush } from '../page/useBrush'
 import { BAND_GLYPH, GaugeReadout, MarginGauge, signed } from './MarginGauge'
 import { sampleMargin, tracesToPeer, type DirectRow } from './model'
 import { SnrDistribution } from './SnrDistribution'
@@ -25,14 +26,15 @@ const dayTick = (span: number) => (ms: number) => {
 }
 
 /** History of both directions: SNR in dB over time, with the decode limit as a dashed line. Dots are single readings. */
-export function HistoryChart({ samples, limitDb, from, to }: { samples: LinkSample[]; limitDb: number | null; from: number; to: number }) {
+export function HistoryChart({ samples, limitDb, from, to, syncId, onBrush }: { samples: LinkSample[]; limitDb: number | null; from: number; to: number; syncId?: string; onBrush?: (from: number, to: number) => void }) {
+  const brush = useBrush([from, to], onBrush)
   const data = samples.filter((s) => s.rx_snr !== undefined || s.tx_snr !== undefined).map((s) => ({ ts: s.ts, rx: s.rx_snr, tx: s.tx_snr }))
   if (data.length === 0) return <p className="text-xs text-zinc-400">No SNR readings in this range.</p>
   const tick = dayTick(to - from)
   return (
     <div className="h-52 w-full" role="img" aria-label={`SNR of both directions over time, ${data.length} readings${limitDb !== null ? `, decode limit ${limitDb.toFixed(1)} dB` : ''}. The table view lists every reading.`}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-        <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+        <LineChart data={data} syncId={syncId} syncMethod="value" margin={{ top: 8, right: 8, bottom: 0, left: -8 }} {...brush.handlers}>
           <CartesianGrid stroke={chart.grid} vertical={false} />
           <XAxis dataKey="ts" type="number" domain={[from, to]} scale="time" tickFormatter={tick} tick={chart.tick} stroke={chart.axis} tickCount={5} />
           <YAxis tick={chart.tick} stroke={chart.axis} unit=" dB" width={52} domain={['auto', 'auto']} />
@@ -41,6 +43,7 @@ export function HistoryChart({ samples, limitDb, from, to }: { samples: LinkSamp
           {limitDb !== null && <ReferenceLine y={limitDb} stroke="#f87171" strokeDasharray="5 4" label={{ value: 'decode limit', fill: '#fca5a5', fontSize: 10, position: 'insideBottomRight' }} />}
           <Line type="linear" dataKey="rx" name="Repeater hears it" stroke={SERIES_COLORS[0]} strokeWidth={1.5} dot={{ r: 3 }} connectNulls isAnimationActive={false} />
           <Line type="linear" dataKey="tx" name="It hears the repeater" stroke={SERIES_COLORS[1]} strokeWidth={1.5} strokeDasharray="6 3" dot={{ r: 3, strokeWidth: 0 }} connectNulls isAnimationActive={false} />
+          {brush.area}
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -127,6 +130,10 @@ export interface DrawerProps {
   onClose: () => void
   /** Action slot: the trace button of the lane, so the drawer and the row share one request. */
   actions: React.ReactNode
+  /** Recharts sync id shared with the performance charts, so one crosshair crosses both. */
+  syncId?: string
+  /** A drag across the chart sets the page's time range. */
+  onBrush?: (from: number, to: number) => void
 }
 
 /**
@@ -134,9 +141,16 @@ export interface DrawerProps {
  * distribution per direction, past traces, and the samples as a table. Closes
  * with Escape or the close button; focus moves to the close button on open.
  */
-export function NeighbourDrawer({ row, radioSf, now, from, to, onClose, actions }: DrawerProps) {
+export function NeighbourDrawer({ row, radioSf, now, from, to, onClose, actions, syncId, onBrush }: DrawerProps) {
   const [view, setView] = useState<'chart' | 'table'>('chart')
   const closeRef = useRef<HTMLButtonElement>(null)
+  // Closing returns focus to whatever opened the drawer (a row's Details button, a ring node, the palette).
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    return () => {
+      if (opener && opener !== document.body && document.contains(opener)) opener.focus()
+    }
+  }, [])
   useEffect(() => {
     closeRef.current?.focus()
   }, [row.key])
@@ -178,7 +192,7 @@ export function NeighbourDrawer({ row, radioSf, now, from, to, onClose, actions 
           <h4 className="text-xs font-medium text-zinc-200">History</h4>
           <Segmented label="History view" size="xs" value={view} onChange={setView} options={[{ value: 'chart', label: 'Chart' }, { value: 'table', label: 'Table' }]} />
         </div>
-        {view === 'chart' ? <HistoryChart samples={row.samples} limitDb={limit} from={from} to={to} /> : <SamplesTable samples={row.samples} radioSf={radioSf} />}
+        {view === 'chart' ? <HistoryChart samples={row.samples} limitDb={limit} from={from} to={to} syncId={syncId} onBrush={onBrush} /> : <SamplesTable samples={row.samples} radioSf={radioSf} />}
       </section>
       <section className="space-y-2" aria-label="Distribution">
         <h4 className="text-xs font-medium text-zinc-200">Distribution of SNR</h4>
