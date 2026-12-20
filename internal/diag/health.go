@@ -58,6 +58,8 @@ type NodeActivity struct {
 	// 1 means we heard its transmission ourselves.
 	HopsAway map[int]int   `json:"hops_away"`
 	Direct   *DirectSignal `json:"direct,omitempty"`
+	// Reachability is set by the API for nodes that are known contacts.
+	Reachability *ReachabilityBrief `json:"reachability,omitempty"`
 
 	seen map[string]bool
 }
@@ -224,6 +226,23 @@ func Clocks(ctx context.Context, st *store.Store, sinceMS int64) ([]Clock, error
 	for _, c := range contacts {
 		byKey[c.PublicKey] = c
 	}
+	found := foldClocks(obs, byKey)
+	out := make([]Clock, 0, len(found))
+	for _, c := range found {
+		out = append(out, *c)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := max(out[i].SkewSecs, -out[i].SkewSecs), max(out[j].SkewSecs, -out[j].SkewSecs)
+		if a != b {
+			return a > b
+		}
+		return out[i].PublicKey < out[j].PublicKey
+	})
+	return out, nil
+}
+
+// foldClocks reduces advert observations to one Clock per node. It sorts obs.
+func foldClocks(obs []store.AdvertObservation, byKey map[string]store.Contact) map[string]*Clock {
 	sort.SliceStable(obs, func(i, j int) bool { return obs[i].HeardAt < obs[j].HeardAt })
 	found := map[string]*Clock{}
 	for _, o := range obs {
@@ -244,16 +263,5 @@ func Clocks(ctx context.Context, st *store.Store, sinceMS int64) ([]Clock, error
 		c.SkewSecs = o.AdvertTS - o.HeardAt/1000
 		c.Status = clockStatus(o.AdvertTS, c.SkewSecs)
 	}
-	out := make([]Clock, 0, len(found))
-	for _, c := range found {
-		out = append(out, *c)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := max(out[i].SkewSecs, -out[i].SkewSecs), max(out[j].SkewSecs, -out[j].SkewSecs)
-		if a != b {
-			return a > b
-		}
-		return out[i].PublicKey < out[j].PublicKey
-	})
-	return out, nil
+	return found
 }

@@ -6,6 +6,7 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Added
 
+- `GET /api/v1/contacts/{key}/reachability` reports whether a repeater is answering (`answering`, `heard_not_answering`, `silent`, `never_replied`) by comparing its latest stored reply and last-heard time with the expected interval (twice `HOPLIGHT_REPEATER_POLL`, or one hour when not polled), with how it is reached now (direct or remote, hops, stored out path with relay names) and clock skew. `GET /api/v1/network/repeaters` carries the same state per node. Rules are in `docs/api.md`.
 - An About page under Settings shows the running version, build type and commit, with links to the release notes, source, issue tracker and API description
 
 ## 0.1.0-alpha.1 - 2026-12-19
