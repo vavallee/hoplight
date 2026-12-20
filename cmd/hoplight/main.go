@@ -156,7 +156,7 @@ func serve() error {
 	diagMgr := diag.New(radioSvc, st, bus, log.With("component", "diag"), cfg.TxMinSpacing)
 
 	fan := fanout.New(st, bus, log.With("component", "fanout"), fanout.Policy{Allow: cfg.EgressAllow})
-	fan.Radio, fan.Version = radioSvc, "HopLight/"+version+"-"+commit
+	fan.Radio, fan.Version, fan.RepeaterPoll = radioSvc, "HopLight/"+version+"-"+commit, cfg.Radio.RepeaterPoll
 	go fan.Run(ctx)
 
 	srv := api.New(api.Deps{Config: cfg, Log: log.With("component", "http"), Store: st, Auth: authSvc, Bus: bus, Radio: radioSvc, Diag: diagMgr, Fanout: fan})

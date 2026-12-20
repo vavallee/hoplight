@@ -16,7 +16,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vavallee/hoplight/internal/diag"
 	"github.com/vavallee/hoplight/internal/events"
+	"github.com/vavallee/hoplight/internal/lora"
 	"github.com/vavallee/hoplight/internal/meshcore/protocol"
 	"github.com/vavallee/hoplight/internal/radio"
 	"github.com/vavallee/hoplight/internal/store"
@@ -36,10 +38,11 @@ const (
 	MNodesHeard     = "nodes_heard"        // nodes heard within a window, by type
 	MNeighbour      = "repeater_neighbour" // a repeater's last reading of one neighbour
 	MMarker         = "marker"             // an operator-recorded event on a node, for dashboard annotations
+	MReachability   = "reachability"       // a repeater's reachability state changed
 )
 
 // Measurements lists every measurement, for configuration checks.
-var Measurements = []string{MRadio, MRadioState, MPacket, MMessage, MDMDelivery, MTrace, MTraceHop, MRepeaterStatus, MTelemetry, MNodesHeard, MNeighbour, MMarker}
+var Measurements = []string{MRadio, MRadioState, MPacket, MMessage, MDMDelivery, MTrace, MTraceHop, MRepeaterStatus, MTelemetry, MNodesHeard, MNeighbour, MMarker, MReachability}
 
 // Point is one sample.
 type Point struct {
@@ -99,6 +102,69 @@ func traceTarget(path []string) string {
 		}
 	}
 	return path[len(path)/2]
+}
+
+// snrFields is the snr_db field, with margin_db (the SNR above the decode
+// limit of the spreading factor in force when it was measured) when sf is
+// known and in SF5-SF12.
+func snrFields(snr float64, sf *int) map[string]float64 {
+	f := map[string]float64{"snr_db": snr}
+	if sf != nil && *sf >= 5 && *sf <= 12 {
+		if m, ok := lora.MarginDB(snr, uint8(*sf)); ok {
+			f["margin_db"] = m
+		}
+	}
+	return f
+}
+
+// ReachabilityTracker remembers each node's last reachability state so that
+// only changes are exported.
+type ReachabilityTracker struct {
+	last map[string]string
+}
+
+// Observe returns a reachability point when key's state differs from the one
+// last observed, and nil otherwise. The first observation of a node counts as
+// a change (no "from" tag), so a dashboard has a state to start from.
+func (t *ReachabilityTracker) Observe(key, name string, b diag.ReachabilityBrief, at time.Time) *Point {
+	if t.last == nil {
+		t.last = map[string]string{}
+	}
+	prev, seen := t.last[key]
+	if seen && prev == b.State {
+		return nil
+	}
+	t.last[key] = b.State
+	tags := map[string]string{"node": short(key), "name": name, "state": b.State}
+	if seen {
+		tags["from"] = prev
+	}
+	return &Point{Measurement: MReachability, Tags: tags, Time: at,
+		Fields: map[string]float64{"changed": 1, "attempts_since_reply": float64(b.AttemptsSinceReply)}}
+}
+
+// Reachability gives one point per repeater or room server whose state changed
+// since the last call. poll is HOPLIGHT_REPEATER_POLL.
+func (t *ReachabilityTracker) Reachability(ctx context.Context, st *store.Store, poll time.Duration, now time.Time) ([]Point, error) {
+	briefs, err := diag.ReachabilityBriefs(ctx, st, poll, now)
+	if err != nil {
+		return nil, err
+	}
+	var out []Point
+	for _, typ := range []int{int(protocol.AdvTypeRepeater), int(protocol.AdvTypeRoom)} {
+		cs, err := st.ListContacts(ctx, store.ContactFilter{Type: typ})
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range cs {
+			if b, ok := briefs[c.PublicKey]; ok {
+				if p := t.Observe(c.PublicKey, c.Name, b, now); p != nil {
+					out = append(out, *p)
+				}
+			}
+		}
+	}
+	return out, nil
 }
 
 func short(key string) string {
@@ -187,7 +253,11 @@ func FromEvent(ctx context.Context, e events.Event, name Namer) []Point {
 		}
 		path := strings.Join(t.Path, ">")
 		target := traceTarget(t.Path)
-		tt := map[string]string{"ok": strconv.FormatBool(t.OK), "path": path}
+		route := t.Route
+		if route == "" {
+			route = store.RouteUnknown
+		}
+		tt := map[string]string{"ok": strconv.FormatBool(t.OK), "path": path, "route": route}
 		if target != "" {
 			tt["target"] = target
 		}
@@ -201,11 +271,11 @@ func FromEvent(ctx context.Context, e events.Event, name Namer) []Point {
 			return t.Path[i]
 		}
 		for i, snr := range t.SNRs {
-			tags := map[string]string{"hop": strconv.Itoa(i + 1), "node": at(i), "from": at(i - 1), "path": path}
+			tags := map[string]string{"hop": strconv.Itoa(i + 1), "node": at(i), "from": at(i - 1), "path": path, "route": route}
 			if target != "" {
 				tags["target"] = target
 			}
-			out = append(out, Point{Measurement: MTraceHop, Tags: tags, Fields: map[string]float64{"snr_db": snr}, Time: ts})
+			out = append(out, Point{Measurement: MTraceHop, Tags: tags, Fields: snrFields(snr, t.SF), Time: ts})
 		}
 		return out
 	case events.NeighboursResult:
@@ -225,13 +295,14 @@ func FromEvent(ctx context.Context, e events.Event, name Namer) []Point {
 			}
 			tags := nodeTags(ctx, name, key)
 			tags["neighbour"] = short(n.Neighbor)
+			tags["route"] = store.RouteDirect // a neighbour is one radio hop away
 			if nn := name(ctx, n.Neighbor); nn != "" {
 				tags["neighbour_name"] = nn
 			}
 			// Stamped when the repeater heard the neighbour, to the minute,
 			// so the same reading fetched again overwrites itself.
 			heard := ts.Add(-time.Duration(*n.HeardSecsAgo) * time.Second).Truncate(time.Minute)
-			out = append(out, Point{Measurement: MNeighbour, Tags: tags, Fields: map[string]float64{"snr_db": *n.SNR}, Time: heard})
+			out = append(out, Point{Measurement: MNeighbour, Tags: tags, Fields: snrFields(*n.SNR, n.SF), Time: heard})
 		}
 		return out
 	case events.StatusResult:

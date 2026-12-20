@@ -27,10 +27,20 @@ import (
 //	              (any packet or advert) at most W ago.
 //	silent        neither a reply nor anything heard within W.
 //
-// A "reply" is an answer HopLight stored to a request it sent: a status,
-// telemetry or neighbour-table answer (see store.LastReplies). Login and CLI
-// answers and trace echoes are not stored as replies, so they do not count;
-// they do bump the node's last-heard time.
+// A "reply" is an answer to a request HopLight sent: any request in the
+// request log that was answered (login, status, telemetry, neighbours, cli,
+// trace, owner, acl, path; see store.ReplyKinds), and the stored status,
+// telemetry and neighbour-table answers themselves, which cover answers from
+// before the log existed (see store.LastReplies). A login the node refused
+// counts: a refusal is an answer. A request nobody answered is not a reply; it
+// is an attempt.
+//
+// Attempts do not change the state. They are reported beside it:
+// attempts_since_reply counts the unanswered requests sent after the latest
+// reply (all of them when there has been no reply) and last_attempt_at is the
+// latest request of any kind. So never_replied with attempts_since_reply > 0
+// means HopLight asked and was not answered, and never_replied with 0 means it
+// has not asked (within what retention still stores).
 const (
 	StateAnswering         = "answering"
 	StateHeardNotAnswering = "heard_not_answering"
@@ -83,11 +93,18 @@ type ReachabilityBrief struct {
 	// Since is when the state began; see ClassifyReachability. Null when not derivable.
 	Since         *int64 `json:"since"`
 	LastReplyAt   *int64 `json:"last_reply_at"`
-	LastReplyKind string `json:"last_reply_kind,omitempty"` // status | telemetry | neighbours
+	LastReplyKind string `json:"last_reply_kind,omitempty"` // one of store.ReplyKinds
 	LastHeardAt   *int64 `json:"last_heard_at"`
 	// ExpectedIntervalSecs is the poll interval, null when HopLight does not poll this node.
 	ExpectedIntervalSecs *int64 `json:"expected_interval_secs"`
 	ReplyWindowSecs      int64  `json:"reply_window_secs"`
+	// AttemptsSinceReply is the number of requests HopLight sent that nobody
+	// answered since the latest reply; every unanswered request when there has
+	// been none. 0 when it has not asked.
+	AttemptsSinceReply int `json:"attempts_since_reply"`
+	// LastAttemptAt is when HopLight last sent this node a request of any
+	// kind, answered or not; null when it never has (or retention removed it).
+	LastAttemptAt *int64 `json:"last_attempt_at"`
 }
 
 // Reachability is the full per-node summary.
@@ -127,8 +144,9 @@ type ReachabilityInput struct {
 	// Poll is HOPLIGHT_REPEATER_POLL; it applies only to favourite, unblocked
 	// repeaters and room servers, which are the nodes the poller asks.
 	Poll     time.Duration
-	Replies  map[string]int64 // store.LastReplies for this node: kind -> ms
-	AdvertAt int64            // ms, 0 = none
+	Replies  map[string]int64      // store.LastReplies for this node: kind -> ms
+	Requests *store.RequestSummary // store.RequestSummaries for this node; nil: none sent
+	AdvertAt int64                 // ms, 0 = none
 	Clock    *Clock
 	Resolver *hops.Resolver // nil: relay names are not resolved
 }
@@ -137,7 +155,7 @@ func polled(c store.Contact, poll time.Duration) bool {
 	return poll > 0 && c.Favorite && !c.Blocked && (c.Type == 2 || c.Type == 3)
 }
 
-func briefOf(c store.Contact, now time.Time, poll time.Duration, replies map[string]int64, advertAt int64) ReachabilityBrief {
+func briefOf(c store.Contact, now time.Time, poll time.Duration, replies map[string]int64, reqs *store.RequestSummary, advertAt int64) ReachabilityBrief {
 	var b ReachabilityBrief
 	var expected time.Duration
 	if polled(c, poll) {
@@ -147,7 +165,7 @@ func briefOf(c store.Contact, now time.Time, poll time.Duration, replies map[str
 	}
 	var replyMS int64
 	// Ties resolve in this order.
-	for _, kind := range []string{store.ReplyStatus, store.ReplyTelemetry, store.ReplyNeighbours} {
+	for _, kind := range store.ReplyKinds {
 		if ts := replies[kind]; ts > replyMS {
 			replyMS, b.LastReplyKind = ts, kind
 		}
@@ -158,6 +176,17 @@ func briefOf(c store.Contact, now time.Time, poll time.Duration, replies map[str
 	b.ReplyWindowSecs = int64(window / time.Second)
 	if replyMS > 0 {
 		b.LastReplyAt = &replyMS
+	}
+	if reqs != nil {
+		for _, at := range reqs.Unanswered {
+			if at > replyMS {
+				b.AttemptsSinceReply++
+			}
+		}
+		if reqs.LastAttemptAt > 0 {
+			v := reqs.LastAttemptAt
+			b.LastAttemptAt = &v
+		}
 	}
 	if heardMS > 0 {
 		b.LastHeardAt = &heardMS
@@ -170,7 +199,7 @@ func BuildReachability(in ReachabilityInput) Reachability {
 	c := in.Contact
 	r := Reachability{
 		PublicKey:         c.PublicKey,
-		ReachabilityBrief: briefOf(c, in.Now, in.Poll, in.Replies, in.AdvertAt),
+		ReachabilityBrief: briefOf(c, in.Now, in.Poll, in.Replies, in.Requests, in.AdvertAt),
 		OutPathLen:        c.OutPathLen,
 		OutPath:           c.OutPath,
 		HashSize:          1,
@@ -255,6 +284,10 @@ func ContactReachability(ctx context.Context, st *store.Store, res *hops.Resolve
 	if err != nil {
 		return nil, err
 	}
+	reqs, err := st.RequestSummaries(ctx, c.PublicKey)
+	if err != nil {
+		return nil, err
+	}
 	adverts, err := st.LastAdvertHeard(ctx, c.PublicKey)
 	if err != nil {
 		return nil, err
@@ -263,7 +296,7 @@ func ContactReachability(ctx context.Context, st *store.Store, res *hops.Resolve
 	if err != nil {
 		return nil, err
 	}
-	in := ReachabilityInput{Now: now, Contact: *c, Poll: poll, Replies: replies[c.PublicKey], AdvertAt: adverts[c.PublicKey], Resolver: res}
+	in := ReachabilityInput{Now: now, Contact: *c, Poll: poll, Replies: replies[c.PublicKey], Requests: reqs[c.PublicKey], AdvertAt: adverts[c.PublicKey], Resolver: res}
 	if f := foldClocks(obs, map[string]store.Contact{c.PublicKey: *c}); f[c.PublicKey] != nil {
 		in.Clock = f[c.PublicKey]
 	}
@@ -271,7 +304,7 @@ func ContactReachability(ctx context.Context, st *store.Store, res *hops.Resolve
 	return &r, nil
 }
 
-// ReachabilityBriefs summarises every contact in three queries, keyed by
+// ReachabilityBriefs summarises every contact in a fixed number of queries, keyed by
 // public key, for list views.
 func ReachabilityBriefs(ctx context.Context, st *store.Store, poll time.Duration, now time.Time) (map[string]ReachabilityBrief, error) {
 	contacts, err := st.ListContacts(ctx, store.ContactFilter{})
@@ -282,13 +315,17 @@ func ReachabilityBriefs(ctx context.Context, st *store.Store, poll time.Duration
 	if err != nil {
 		return nil, err
 	}
+	reqs, err := st.RequestSummaries(ctx, "")
+	if err != nil {
+		return nil, err
+	}
 	adverts, err := st.LastAdvertHeard(ctx, "")
 	if err != nil {
 		return nil, err
 	}
 	out := make(map[string]ReachabilityBrief, len(contacts))
 	for _, c := range contacts {
-		out[c.PublicKey] = briefOf(c, now, poll, replies[c.PublicKey], adverts[c.PublicKey])
+		out[c.PublicKey] = briefOf(c, now, poll, replies[c.PublicKey], reqs[c.PublicKey], adverts[c.PublicKey])
 	}
 	return out, nil
 }
