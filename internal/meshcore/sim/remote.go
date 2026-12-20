@@ -106,7 +106,7 @@ func (r *Radio) sendTxt(c *conn, f []byte) {
 	if txtType != protocol.TxtPlain {
 		_ = r.uniqueTime() // firmware stamps CLI data with its own clock
 		c.send(sentFrame(flood, 0, estTimeout(flood, hops)))
-		if nd == nil || nd.typ == protocol.AdvTypeChat || r.sessions[nd.id.pub] != permAdmin || r.lost(hops) {
+		if nd == nil || nd.silent || nd.typ == protocol.AdvTypeChat || r.sessions[nd.id.pub] != permAdmin || r.lost(hops) {
 			return // no admin session: the node silently ignores CLI text
 		}
 		reply := r.nodeCLI(nd, text)
@@ -185,7 +185,7 @@ func (r *Radio) login(c *conn, f []byte) {
 	nd, flood, hops := r.target(ct)
 	r.countTx(flood)
 	c.send(sentFrame(flood, le.Uint32(pub[0:4]), estTimeout(flood, hops)))
-	if nd == nil || nd.typ == protocol.AdvTypeChat || r.lost(hops) {
+	if nd == nil || nd.silent || nd.typ == protocol.AdvTypeChat || r.lost(hops) {
 		return
 	}
 	var perm byte
@@ -204,7 +204,7 @@ func (r *Radio) login(c *conn, f []byte) {
 		}
 		b := []byte{protocol.PushLoginSuccess, boolByte(perm == permAdmin)}
 		b = append(b, pub[:6]...)
-		b = le.AppendUint32(b, uint32(time.Now().Unix())) //nolint:gosec
+		b = le.AppendUint32(b, uint32(r.now().Unix()+nd.skew)) //nolint:gosec
 		c.send(append(b, perm, 2))
 	})
 }
@@ -297,25 +297,11 @@ func (r *Radio) trace(c *conn, f []byte) {
 	c.send(sentFrame(false, tag, estTimeout(false, hops)))
 
 	hsz := 1 << sz
-	cur := 0
-	var snrs []byte
-	for i := 0; i < pathLen; i += hsz {
-		next := -1
-		for _, nb := range r.w.nodes[cur].links {
-			nd := r.w.nodes[nb]
-			if nd.typ == protocol.AdvTypeRepeater && bytes.HasPrefix(nd.id.pub[:], hashes[i:i+hsz]) {
-				next = nb
-				break
-			}
-		}
-		if next < 0 {
-			return // no such neighbour: the trace dies silently
-		}
-		s, _ := r.w.linkSNR(cur, next)
-		snrs = append(snrs, snrByte(r.jitterSNR(s)))
-		cur = next
+	var lose func(float64) bool
+	if r.opts.Scenarios {
+		lose = func(snr float64) bool { return !traceOK(snr, r.rng.Float64()) }
 	}
-	final, ok := r.w.linkSNR(cur, 0)
+	snrs, final, ok := r.walkTrace(hashes, hsz, r.now(), r.jitterSNR, lose)
 	if !ok || r.lost(hops) {
 		return
 	}
@@ -373,7 +359,7 @@ func (r *Radio) controlData(c *conn, payload []byte) {
 
 // nodeResponse builds a remote node's answer to a binary request body.
 func (r *Radio) nodeResponse(nd *node, data []byte) ([]byte, bool) {
-	if nd == nil || len(data) == 0 {
+	if nd == nil || nd.silent || len(data) == 0 {
 		return nil, false
 	}
 	perm, logged := r.sessions[nd.id.pub]
@@ -414,6 +400,9 @@ func (r *Radio) nodeUptime(nd *node) uint32 {
 }
 
 func (r *Radio) nodeStatus(nd *node) []byte {
+	if r.w.scen != nil && nd.typ == protocol.AdvTypeRepeater {
+		return encodeStatus(r.statusAt(nd, r.now()))
+	}
 	up := r.nodeUptime(nd)
 	recv, sent := up/7+uint32(nd.idx)*13, up/11+uint32(nd.idx)*7 //nolint:gosec
 	recvFlood, sentFlood := recv*85/100, sent*80/100
@@ -491,6 +480,16 @@ type neighbour struct {
 }
 
 func (r *Radio) neighbourList(nd *node) []neighbour {
+	if r.w.scen != nil {
+		t := r.now()
+		var out []neighbour
+		for _, l := range nd.links {
+			if o := r.w.nodes[l]; o.typ == protocol.AdvTypeRepeater {
+				out = append(out, neighbour{pub: o.id.pub, ago: r.neighbourAgo(nd, l, t), snr: r.neighbourSNR(nd, l, t)})
+			}
+		}
+		return out
+	}
 	elapsed := uint32(time.Since(r.start).Seconds()) //nolint:gosec
 	var out []neighbour
 	for _, l := range nd.links {
@@ -551,7 +550,7 @@ func (r *Radio) nodeCLI(nd *node, cmd string) string {
 	case cmd == "ver":
 		out = "v1.19.0 (Build: " + fwBuildDate + ")"
 	case cmd == "clock":
-		out = time.Now().UTC().Format("15:04 - 2/1/2006 UTC")
+		out = r.now().Add(time.Duration(nd.skew) * time.Second).UTC().Format("15:04 - 2/1/2006 UTC")
 	case cmd == "get name":
 		out = "> " + nd.name
 	case cmd == "get owner.info":
@@ -588,4 +587,55 @@ func (r *Radio) nodeCLI(nd *node, cmd string) string {
 		s = s[:protocol.MaxTextLen]
 	}
 	return s
+}
+
+// walkTrace follows a trace path from the companion hop by hop and returns
+// each hop's SNR in the firmware's quarter-dB bytes plus the SNR at which the
+// companion hears the last node. ok is false when the packet dies: a hop that
+// is not a neighbour of the previous one, an offline repeater, a loss, or a
+// last node the companion cannot hear. jit perturbs each SNR; lose, if set,
+// decides from an SNR whether that hop drops the packet.
+func (r *Radio) walkTrace(hashes []byte, hsz int, t time.Time, jit func(float64) float64, lose func(float64) bool) (snrs []byte, final float64, ok bool) {
+	cur := 0
+	for i := 0; i+hsz <= len(hashes); i += hsz {
+		next := -1
+		for _, nb := range r.w.nodes[cur].links {
+			nd := r.w.nodes[nb]
+			if nd.typ == protocol.AdvTypeRepeater && bytes.HasPrefix(nd.id.pub[:], hashes[i:i+hsz]) {
+				next = nb
+				break
+			}
+		}
+		if next < 0 || r.w.nodes[next].silent {
+			return nil, 0, false // no such neighbour: the trace dies silently
+		}
+		s, _ := r.w.linkAt(cur, next, t)
+		if lose != nil && lose(s) {
+			return nil, 0, false
+		}
+		snrs = append(snrs, snrByte(jit(s)))
+		cur = next
+	}
+	final, linked := r.w.linkAt(cur, 0, t)
+	if !linked || (lose != nil && lose(final)) {
+		return nil, 0, false
+	}
+	return snrs, final, true
+}
+
+// anonReply answers an anonymous request (Options.Scenarios) as a binary
+// response carrying the request's tag.
+func (r *Radio) anonReply(c *conn, ct *storedContact, tag uint32, data []byte) {
+	nd, flood, hops := r.target(ct)
+	body, ok := r.anonResponse(nd, data)
+	if !ok || r.lost(hops) {
+		return
+	}
+	r.after(c, r.rtt(hops), func() {
+		if flood {
+			r.learnPath(c, nd)
+		}
+		b := le.AppendUint32([]byte{protocol.PushBinaryResponse, 0}, tag)
+		c.send(append(b, body...))
+	})
 }

@@ -139,7 +139,7 @@ func serve() error {
 	}
 
 	bus := events.New()
-	dial, err := dialer(cfg)
+	dial, err := dialer(ctx, cfg, st, log.With("component", "sim"))
 	if err != nil {
 		return err
 	}
@@ -268,12 +268,12 @@ func healthcheck() error {
 	return nil
 }
 
-func dialer(cfg *config.Config) (radio.Dialer, error) {
+func dialer(ctx context.Context, cfg *config.Config, st *store.Store, log *slog.Logger) (radio.Dialer, error) {
 	switch strings.ToLower(cfg.Radio.Transport) {
 	case "none":
 		return nil, nil
 	case "sim":
-		return simDialer(cfg), nil
+		return simRadio(ctx, cfg, st, log).Dial, nil
 	default:
 		d := radio.DefaultDialer(cfg.Radio)
 		if d == nil {
