@@ -615,15 +615,23 @@ export interface DiagPolicy {
   max_traces: number
   allowed_cli: string[]
   running_id: number
-  /** Transmit pacing; absent on servers that do not report it. */
-  tx?: TxPacing
 }
 
+/** What the pace meter draws, derived from TxState (GET /radio/tx). */
 export interface TxPacing {
   next_slot_in_ms: number
   queued: number
   user_remaining_this_minute: number
   min_spacing_secs: number
+}
+
+export function txPacing(t: TxState): TxPacing {
+  return {
+    next_slot_in_ms: t.estimated_wait_ms,
+    queued: t.queued,
+    user_remaining_this_minute: Math.max(0, t.user_limit_per_minute - t.user_used),
+    min_spacing_secs: t.min_gap_ms / 1000,
+  }
 }
 
 export interface LinkTestParams {
@@ -1035,10 +1043,6 @@ export interface Reachability extends ReachabilityBrief {
   /** Positive: the node's clock is ahead of the server's. */
   clock_skew_secs: number | null
   clock_status?: NodeClock['status']
-  /** Requests sent since the last reply; absent until the server reports it. */
-  attempts_since_reply?: number
-  /** When HopLight last sent this node a request, Unix ms; absent until the server reports it. */
-  last_attempt_at?: number | null
 }
 
 export interface NodeClock {

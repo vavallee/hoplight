@@ -16,7 +16,7 @@ export function paceText(p: TxPacing, remaining: number): string {
   return wait + q
 }
 
-/** Transmit pacing: a countdown to the next slot, from `tx` on GET /diag/policy. Renders nothing when the server does not report it. */
+/** Transmit pacing: a countdown to the next slot, from GET /radio/tx. Renders nothing until it has loaded. */
 export function PaceMeter({ pacing, fetchedAt }: { pacing: TxPacing | undefined; fetchedAt: number }) {
   const [now, setNow] = useState(() => Date.now())
   const waiting = !!pacing && remainingMs(pacing, fetchedAt, now) > 0

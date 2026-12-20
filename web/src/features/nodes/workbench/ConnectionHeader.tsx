@@ -9,6 +9,7 @@ import { Link } from 'react-router'
 import { api } from '../../../api/client'
 import { useRadio } from '../../../api/hooks'
 import { qk } from '../../../api/queryKeys'
+import { txPacing } from '../../../api/types'
 import type { Contact, LinkSample, RadioResponse, Reachability, TxPacing } from '../../../api/types'
 import { ErrorBox } from '../../../components/ErrorBox'
 import { decodeLimit } from '../../../lib/loraLimits'
@@ -112,7 +113,7 @@ export function ConnectionHeader({ contact, loggedIn }: { contact: Contact; logg
   const key = contact.public_key
   const reach = useQuery({ queryKey: qk.contactReachability(key), queryFn: () => api.contactReachability(key), refetchInterval: 60_000 })
   const links = useQuery({ queryKey: qk.contactLinks(key, '168h'), queryFn: () => api.contactLinks(key, '168h'), refetchInterval: 60_000 })
-  const policy = useQuery({ queryKey: qk.diagPolicy, queryFn: api.diagPolicy, refetchInterval: 15_000 })
+  const tx = useQuery({ queryKey: qk.radioTx, queryFn: api.radioTx, refetchInterval: 15_000 })
   const radio = useRadio()
   const { status, at } = useLatestStatus(key)
   const inFlight = useInFlight(key)
@@ -139,8 +140,8 @@ export function ConnectionHeader({ contact, loggedIn }: { contact: Contact; logg
       loggedIn={loggedIn}
       fetchedAt={reach.dataUpdatedAt}
       fetchFailed={reach.isError}
-      pacing={policy.data?.tx}
-      pacingFetchedAt={policy.dataUpdatedAt}
+      pacing={tx.data ? txPacing(tx.data) : undefined}
+      pacingFetchedAt={tx.dataUpdatedAt}
       inFlight={inFlight}
       status={status}
       statusAt={at}

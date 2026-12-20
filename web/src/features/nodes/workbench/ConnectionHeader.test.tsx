@@ -26,11 +26,11 @@ function reach(over: Partial<Reachability> = {}): Reachability {
   return {
     public_key: R, state: 'answering', since: null, last_reply_at: NOW - 2 * MIN, last_reply_kind: 'status', last_heard_at: NOW - MIN, expected_interval_secs: 900, reply_window_secs: 1800,
     last_advert_at: null, route: 'direct', hops: 0, route_source: 'out_path', out_path_len: 0, out_path: '', hash_size: 1, path: [], last_hops: 0, path_disagrees: false,
-    has_saved_password: false, clock_skew_secs: null, ...over,
+    has_saved_password: false, clock_skew_secs: null, attempts_since_reply: 0, last_attempt_at: null, ...over,
   }
 }
 const hop = (key: string, name: string): PathHop => ({ hash: key.slice(0, 2), key, name, by: 'unique' })
-const direct: LinkSample = { ts: NOW - 3 * MIN, peer: '', source: 'trace', ok: true, route: 'direct', via: [], from: 'companion', to: R, rx_snr: 3.4, tx_snr: 5.1 }
+const direct: LinkSample = { ts: NOW - 3 * MIN, peer: '', source: 'trace', ok: true, route: 'direct', via: [], from: 'companion', to: R, rx_snr: 3.4, tx_snr: 5.1, sf: null }
 
 function view(over: Partial<HeaderViewProps> = {}, perms: Permission[] = ALL_PERMISSIONS) {
   const props: HeaderViewProps = {

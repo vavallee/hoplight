@@ -44,7 +44,8 @@ function fixture(url: string): unknown {
   if (p === '/diag/traces') return [{ id: 1, ts: 1765360000000, user_id: 1, run_id: null, hash_size: 1, path: ['a1'], ok: true, snrs: [4, 5], duration_ms: 800, error: '' }]
   if (p === '/diag/runs') return [run]
   if (p === '/diag/runs/4') return run
-  if (p === '/diag/policy') return { min_spacing_secs: 30, max_traces: 20, allowed_cli: ['clock', 'ver'], running_id: 0, tx: { next_slot_in_ms: 0, queued: 0, user_remaining_this_minute: 20, min_spacing_secs: 30 } }
+  if (p === '/diag/policy') return { min_spacing_secs: 30, max_traces: 20, allowed_cli: ['clock', 'ver'], running_id: 0 }
+  if (p === '/radio/tx') return { min_gap_ms: 30000, next_allowed_at: null, queued: 0, estimated_wait_ms: 0, queue_limit_ms: 120000, busy: false, user_limit_per_minute: 20, user_used: 0 }
   if (p === '/network/repeaters') return [{ id: 'aa', key: KEY, name: 'Hilltop', ambiguous: false, relayed: 5, relayed_1h: 1, relayed_24h: 5, last_relayed: 1765360000000, hops_away: { '1': 5 } }]
   if (p === '/network/echoes') return [{ hash: 'ABCDEF0123456789', packet_id: 9, first_at: 1765360000000, spread_ms: 300, copies: 2, paths: 2, payload_type: 5, summary: 'Public: hello' }]
   if (p === '/network/coverage') return { has_position: true, unplaced: 1, nodes: [{ key: KEY, name: 'Hilltop <b>RPT</b>', type: 'repeater', lat: 45.1, lon: -66, km: 11.1, bearing: 0, count: 2, avg_snr: 6, best_snr: 8, last_at: 1765360000000 }] }

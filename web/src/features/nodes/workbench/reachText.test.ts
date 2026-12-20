@@ -31,6 +31,8 @@ function reach(over: Partial<Reachability>): Reachability {
     path_disagrees: false,
     has_saved_password: false,
     clock_skew_secs: null,
+    attempts_since_reply: 0,
+    last_attempt_at: null,
     ...over,
   }
 }
