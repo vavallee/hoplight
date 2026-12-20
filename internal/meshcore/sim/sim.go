@@ -59,6 +59,15 @@ type Options struct {
 	// requests until logged in, as real repeaters do for unknown clients.
 	// ACL and CLI always require an admin login.
 	RequireLogin bool
+	// Scenarios adds the repeater-workbench scenario nodes (see ScenarioInfo):
+	// a direct repeater with six zero-hop neighbours, a remote repeater
+	// behind two relays, a silent one and a never-contacted one, and makes
+	// every node's figures follow a day/night model with time-varying links.
+	// Off by default: the ordinary world and its behaviour are unchanged.
+	Scenarios bool
+	// Clock supplies the time the scenario model runs on (default time.Now).
+	Clock func() time.Time
+
 	// StoredFraction is the share of nodes stored as radio contacts
 	// (default 0.7).
 	StoredFraction float64
@@ -191,6 +200,11 @@ func New(opts Options) *Radio {
 		vars:     [][2]string{{"gps", "0"}, {"gps_interval", "900"}},
 	}
 	r.w = buildWorld(rng, opts, opts.Name)
+	if r.w.scen != nil {
+		r.w.nowFn = r.now
+		day := r.now().UTC().Truncate(24 * time.Hour)
+		r.w.scen.moveAt = day.Add(-6*24*time.Hour + 14*time.Hour)
+	}
 	r.self = r.w.nodes[0].id
 	r.prefs = prefs{
 		name: opts.Name, lat: opts.CenterLat, lon: opts.CenterLon, txPower: maxTxPower,
@@ -199,9 +213,13 @@ func New(opts Options) *Radio {
 	r.channels[0] = channelSlot{name: "Public", secret: protocol.PublicChannelSecret}
 	r.channels[1] = channelSlot{name: "#test", secret: packet.HashtagChannelKey("#test")}
 
-	now := uint32(time.Now().Unix()) //nolint:gosec
+	now := uint32(r.now().Unix()) //nolint:gosec
 	for _, nd := range r.w.nodes[1:] {
 		nd.advertAt = now - uint32(60+rng.IntN(48*3600)) //nolint:gosec
+		if nd.scen {
+			r.storeScenarioNode(nd, now)
+			continue
+		}
 		if rng.Float64() >= opts.StoredFraction {
 			continue
 		}
@@ -290,6 +308,11 @@ func (r *Radio) Dial(ctx context.Context) (transport.Conn, error) {
 	r.mu.Unlock()
 	if r.opts.Traffic {
 		go r.trafficLoop(c)
+	}
+	if r.opts.Scenarios {
+		r.mu.Lock()
+		r.warmup(c)
+		r.mu.Unlock()
 	}
 	return c, nil
 }

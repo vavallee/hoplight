@@ -11,6 +11,8 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 - `GET /api/v1/radio` returns `decode_limit_db`, the SNR below which the demodulator cannot decode at the radio's spreading factor, and `decode_limits`, the SF5 to SF12 table.
 - `GET /api/v1/contacts/{key}/reachability` reports whether a repeater is answering (`answering`, `heard_not_answering`, `silent`, `never_replied`) by comparing its latest stored reply and last-heard time with the expected interval (twice `HOPLIGHT_REPEATER_POLL`, or one hour when not polled), with how it is reached now (direct or remote, hops, stored out path with relay names) and clock skew. `GET /api/v1/network/repeaters` carries the same state per node. Rules are in `docs/api.md`.
 - An About page under Settings shows the running version, build type and commit, with links to the release notes, source, issue tracker and API description
+- The simulator (`HOPLIGHT_RADIO_TRANSPORT=sim`) has repeater scenarios for developing and demonstrating the repeater workbench: a repeater heard directly with six neighbours of varied link quality, a remote repeater behind two relays, a silent one and one never contacted, with realistic status replies (day/night noise floor, monotonic counters, reboots), neighbour tables, per-hop trace SNR with losses, a skewed clock and invented positions
+- `HOPLIGHT_SIM_SEED_HISTORY` (for example `14d`) stores generated status, neighbour, trace and advert history on first start with the simulator transport, so a new development instance has charts straight away. Off by default and refused with any other transport
 
 ## 0.1.0-alpha.1 - 2026-12-19
 
