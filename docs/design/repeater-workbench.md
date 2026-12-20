@@ -334,7 +334,9 @@ Built: `internal/radio/pace.go` (`pacer.state`, `Service.TxState`), `internal/ap
 
 ### 4.7 Stored login session (step 14)
 
-**Not built.** Next free migration is `0007_sessions.sql`: `repeater_sessions(public_key TEXT PRIMARY KEY, ts INTEGER NOT NULL, role TEXT, admin INTEGER, permissions INTEGER, firmware_level INTEGER, server_time INTEGER, expired INTEGER NOT NULL DEFAULT 0)`. `contactLogin` writes it on success; a failed admin request with a "not logged in" error sets `expired = 1`. `GET /api/v1/contacts/{key}/session` (`repeater:admin`, the permission of login) returns `LoginResult` plus `{ts, expired}` or 404. No secret is stored (the saved password stays in the existing `SetAdminSecret` path). Since login is now a logged request, `node_requests` already records when the last login was answered; the session table adds the role and permissions.
+**Built in the browser instead (step 14).** `web/src/features/nodes/workbench/manage/session.ts` keeps `{ts, status: active|rejected|unanswered, role, admin, permissions, firmware_level, server_time}` per repeater in `sessionStorage` (never a password); `cliSession.ts` logs in with the saved password before a command when there is no record or the last command got no reply, and never after a rejection. The server-side table below was not built; it would let a second browser see the session.
+
+**Not built (server side).** Next free migration is `0008_sessions.sql`: `repeater_sessions(public_key TEXT PRIMARY KEY, ts INTEGER NOT NULL, role TEXT, admin INTEGER, permissions INTEGER, firmware_level INTEGER, server_time INTEGER, expired INTEGER NOT NULL DEFAULT 0)`. `contactLogin` writes it on success; a failed admin request with a "not logged in" error sets `expired = 1`. `GET /api/v1/contacts/{key}/session` (`repeater:admin`, the permission of login) returns `LoginResult` plus `{ts, expired}` or 404. No secret is stored (the saved password stays in the existing `SetAdminSecret` path). Since login is now a logged request, `node_requests` already records when the last login was answered; the session table adds the role and permissions.
 
 ### 4.8 InfluxDB (and PostgreSQL) export
 
