@@ -19,6 +19,10 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 - The simulator (`HOPLIGHT_RADIO_TRANSPORT=sim`) has repeater scenarios for developing and demonstrating the repeater workbench: a repeater heard directly with six neighbours of varied link quality, a remote repeater behind two relays, a silent one and one never contacted, with realistic status replies (day/night noise floor, monotonic counters, reboots), neighbour tables, per-hop trace SNR with losses, a skewed clock and invented positions
 - `HOPLIGHT_SIM_SEED_HISTORY` (for example `14d`) stores generated status, neighbour, trace and advert history on first start with the simulator transport, so a new development instance has charts straight away. Off by default and refused with any other transport
 
+### Fixed
+
+- Under load the push worker could fall behind the radio and drop pushes it was told to wait for: a MSG_WAITING push (leaving queued messages unread on the radio) or a node-discover or trace result (the caller's window closed first). MSG_WAITING now evicts the oldest packet push instead of being dropped, and discover and trace results are handled before packet pushes.
+
 ## 0.1.0-alpha.1 - 2026-12-19
 
 ### Added
