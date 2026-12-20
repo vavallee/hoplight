@@ -198,3 +198,41 @@ func TestRadioResponseCarriesDecodeLimits(t *testing.T) {
 		t.Errorf("decode_limit_db must be present as null: %s", b)
 	}
 }
+
+func TestDiagRunsRepeaterFilter(t *testing.T) {
+	e := markerEnv(t)
+	viewer := e.login(t, "v", "viewer")
+	other := strings.Repeat("cd", 32)
+	ctx := context.Background()
+	if _, err := e.store.CreateDiagRun(ctx, "link_test", map[string]any{"repeater": key}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.store.CreateDiagRun(ctx, "link_test", map[string]any{"repeater": other}, nil); err != nil {
+		t.Fatal(err)
+	}
+	ids := func(path string) (int, []int64) {
+		code, b := viewer.do(t, "GET", path, "", nil)
+		var runs []struct {
+			ID int64 `json:"id"`
+		}
+		if code == 200 {
+			if err := json.Unmarshal([]byte(b), &runs); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out := []int64{}
+		for _, r := range runs {
+			out = append(out, r.ID)
+		}
+		return code, out
+	}
+	if code, all := ids("/api/v1/diag/runs"); code != 200 || len(all) != 2 {
+		t.Errorf("unfiltered list: %d %v", code, all)
+	}
+	if code, got := ids("/api/v1/diag/runs?repeater=" + strings.ToUpper(key)); code != 200 || len(got) != 1 || got[0] != 1 {
+		t.Errorf("filtered list (viewer, read permission): %d %v", code, got)
+	}
+	if code, _ := ids("/api/v1/diag/runs?repeater=nothex"); code != 400 {
+		t.Errorf("a repeater that is not a full key: %d, want 400", code)
+	}
+}

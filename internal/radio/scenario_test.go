@@ -253,12 +253,29 @@ func TestSeededHistoryService(t *testing.T) {
 	if nb < 20 || na < 20 || after/na-before/nb < 4 {
 		t.Fatalf("no step in SNR for %s: %.1f (%v) -> %.1f (%v)", s.AntennaMoved[0].Name, before/nb, nb, after/na, na)
 	}
+	// Every stored reading carries the radio's spreading factor, so margins can be worked out.
+	for _, n := range nh {
+		if n.SF == nil || *n.SF != 7 {
+			t.Fatalf("seeded neighbour row without SF 7: %+v", n)
+		}
+	}
+	// One marker, kind antenna, at the move, so a comparison shows at once.
+	ms, err := f.st.ListMarkers(ctx, key, time.Time{}, time.Time{})
+	if err != nil || len(ms) != 1 {
+		t.Fatalf("markers %v %v", ms, err)
+	}
+	if m := ms[0]; m.Kind != "antenna" || m.Label == "" || !m.At.Equal(s.AntennaMoveAt.Truncate(time.Millisecond)) {
+		t.Fatalf("seeded marker %+v, move at %s", m, s.AntennaMoveAt)
+	}
 	trs, err := f.st.TracesSince(ctx, since, 0)
 	if err != nil || len(trs) < 200 {
 		t.Fatalf("%d traces %v", len(trs), err)
 	}
 	var lost int
 	for _, tr := range trs {
+		if tr.SF == nil || *tr.SF != 7 {
+			t.Fatalf("seeded trace without SF 7: %+v", tr)
+		}
 		if !tr.OK {
 			lost++
 			if tr.Error == "" {

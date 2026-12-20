@@ -2,20 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Contact } from '../../../api/types'
-import { Card } from '../../../components/Card'
 import { Tabs, type TabDef } from '../../../components/Tabs'
-import { StatusCard } from '../repeater/StatusCard'
-import { TelemetryCard } from '../repeater/TelemetryCard'
 import { ConnectionHeader } from './ConnectionHeader'
 import { DirectView } from './direct/DirectView'
 import { ManageView } from './manage/ManageView'
 import { useStoredSession } from './manage/session'
 import { RemoteLane } from './RemoteLane'
+import { ExperimentView } from './ExperimentView'
 import { useWorkbenchState, type WorkbenchView } from './useWorkbenchState'
 
 const VIEW_TABS: TabDef<WorkbenchView>[] = [
   { id: 'links', label: 'Links', title: 'How this repeater hears its neighbours and how my radio reaches it' },
-  { id: 'experiment', label: 'Experiment', title: 'Readings reported by the repeater, for comparing before and after a change' },
+  { id: 'experiment', label: 'Experiment', title: 'Markers, before and after comparison, hour-of-day maps and past link tests' },
   { id: 'manage', label: 'Manage', title: 'Session, settings, clock, console, status, access list' },
 ]
 
@@ -40,17 +38,7 @@ export function Workbench({ contact }: { contact: Contact }) {
             <RemoteLane contact={contact} />
           </>
         )}
-        {view === 'experiment' && (
-          <>
-            <Card title="Experiment" subtitle="Change something, then compare. Markers, comparison and aiming tools are added here.">
-              <p className="text-sm text-zinc-300">Until then, the figures the repeater reports about itself are below, and the charts of them are in Links.</p>
-            </Card>
-            <div className="grid gap-4 xl:grid-cols-2">
-              <StatusCard contact={contact} />
-              <TelemetryCard contact={contact} />
-            </div>
-          </>
-        )}
+        {view === 'experiment' && <ExperimentView contact={contact} />}
         {view === 'manage' && <ManageView contact={contact} />}
       </div>
     </div>

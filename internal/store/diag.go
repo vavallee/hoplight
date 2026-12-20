@@ -109,3 +109,29 @@ func (s *Store) ListDiagRuns(ctx context.Context, limit int) ([]DiagRun, error) 
 	}
 	return out, rows.Err()
 }
+
+// ListDiagRunsFor returns recent runs that concern one repeater, newest first:
+// link tests whose params name it as the repeater, and repeat traces whose
+// params name it as the target. The key is matched case-insensitively and in
+// full; a trace to a prefix is not matched.
+func (s *Store) ListDiagRunsFor(ctx context.Context, repeater string, limit int) ([]DiagRun, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 50
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+diagCols+` FROM diag_runs
+WHERE json_valid(params) AND (lower(json_extract(params, '$.repeater')) = lower(?1) OR lower(json_extract(params, '$.target')) = lower(?1))
+ORDER BY id DESC LIMIT ?2`, repeater, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []DiagRun{}
+	for rows.Next() {
+		d, err := scanDiagRun(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *d)
+	}
+	return out, rows.Err()
+}

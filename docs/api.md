@@ -103,6 +103,10 @@ A marker is `{id, public_key, at, kind, label, note, readings, created_by, creat
 
 With a metrics exporter enabled, a created or changed marker is written as measurement `hoplight_marker` (InfluxDB; the `marker` measurement name in the PostgreSQL table) stamped with `at`, with tags `node` (12 hex digits) and `kind`, string field `label` and numeric field `marker` = 1. In PostgreSQL the label is stored in the row's `tags`. Deleting a marker does not remove the point already exported, and changing a marker's `kind` writes a second point. In Grafana, use the measurement as an annotation query on `hoplight_marker`, with `label` as the text.
 
+## Diagnostic runs of one repeater
+
+`GET /api/v1/diag/runs` (permission `read`, newest first, `limit` up to 500) takes an optional `repeater=<64 hex characters>`. It then returns only the link tests whose `params.repeater` is that key and the repeated traces whose `params.target` is that key, compared case-insensitively and in full. A value that is not a full public key is a 400. Without the parameter the list is unchanged.
+
 ## Transmit pacing
 
 `GET /api/v1/radio/tx` (permission `read`) reports the pacing a request that transmits would meet now, so a client can show the queue and a countdown before sending one. It sends nothing.

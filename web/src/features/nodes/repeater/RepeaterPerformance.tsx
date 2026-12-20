@@ -16,6 +16,9 @@ import { Segmented } from '../../../components/Field'
 import { absoluteTime, lppInUnits } from '../../../lib/format'
 import { useUnits } from '../../../lib/units'
 import { lppRows, statusRows, type Row } from './historySeries'
+import { useMarkers } from '../workbench/markerHooks'
+import { markersIn } from '../workbench/markers'
+import { MarkerLegend } from '../workbench/MarkerLines'
 import { fmtValue, PerfChart, SERIES_COLORS, type PerfChartDef } from './perf/PerfChart'
 import { autoBucket, between, bucketRows, linkRows, medianOf, peersHeard, reboots, topPeers, traceReplyRate, type Agg } from './perf/series'
 
@@ -211,6 +214,7 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
     queryFn: () => api.contactHistory<LPPValue[]>(key, 'lpp', since, LIMIT),
     refetchInterval: 5 * 60_000,
   })
+  const markersQ = useMarkers(key)
   const links = useQuery({ queryKey: qk.contactLinks(key, since), queryFn: () => api.contactLinks(key, since), refetchInterval: 5 * 60_000 })
 
   const allRows = useMemo(() => statusRows(status.data ?? []), [status.data])
@@ -292,7 +296,7 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
       prev: prev ? peersHeard(allLinks, prev[0], prev[1]) : null,
       unit: '',
       digits: 0,
-      better: 'up',
+      better: null,
       threshold: 1,
       hint: 'Distinct neighbours with a trace reply or a neighbour-table reading',
     },
@@ -324,7 +328,8 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
     .filter((s) => !(allRows.some((r) => typeof r.battery === 'number') && s.label === 'voltage' && s.unit === 'V'))
     .map((s) => ({ id: s.id, title: s.label.charAt(0).toUpperCase() + s.label.slice(1), hint: 'Telemetry sensor reading', unit: s.unit, digits: s.unit === 'V' ? 2 : 1, series: [{ key: s.id, label: s.label }] }))
   const loading = status.isLoading || links.isLoading
-  const chartProps = { domain, reboots: boots, syncId: `rep-${key}`, onZoom: (a: number, b: number) => setZoom([a, b]) }
+  const markers = markersQ.data
+  const chartProps = { domain, reboots: boots, markers, syncId: `rep-${key}`, onZoom: (a: number, b: number) => setZoom([a, b]) }
   const bucketLabel = bucket === 0 ? 'one point per reply' : bucket === H ? 'hourly points' : bucket < 24 * H ? `${bucket / H}-hourly points` : 'daily points'
 
   return (
@@ -365,6 +370,7 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
                 <Tile key={t.label} t={t} prevLabel={prevLabel} />
               ))}
             </div>
+            {markersIn(markers ?? [], domain).length > 0 && <MarkerLegend markers={markers ?? []} domain={domain} />}
             <Section title="Links and reach" blurb="Charts of the five neighbours with the most measurements, in both directions. Every neighbour, with its margin, is in Direct links above; run link tests to add more.">
               {linkCharts.map((d) => (
                 <PerfChart key={d.id} def={d} rows={lRows} {...chartProps} />
