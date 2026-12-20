@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"unicode/utf8"
 )
@@ -264,8 +265,8 @@ func SetOtherParams(p OtherParams) []byte {
 func SetTuningParams(rxDelayBase, airtimeFactor float64) []byte {
 	b := make([]byte, 9)
 	b[0] = CmdSetTuningParams
-	le.PutUint32(b[1:], uint32(rxDelayBase*1000))   //nolint:gosec
-	le.PutUint32(b[5:], uint32(airtimeFactor*1000)) //nolint:gosec
+	le.PutUint32(b[1:], uint32(math.Round(rxDelayBase*1000)))   //nolint:gosec
+	le.PutUint32(b[5:], uint32(math.Round(airtimeFactor*1000))) //nolint:gosec
 	return b
 }
 

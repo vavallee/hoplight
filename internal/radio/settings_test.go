@@ -176,3 +176,33 @@ func TestAdvertPath(t *testing.T) {
 		t.Fatalf("advert path without a receive time: %+v", found)
 	}
 }
+
+func TestSetAdvancedScopeClearingIsExplicit(t *testing.T) {
+	f := startService(t, sim.Options{Seed: 3})
+	if err := f.svc.SetAdvanced(f.ctx, AdvancedConfig{DefaultFloodScope: sp("#pinehill")}); err != nil {
+		t.Fatal(err)
+	}
+	var inv *ErrInvalid
+	if err := f.svc.SetAdvanced(f.ctx, AdvancedConfig{DefaultFloodScope: sp("   ")}); !errors.As(err, &inv) {
+		t.Fatalf("whitespace-only scope: got %v, want ErrInvalid", err)
+	}
+	adv, _ := f.svc.Advanced(f.ctx)
+	if adv["default_flood_scope"] != "#pinehill" {
+		t.Fatalf("a refused request changed the scope: %q", adv["default_flood_scope"])
+	}
+}
+
+func TestPartialFailureNote(t *testing.T) {
+	err := partialFailure(errors.New("boom"), []string{"tuning", "auto-add"})
+	if !strings.Contains(err.Error(), "boom") || !strings.Contains(err.Error(), "already applied: tuning, auto-add") {
+		t.Fatalf("got %q", err)
+	}
+	if err := partialFailure(errors.New("boom"), nil); err.Error() != "boom" {
+		t.Fatalf("nothing applied should leave the error alone, got %q", err)
+	}
+	var de *protocol.DeviceError
+	base := &protocol.DeviceError{Code: protocol.ErrIllegalArg}
+	if !errors.As(partialFailure(base, []string{"tuning"}), &de) {
+		t.Fatal("the wrapped error must stay matchable")
+	}
+}

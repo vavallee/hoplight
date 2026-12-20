@@ -47,6 +47,10 @@ describe('advanced settings form', () => {
     })
     expect(advancedDiff(base, { ...base, rx_delay_base: '0.0', autoadd_max_hops: '3' })).toEqual({})
   })
+  it('refuses a whitespace-only scope instead of clearing it', () => {
+    expect(advancedErrors({ ...base, default_flood_scope: '  ' }).default_flood_scope).toBeDefined()
+    expect(advancedErrors({ ...base, default_flood_scope: '' }).default_flood_scope).toBeUndefined()
+  })
   it('reports out of range values', () => {
     expect(Object.keys(advancedErrors({ ...base, rx_delay_base: '-1', airtime_factor: 'x', autoadd_max_hops: '65', default_flood_scope: 'a'.repeat(31) })).sort()).toEqual([
       'airtime_factor',

@@ -60,7 +60,8 @@ export function advancedErrors(f: AdvancedForm): Partial<Record<keyof AdvancedFo
   }
   const hops = num(f.autoadd_max_hops)
   if (!Number.isInteger(hops) || hops < 0 || hops > 64) e.autoadd_max_hops = 'Whole number 0..64'
-  if (new TextEncoder().encode(f.default_flood_scope.trim()).length > 30) e.default_flood_scope = 'At most 30 bytes'
+  if (f.default_flood_scope !== '' && f.default_flood_scope.trim() === '') e.default_flood_scope = 'Empty to clear, not spaces'
+  else if (new TextEncoder().encode(f.default_flood_scope.trim()).length > 30) e.default_flood_scope = 'At most 30 bytes'
   return e
 }
 

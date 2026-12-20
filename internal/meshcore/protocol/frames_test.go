@@ -556,3 +556,18 @@ func TestAdvertPathView(t *testing.T) {
 		t.Fatalf("direct view %+v (hops must be an empty list, not null)", v)
 	}
 }
+
+// A value read from the radio and written back must not change: the radio
+// stores milli-units, and the float conversion must not truncate.
+func TestTuningParamsRoundTripEveryMilliUnit(t *testing.T) {
+	for m := uint32(0); m <= 1000000; m++ {
+		got, err := ParseTuningParams(append([]byte{RespTuningParams}, SetTuningParams(float64(m)/1000, float64(m)/1000)[1:]...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := float64(m) / 1000
+		if got.RxDelayBase != want || got.AirtimeFactor != want {
+			t.Fatalf("%d milli-units came back as %v / %v", m, got.RxDelayBase, got.AirtimeFactor)
+		}
+	}
+}

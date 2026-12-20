@@ -1003,6 +1003,9 @@ func (s *Service) SetAdvanced(ctx context.Context, c AdvancedConfig) error {
 	var scope string
 	if c.DefaultFloodScope != nil {
 		scope = strings.TrimSpace(*c.DefaultFloodScope)
+		if scope == "" && *c.DefaultFloodScope != "" {
+			return invalid("default flood scope is only whitespace; send an empty string to clear it")
+		}
 		if len(scope) > 30 || strings.ContainsRune(scope, 0) {
 			return invalid("default flood scope must be at most 30 bytes with no NUL")
 		}
@@ -1011,6 +1014,7 @@ func (s *Service) SetAdvanced(ctx context.Context, c AdvancedConfig) error {
 	if err != nil {
 		return err
 	}
+	var applied []string
 	if tuning {
 		f, err := cli.Do(ctx, protocol.Simple(protocol.CmdGetTuningParams))
 		if err != nil {
@@ -1029,14 +1033,15 @@ func (s *Service) SetAdvanced(ctx context.Context, c AdvancedConfig) error {
 		if _, err := cli.Do(ctx, protocol.SetTuningParams(t.RxDelayBase, t.AirtimeFactor)); err != nil {
 			return fmt.Errorf("set tuning params: %w", err)
 		}
+		applied = append(applied, "tuning")
 	}
 	if autoadd {
 		f, err := cli.Do(ctx, protocol.Simple(protocol.CmdGetAutoaddConfig))
 		if err != nil {
-			return fmt.Errorf("get autoadd config: %w", err)
+			return partialFailure(fmt.Errorf("get autoadd config: %w", err), applied)
 		}
 		if len(f) < 3 {
-			return errors.New("get autoadd config: short reply")
+			return partialFailure(errors.New("get autoadd config: short reply"), applied)
 		}
 		cfg, hops := f[1], f[2]
 		if c.AutoaddConfig != nil {
@@ -1046,8 +1051,9 @@ func (s *Service) SetAdvanced(ctx context.Context, c AdvancedConfig) error {
 			hops = *c.AutoaddMaxHops
 		}
 		if _, err := cli.Do(ctx, protocol.SetAutoaddConfig(cfg, hops)); err != nil {
-			return fmt.Errorf("set autoadd config: %w", err)
+			return partialFailure(fmt.Errorf("set autoadd config: %w", err), applied)
 		}
+		applied = append(applied, "auto-add")
 	}
 	if c.DefaultFloodScope != nil {
 		var key [16]byte
@@ -1055,8 +1061,17 @@ func (s *Service) SetAdvanced(ctx context.Context, c AdvancedConfig) error {
 			key = packet.RegionKey(scope)
 		}
 		if _, err := cli.Do(ctx, protocol.SetDefaultFloodScope(scope, key)); err != nil {
-			return fmt.Errorf("set default flood scope: %w", err)
+			return partialFailure(fmt.Errorf("set default flood scope: %w", err), applied)
 		}
 	}
 	return nil
+}
+
+// partialFailure says which parts of a SetAdvanced request the radio had
+// already accepted when a later one failed; they are not rolled back.
+func partialFailure(err error, applied []string) error {
+	if len(applied) == 0 {
+		return err
+	}
+	return fmt.Errorf("%w (already applied: %s)", err, strings.Join(applied, ", "))
 }

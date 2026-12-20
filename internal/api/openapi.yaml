@@ -164,7 +164,7 @@ paths:
         default: {$ref: "#/components/responses/Error"}
     patch:
       tags: [radio]
-      summary: "Change tuning params, auto-add config or the default flood scope (only fields sent are applied); returns the same body as GET"
+      summary: "Change tuning params, auto-add config or the default flood scope (only fields sent are applied); returns the same body as GET. Parts are sent one after another (tuning, auto-add, scope) and not rolled back: if a later one fails the error names the parts already applied. default_flood_scope: empty string clears, whitespace only is refused"
       x-permission: "radio:config"
       requestBody:
         required: true
