@@ -8,11 +8,10 @@ import { Tabs, type TabDef } from '../../../components/Tabs'
 import { AclCard, OwnerCard } from '../repeater/AclOwnerCards'
 import { CliCard } from '../repeater/CliCard'
 import { LoginCard } from '../repeater/LoginCard'
-import { NeighboursCard } from '../repeater/NeighboursCard'
-import { RepeaterPerformance } from '../repeater/RepeaterPerformance'
 import { StatusCard } from '../repeater/StatusCard'
 import { TelemetryCard } from '../repeater/TelemetryCard'
 import { ConnectionHeader } from './ConnectionHeader'
+import { DirectView } from './direct/DirectView'
 import { useWorkbenchState, type WorkbenchView } from './useWorkbenchState'
 
 const VIEW_TABS: TabDef<WorkbenchView>[] = [
@@ -36,12 +35,7 @@ export function Workbench({ contact }: { contact: Contact }) {
       <ConnectionHeader contact={contact} loggedIn={login?.ok === true} />
       <Tabs tabs={VIEW_TABS} value={view} onChange={(v) => set({ view: v })} label="Workbench views" idPrefix="wb" />
       <div role="tabpanel" id={`wb-panel-${view}`} aria-labelledby={`wb-${view}`} className="space-y-4">
-        {view === 'links' && (
-          <>
-            <RepeaterPerformance contact={contact} />
-            <NeighboursCard contact={contact} />
-          </>
-        )}
+        {view === 'links' && <DirectView contact={contact} />}
         {view === 'experiment' && (
           <>
             <Card title="Experiment" subtitle="Change something, then compare. Markers, comparison and aiming tools are added here.">
