@@ -21,7 +21,7 @@
 ---
 
 <p align="center">
-  <img src="docs/screenshots/tour.gif" alt="HopLight: packets moving along their relay paths on the topology graph and the map" width="1200">
+  <img src="docs/screenshots/tour.gif" alt="HopLight tour: repeater performance charts, network health, messages, map, topology and the About page" width="1200">
 </p>
 
 ## Why HopLight
