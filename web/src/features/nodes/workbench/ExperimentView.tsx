@@ -6,6 +6,9 @@ import { useMemo, useState } from 'react'
 import { api } from '../../../api/client'
 import { qk } from '../../../api/queryKeys'
 import type { Contact, LinkSample, RepeaterStatus } from '../../../api/types'
+import { Crosshair } from 'lucide-react'
+import { Gate } from '../../../auth/Gate'
+import { Button } from '../../../components/Button'
 import { Card } from '../../../components/Card'
 import { ErrorBox } from '../../../components/ErrorBox'
 import { Field, Select } from '../../../components/Field'
@@ -140,6 +143,11 @@ export function ExperimentView({ contact }: { contact: Contact }) {
 
   return (
     <div className="space-y-4">
+      <Gate perm="network:diagnose" mode="disable">
+        <Button icon={<Crosshair className="h-4 w-4" />} onClick={() => set({ view: 'aim' })} title="Full-screen live signal meter for moving the antenna by hand. This sends paced traces to the repeater.">
+          Aim antenna
+        </Button>
+      </Gate>
       <MarkerBar contactKey={key} onPick={(m) => setOverride({ ...setup, mode: 'marker', markerId: m.id })} />
       <CompareBar markers={markers} setup={setup} onChange={setOverride} windows={wins} warning={warning} />
       <ErrorBox error={status.error} title="Could not load status history" />

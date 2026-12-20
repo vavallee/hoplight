@@ -10,6 +10,7 @@ import { LoginCard } from '../repeater/LoginCard'
 import { ConnectionHeader } from './ConnectionHeader'
 import { DirectView } from './direct/DirectView'
 import { RemoteLane } from './RemoteLane'
+import { AimView } from './aim/AimView'
 import { ExperimentView } from './ExperimentView'
 import { useWorkbenchState, type WorkbenchView } from './useWorkbenchState'
 
@@ -41,6 +42,7 @@ export function Workbench({ contact }: { contact: Contact }) {
           </>
         )}
         {view === 'experiment' && <ExperimentView contact={contact} />}
+        {view === 'aim' && <AimView contact={contact} />}
         {view === 'manage' && (
           <div className="grid gap-4 xl:grid-cols-2">
             <div className="space-y-4">
