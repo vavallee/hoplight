@@ -13,18 +13,20 @@ import { Button, buttonSizes, buttonVariants } from '../../../components/Button'
 import { useToast } from '../../../components/Toast'
 import { AutoRefresh } from '../repeater/AutoRefresh'
 import { RequestPhase, useRequest } from './manage/useRequest'
+import { traceHashSize, traceRelayHash } from './traceHash'
 
 const linkBtn = `inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${buttonVariants.secondary} ${buttonSizes.md}`
 
 /** Hash path for a trace to the repeater: out through the relays, the repeater, and back the same way. Null when a relay's hash is unknown. */
 export function tracePath(reach: Reachability): { hops: string[]; hashSize: number } | null {
-  const hs = Math.max(1, reach.hash_size || 1)
+  const hs = traceHashSize(reach.hash_size || 1)
   const target = reach.public_key.slice(0, hs * 2)
   if (reach.route === 'unknown') return null
   if (reach.route === 'direct') return { hops: [target], hashSize: hs }
-  const relays = reach.path.map((h) => h.hash)
+  const relays = reach.path.map((h) => traceRelayHash(h, hs))
   if (relays.length === 0 || relays.length < (reach.hops ?? 0) || relays.some((h) => !h)) return null
-  return { hops: [...relays, target, ...[...relays].reverse()], hashSize: hs }
+  const hashes = relays as string[]
+  return { hops: [...hashes, target, ...[...hashes].reverse()], hashSize: hs }
 }
 
 export interface Reason {

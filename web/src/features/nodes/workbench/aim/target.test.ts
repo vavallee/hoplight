@@ -35,6 +35,10 @@ describe('chooseTarget', () => {
 
 describe('traceFor', () => {
   const peer = { kind: 'peer' as const, key: X, name: 'x' }
+  it('a 3-byte path hash is traced with 4-byte hashes', () => {
+    expect(traceFor(peer, reach({ hash_size: 3 }))).toEqual({ ok: true, relays: 0, req: { hops: ['abababab', 'cdcdcdcd', 'abababab'], hash_size: 4, target: X, via: [] } })
+    expect(traceFor({ kind: 'radio', key: R, name: 'me' }, reach({ hash_size: 3 }))).toMatchObject({ ok: true, req: { hops: ['abababab'], hash_size: 4 } })
+  })
   it('a neighbour of a direct repeater: [R, X, R] with the neighbour as target and no relays', () => {
     expect(traceFor(peer, reach({}))).toEqual({ ok: true, relays: 0, req: { hops: ['ab', 'cd', 'ab'], hash_size: 1, target: X, via: [] } })
   })

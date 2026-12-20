@@ -206,6 +206,14 @@ describe('tracePath', () => {
   it('remote: out through the relays and back the same way', () => {
     expect(tracePath(reach({ route: 'remote', hops: 2, path: [hop(R1, 'a'), hop(R2, 'b')] }))).toEqual({ hops: ['7a', 'c3', 'a1', 'c3', '7a'], hashSize: 1 })
   })
+  it('a 3-byte path hash is traced with 4-byte hashes, the next size a trace can carry', () => {
+    expect(tracePath(reach({ hash_size: 3 }))).toEqual({ hops: ['a1'.repeat(4)], hashSize: 4 })
+    const relay = (key: string): PathHop => ({ hash: key.slice(0, 6), key, by: 'unique' })
+    expect(tracePath(reach({ hash_size: 3, route: 'remote', hops: 1, path: [relay(R1)] }))).toEqual({ hops: ['7a'.repeat(4), 'a1'.repeat(4), '7a'.repeat(4)], hashSize: 4 })
+  })
+  it('null for a 3-byte route whose relay is not identified, since its 3-byte hash cannot be widened', () => {
+    expect(tracePath(reach({ hash_size: 3, route: 'remote', hops: 1, path: [{ hash: '7a7a7a', by: 'unknown' }] }))).toBeNull()
+  })
   it('null when the route or a relay hash is unknown', () => {
     expect(tracePath(reach({ route: 'unknown' }))).toBeNull()
     expect(tracePath(reach({ route: 'remote', hops: 2, path: [hop(R1, 'a')] }))).toBeNull()

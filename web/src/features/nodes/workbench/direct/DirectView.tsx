@@ -30,6 +30,7 @@ import { NeighbourDrawer } from './NeighbourDrawer'
 import { PolarPanelView } from './PolarPanel'
 import { TopologyPanelView } from './TopologyPanel'
 import { polarMarks, topologyModel } from './topology'
+import { traceHashSize } from '../traceHash'
 
 const H = 3_600_000
 /** A reading older than this is "stale": the neighbour table is fetched on request and traces only when someone runs one. */
@@ -99,7 +100,7 @@ export function DirectView({ contact }: { contact: Contact }) {
       refresh()
     },
   })
-  const hs = Math.max(1, reach.data?.hash_size ?? 1)
+  const hs = traceHashSize(reach.data?.hash_size ?? 1)
   const trace = useRequest(
     contact,
     'trace',

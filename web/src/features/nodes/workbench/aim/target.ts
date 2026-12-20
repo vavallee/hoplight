@@ -4,6 +4,7 @@
 import type { Reachability, TraceRequest } from '../../../../api/types'
 import type { DirectRow } from '../direct/model'
 import type { Target } from './model'
+import { traceHashSize, traceRelayHash } from '../traceHash'
 
 /** The `sel` value in the URL that means "my radio's link to this repeater" (a neighbour is a hex hash or key, so this cannot clash). */
 export const RADIO_SEL = 'radio'
@@ -43,14 +44,14 @@ export type TracePlan = { ok: true; relays: number; req: TraceRequest } | { ok: 
 export function traceFor(target: Target, reach: Reachability | null | undefined): TracePlan {
   if (!reach) return { ok: false, problem: 'The route to this repeater is not loaded yet.' }
   if (reach.route === 'unknown') return { ok: false, problem: 'The route to this repeater is not known, so a trace cannot be aimed.' }
-  const hs = Math.max(1, reach.hash_size || 1)
+  const hs = traceHashSize(reach.hash_size || 1)
   const hash = (k: string) => k.slice(0, hs * 2)
   const R = hash(reach.public_key)
   if (target.kind === 'radio') {
     if (reach.route !== 'direct') return { ok: false, problem: 'My radio reaches this repeater through relays, so there is no single link of my radio to measure. Choose a neighbour.' }
     return { ok: true, relays: 0, req: { hops: [R], hash_size: hs, target: target.key } }
   }
-  const relays = reach.route === 'direct' ? [] : reach.path.map((h) => h.hash)
+  const relays = reach.route === 'direct' ? [] : reach.path.map((h) => traceRelayHash(h, hs) ?? '')
   if (reach.route === 'remote' && (relays.length === 0 || relays.length < (reach.hops ?? 0) || relays.some((h) => !h))) return { ok: false, problem: 'A relay on the route has no known hash, so a trace cannot be aimed.' }
   const X = hash(target.key)
   return { ok: true, relays: relays.length, req: { hops: [...relays, R, X, R, ...[...relays].reverse()], hash_size: hs, target: target.key, via: relays } }
