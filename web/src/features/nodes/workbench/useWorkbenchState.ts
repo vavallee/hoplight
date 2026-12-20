@@ -5,7 +5,7 @@ import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 import { DEFAULT_PRESET, isPreset, type PresetId } from './page/range'
 
-export const VIEWS = ['links', 'experiment', 'manage'] as const
+export const VIEWS = ['links', 'experiment', 'manage', 'aim'] as const
 export type WorkbenchView = (typeof VIEWS)[number]
 
 export interface WorkbenchState {

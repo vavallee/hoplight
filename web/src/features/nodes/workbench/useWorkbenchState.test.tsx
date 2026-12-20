@@ -37,6 +37,13 @@ describe('range preset and playhead params', () => {
   })
 })
 
+describe('the aim view', () => {
+  it('is a view value: ?view=aim survives a reload and a radio selection is kept in sel', () => {
+    expect(parseWorkbenchState(new URLSearchParams('view=aim&sel=radio'))).toMatchObject({ view: 'aim', sel: 'radio' })
+    expect(applyWorkbenchPatch(new URLSearchParams(''), { view: 'aim' }).toString()).toBe('view=aim')
+  })
+})
+
 describe('applyWorkbenchPatch', () => {
   it('keeps other params and removes defaults', () => {
     const p = applyWorkbenchPatch(new URLSearchParams('foo=1&view=manage&sel=7a'), { view: 'links', sel: null })

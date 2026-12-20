@@ -12,6 +12,7 @@ import { RangeBar } from './page/RangeBar'
 import { TimelineScrubber } from './page/TimelineScrubber'
 import { useWorkbenchRange } from './page/useWorkbenchRange'
 import { RemoteLane } from './RemoteLane'
+import { AimView } from './aim/AimView'
 import { ExperimentView } from './ExperimentView'
 import { useWorkbenchState, type WorkbenchView } from './useWorkbenchState'
 
@@ -53,6 +54,7 @@ export function Workbench({ contact }: { contact: Contact }) {
           </>
         )}
         {view === 'experiment' && <ExperimentView contact={contact} />}
+        {view === 'aim' && <AimView contact={contact} />}
         {view === 'manage' && <ManageView contact={contact} />}
       </div>
     </div>
