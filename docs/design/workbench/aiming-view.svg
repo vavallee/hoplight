@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1340 900" width="1340" height="900" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Aiming view on a phone</title><desc id="d">Two phone screens. Left: full-screen aiming view with large SNR numerals for both directions, peak hold, a trend strip, a tone toggle and the paced repeat-trace status. Right: the same view after one tap on Mark position, with a list of marked positions and their medians.</desc>
+<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#18181b"/><line x1="0" y1="0" x2="0" y2="6" stroke="#f87171" stroke-width="3"/></pattern><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#18181b"/><circle cx="2.5" cy="2.5" r="1" fill="#a1a1aa"/></pattern></defs>
+<rect width="1340" height="900" fill="#18181b"/>
+<text x="20" y="26" font-size="16" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Aiming view, phone, full screen (wireframe C)</text>
+<rect x="20" y="44" width="390" height="820" rx="22" fill="#18181b" stroke="#71717a" stroke-width="2" />
+<text x="215" y="62" font-size="10.5" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >live</text>
+<text x="36" y="92" font-size="15" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Pine Hill RPT</text>
+<rect x="316" y="74" width="80" height="34" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="356.0" y="95.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Exit</text>
+<rect x="36" y="100" width="90" height="22" rx="11" fill="#18181b" stroke="#34d399" stroke-width="1.5" />
+<text x="45" y="115" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Answering</text>
+<rect x="134" y="100" width="70" height="22" rx="11" fill="#18181b" stroke="#7dd3fc" stroke-width="1.5" />
+<text x="143" y="115" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="bold" >DIRECT</text>
+<text x="36" y="150" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Decode limit SF8: -10 dB. Numerals show SNR.</text>
+<rect x="32" y="170" width="366" height="176" rx="14" fill="#27272a" stroke="#fbbf24" stroke-width="3" />
+<text x="48" y="200" font-size="15" fill="#f4f4f5" text-anchor="start" font-weight="bold" >I hear it</text>
+<text x="48" y="282" font-size="84" fill="#fbbf24" text-anchor="start" font-weight="bold" >-2.6</text>
+<text x="320" y="282" font-size="22" fill="#b4b4bb" text-anchor="start" font-weight="normal" >dB</text>
+<text x="48" y="308" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >SNR in dB.  Margin over limit +7.4</text>
+<text x="48" y="332" font-size="12" fill="#b4b4bb" text-anchor="start" font-weight="normal" >peak hold SNR -0.9   (tap to reset)</text>
+<text x="370" y="200" font-size="13" fill="#fbbf24" text-anchor="end" font-weight="bold" >thin</text>
+<rect x="32" y="360" width="366" height="176" rx="14" fill="#27272a" stroke="#fbbf24" stroke-width="3" />
+<text x="48" y="390" font-size="15" fill="#f4f4f5" text-anchor="start" font-weight="bold" >it hears me</text>
+<text x="48" y="472" font-size="84" fill="#fbbf24" text-anchor="start" font-weight="bold" >-6.8</text>
+<text x="320" y="472" font-size="22" fill="#b4b4bb" text-anchor="start" font-weight="normal" >dB</text>
+<text x="48" y="498" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >SNR in dB.  Margin over limit +3.2</text>
+<text x="48" y="522" font-size="12" fill="#b4b4bb" text-anchor="start" font-weight="normal" >peak hold SNR -5.4   (tap to reset)</text>
+<text x="370" y="390" font-size="13" fill="#fbbf24" text-anchor="end" font-weight="bold" >thin</text>
+<rect x="32" y="552" width="366" height="96" rx="10" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="44" y="572" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >last 60 s</text>
+<path d="M44.0,588.9 L52.8,600.4 L61.5,596.3 L70.3,597.3 L79.1,594.5 L87.8,603.2 L96.6,599.3 L105.4,600.6 L114.2,601.9 L122.9,601.1 L131.7,599.9 L140.5,598.8 L149.2,601.4 L158.0,596.3 L166.8,599.9 L175.5,610.0 L184.3,593.2 L193.1,599.3 L201.8,600.6 L210.6,596.8 L219.4,597.1 L228.2,597.6 L236.9,601.1 L245.7,597.1 L254.5,603.7 L263.2,584.6 L272.0,595.0 L280.8,590.9 L289.5,590.2 L298.3,589.4 L307.1,591.2 L315.8,588.4 L324.6,604.2 L333.4,591.2 L342.2,591.2 L350.9,592.2 L359.7,584.8 L368.5,594.5 L377.2,590.9 L386.0,598.6" fill="none" stroke="#7dd3fc" stroke-width="1.5" />
+<path d="M44.0,609.0 L52.8,606.0 L61.5,608.8 L70.3,609.3 L79.1,611.6 L87.8,608.8 L96.6,603.7 L105.4,606.5 L114.2,603.9 L122.9,607.0 L131.7,606.5 L140.5,607.2 L149.2,614.4 L158.0,604.7 L166.8,606.0 L175.5,606.2 L184.3,614.4 L193.1,614.6 L201.8,611.3 L210.6,609.8 L219.4,606.7 L228.2,608.3 L236.9,606.0 L245.7,610.5 L254.5,606.7 L263.2,601.4 L272.0,605.5 L280.8,596.3 L289.5,600.9 L298.3,598.3 L307.1,605.2 L315.8,605.7 L324.6,604.2 L333.4,603.4 L342.2,600.6 L350.9,601.9 L359.7,604.7 L368.5,606.5 L377.2,604.9 L386.0,598.3" fill="none" stroke="#a78bfa" stroke-width="1.5" />
+<text x="386" y="572" font-size="11.5" fill="#34d399" text-anchor="end" font-weight="bold" >trend: rising  ▲</text>
+<rect x="32" y="658" width="366" height="64" rx="10" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="44" y="680" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Repeat trace running: 7 of 20, one every 30 s</text>
+<rect x="44" y="690" width="342" height="8" rx="4" fill="#18181b" stroke="#52525b" stroke-width="1" />
+<rect x="44" y="690" width="120" height="8" rx="4" fill="#a78bfa" stroke="#a78bfa" stroke-width="1" />
+<text x="44" y="714" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Next trace in 12 s. Last reply 18 s ago. Stop to free the radio.</text>
+<rect x="32" y="734" width="366" height="64" rx="6" fill="#a78bfa" stroke="#a78bfa" stroke-width="1" />
+<text x="215.0" y="770.0" font-size="12" fill="#18181b" text-anchor="middle" font-weight="bold" >Mark position</text>
+<rect x="32" y="808" width="110" height="40" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="87.0" y="832.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Tone: off</text>
+<rect x="150" y="808" width="110" height="40" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="205.0" y="832.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Stop traces</text>
+<rect x="268" y="808" width="130" height="40" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="333.0" y="832.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Table</text>
+<rect x="450" y="44" width="390" height="820" rx="22" fill="#18181b" stroke="#71717a" stroke-width="2" />
+<text x="645" y="62" font-size="10.5" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >after tapping Mark position</text>
+<rect x="462" y="76" width="366" height="58" rx="10" fill="#16342a" stroke="#34d399" stroke-width="2" />
+<text x="474" y="100" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Marked: position 3 at 14:12</text>
+<text x="474" y="120" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >saved as marker M3. Median of last 5 replies: +4.1 / +2.0</text>
+<text x="466" y="164" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Marked positions this session</text>
+<rect x="462" y="176" width="366" height="60" rx="8" fill="#27272a" stroke="#fbbf24" stroke-width="2" />
+<text x="474" y="200" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >⚑ M3  position 3</text>
+<text x="474" y="222" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >I hear it +4.1   it hears me +2.0   (median margin, n=5)</text>
+<text x="816" y="200" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="normal" ></text>
+<rect x="462" y="244" width="366" height="60" rx="8" fill="#27272a" stroke="#34d399" stroke-width="2" />
+<text x="474" y="268" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >⚑ M2  position 2</text>
+<text x="474" y="290" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >I hear it +7.5   it hears me +6.0   (median margin, n=5)</text>
+<text x="816" y="268" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="normal" ></text>
+<rect x="462" y="312" width="366" height="60" rx="8" fill="#27272a" stroke="#f87171" stroke-width="2" />
+<text x="474" y="336" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >⚑ M1  position 1</text>
+<text x="474" y="358" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >I hear it +1.2   it hears me -0.8   (median margin, n=5)</text>
+<text x="816" y="336" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="normal" ></text>
+<text x="466" y="396" font-size="12.5" fill="#34d399" text-anchor="start" font-weight="bold" >Best so far: position 2 (+6.0 weaker side).</text>
+<text x="466" y="418" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Medians use the replies since the last mark, so move,</text>
+<text x="466" y="434" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >wait for 5 replies, then mark.</text>
+<rect x="462" y="460" width="366" height="160" rx="10" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="474" y="482" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Compare marked positions</text>
+<text x="474" y="512" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >pos 3</text>
+<line x1="665" y1="492" x2="665" y2="516" stroke="#f4f4f5" stroke-width="2" />
+<rect x="638.35" y="496" width="26.65" height="16" rx="2" fill="#fbbf24" stroke="#fbbf24" stroke-width="1" />
+<rect x="665" y="496" width="13.649999999999999" height="16" rx="2" fill="#f87171" stroke="#f87171" stroke-width="1" />
+<text x="474" y="550" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >pos 2</text>
+<line x1="665" y1="530" x2="665" y2="554" stroke="#f4f4f5" stroke-width="2" />
+<rect x="616.25" y="534" width="48.75" height="16" rx="2" fill="#fbbf24" stroke="#fbbf24" stroke-width="1" />
+<rect x="665" y="534" width="35.75" height="16" rx="2" fill="#fbbf24" stroke="#fbbf24" stroke-width="1" />
+<text x="474" y="588" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >pos 1</text>
+<line x1="665" y1="568" x2="665" y2="592" stroke="#f4f4f5" stroke-width="2" />
+<rect x="657.2" y="572" width="7.8" height="16" rx="2" fill="#f87171" stroke="#f87171" stroke-width="1" />
+<rect x="659.8" y="572" width="5.2" height="16" rx="2" fill="url(#hatch)" stroke="#f87171" stroke-width="1" />
+<text x="466" y="640" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Hold the phone still while the reading settles:</text>
+<text x="466" y="656" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >the numerals show the latest reply, peak hold the best.</text>
+<rect x="462" y="734" width="366" height="64" rx="6" fill="#a78bfa" stroke="#a78bfa" stroke-width="1" />
+<text x="645.0" y="770.0" font-size="12" fill="#18181b" text-anchor="middle" font-weight="bold" >Mark position</text>
+<rect x="462" y="808" width="178" height="40" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="551.0" y="832.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Back to live</text>
+<rect x="650" y="808" width="178" height="40" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="739.0" y="832.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Open in Experiment</text>
+<text x="860" y="92" font-size="14" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Notes</text>
+<text x="860" y="118" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >• Numerals use 84 px type, readable at arm's length.</text>
+<text x="860" y="142" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >• Meaning is the number, the word (solid, thin,</text>
+<text x="872" y="158" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >marginal, below limit) and the colour.</text>
+<text x="860" y="182" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >• Both directions are stacked in portrait; landscape</text>
+<text x="872" y="198" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >puts them in two columns.</text>
+<text x="860" y="222" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >• Peak hold keeps the best reply since reset. Tap a</text>
+<text x="872" y="238" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >numeral to reset it.</text>
+<text x="860" y="262" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >• Trend strip: last 60 s, both directions, same scale.</text>
+<text x="872" y="278" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >"rising/steady/falling" is the sign of the slope of</text>
+<text x="872" y="294" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >the last 6 replies, with 1 dB dead band.</text>
+<text x="860" y="318" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >• Tone (off by default): pitch follows margin, one</text>
+<text x="872" y="334" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >short beep per reply. Needs a tap to start (browser</text>
+<text x="872" y="350" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >rule).</text>
+<text x="860" y="374" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >• Vibration is not used (not available in iOS Safari).</text>
+<text x="860" y="398" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >• Traces repeat at the radio's paced interval (30 s</text>
+<text x="872" y="414" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >default). The view shows the countdown and what is</text>
+<text x="872" y="430" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >queued; it never sends faster.</text>
+<text x="860" y="454" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >• Mark position: creates a marker (kind "position")</text>
+<text x="872" y="470" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >with a label "position N" and a median over replies</text>
+<text x="872" y="486" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >since the previous mark.</text>
+<text x="860" y="510" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >• Screen stays awake with the Screen Wake Lock API</text>
+<text x="872" y="526" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >where the browser has it; otherwise a note says it</text>
+<text x="872" y="542" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >may sleep.</text>
+</svg>

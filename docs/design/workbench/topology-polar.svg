@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 760" width="1440" height="760" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Ringed topology and polar view</title><desc id="d">Left: ringed topology centred on the repeater, zero-hop neighbours on the first ring coloured by margin, nodes reached through relays on outer rings. Right: polar view by bearing and distance.</desc>
+<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#18181b"/><line x1="0" y1="0" x2="0" y2="6" stroke="#f87171" stroke-width="3"/></pattern><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#18181b"/><circle cx="2.5" cy="2.5" r="1" fill="#a1a1aa"/></pattern></defs>
+<rect width="1440" height="760" fill="#18181b"/>
+<text x="20" y="28" font-size="17" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Topology and polar view (wireframe B, lower half), desktop</text>
+<rect x="20" y="44" width="700" height="690" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="32" y="66" font-size="14" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Ringed topology</text>
+<text x="708" y="66" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >centred on Old Mill RPT; cursor Fri 18 Dec 21:40</text>
+<circle cx="370" cy="370" r="110" fill="none" stroke="#52525b" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="378" y="254" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >ring 1: zero-hop (direct)</text>
+<circle cx="370" cy="370" r="195" fill="none" stroke="#52525b" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="378" y="169" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >ring 2: one relay beyond</text>
+<circle cx="370" cy="370" r="280" fill="none" stroke="#52525b" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="378" y="84" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >ring 3: two relays beyond</text>
+<circle cx="370" cy="370" r="26" fill="#303036" stroke="#a78bfa" stroke-width="3"/>
+<text x="370" y="368" font-size="11" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Old</text>
+<text x="370" y="381" font-size="11" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Mill</text>
+<line x1="370" y1="370" x2="425.0" y2="274.7372055837117" stroke="#34d399" stroke-width="4.84" />
+<line x1="370" y1="370" x2="479.581416790092" y2="379.5871317022424" stroke="#fbbf24" stroke-width="3.3" />
+<line x1="370" y1="370" x2="407.62221576582357" y2="473.3661882864499" stroke="#f87171" stroke-width="2.2" />
+<line x1="370" y1="370" x2="285.73511125691243" y2="440.7066370655193" stroke="#fbbf24" stroke-width="3.8" />
+<line x1="370" y1="370" x2="285.73511125691243" y2="299.2933629344807" stroke="#34d399" stroke-width="4.3" />
+<line x1="370" y1="370" x2="341.52990503872275" y2="263.74815910820246" stroke="#a1a1aa" stroke-width="1.5" stroke-dasharray="2 5" />
+<line x1="370" y1="370" x2="519.3786664082007" y2="244.65641611112483" stroke="#a1a1aa" stroke-width="1.5" stroke-dasharray="3 4" />
+<line x1="370" y1="370" x2="386.9953698357933" y2="564.2579661278903" stroke="#a1a1aa" stroke-width="1.5" stroke-dasharray="3 4" />
+<line x1="370" y1="370" x2="116.23381962973798" y2="488.33311328739575" stroke="#a1a1aa" stroke-width="1.5" stroke-dasharray="3 4" />
+<line x1="370" y1="370" x2="181.64446387363165" y2="319.53028620500857" stroke="#a1a1aa" stroke-width="1.5" stroke-dasharray="3 4" />
+<circle cx="425.0" cy="274.7372055837117" r="15" fill="#18181b" stroke="#34d399" stroke-width="3"/>
+<text x="425.0" y="278.7372055837117" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >PI</text>
+<text x="425.0" y="304.7372055837117" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >Pine Hill</text>
+<text x="425.0" y="317.7372055837117" font-size="10" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >margin +14.2</text>
+<circle cx="479.581416790092" cy="379.5871317022424" r="15" fill="#18181b" stroke="#fbbf24" stroke-width="3"/>
+<text x="479.581416790092" y="383.5871317022424" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >RA</text>
+<text x="479.581416790092" y="409.5871317022424" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >Radio Hill</text>
+<text x="479.581416790092" y="422.5871317022424" font-size="10" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >margin +6.5</text>
+<circle cx="407.62221576582357" cy="473.3661882864499" r="15" fill="#18181b" stroke="#f87171" stroke-width="3"/>
+<text x="407.62221576582357" y="477.3661882864499" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >SI</text>
+<text x="407.62221576582357" y="503.3661882864499" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >Silo</text>
+<text x="407.62221576582357" y="516.3661882864499" font-size="10" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >margin +1.0</text>
+<circle cx="285.73511125691243" cy="440.7066370655193" r="15" fill="#18181b" stroke="#fbbf24" stroke-width="3"/>
+<text x="285.73511125691243" y="444.7066370655193" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >RI</text>
+<text x="285.73511125691243" y="470.7066370655193" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >Ridge</text>
+<text x="285.73511125691243" y="483.7066370655193" font-size="10" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >margin +9.0</text>
+<circle cx="285.73511125691243" cy="299.2933629344807" r="15" fill="#18181b" stroke="#34d399" stroke-width="3"/>
+<text x="285.73511125691243" y="303.2933629344807" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >QU</text>
+<text x="285.73511125691243" y="329.2933629344807" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >Quarry</text>
+<text x="285.73511125691243" y="342.2933629344807" font-size="10" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >margin +11.5</text>
+<circle cx="341.52990503872275" cy="263.74815910820246" r="15" fill="#18181b" stroke="#b4b4bb" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="341.52990503872275" y="267.74815910820246" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >BI</text>
+<text x="341.52990503872275" y="293.74815910820246" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >Birch Gap</text>
+<text x="341.52990503872275" y="306.74815910820246" font-size="10" fill="#f87171" text-anchor="middle" font-weight="normal" >never heard</text>
+<circle cx="519.3786664082007" cy="244.65641611112483" r="15" fill="#18181b" stroke="#b4b4bb" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="519.3786664082007" y="248.65641611112483" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >HI</text>
+<text x="519.3786664082007" y="274.6564161111248" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >Hill Top</text>
+<text x="519.3786664082007" y="287.6564161111248" font-size="10" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >via path only</text>
+<circle cx="386.9953698357933" cy="564.2579661278903" r="15" fill="#18181b" stroke="#b4b4bb" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="386.9953698357933" y="568.2579661278903" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >FA</text>
+<text x="386.9953698357933" y="594.2579661278903" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >Far Barn</text>
+<text x="386.9953698357933" y="607.2579661278903" font-size="10" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >via path only</text>
+<circle cx="116.23381962973798" cy="488.33311328739575" r="15" fill="#18181b" stroke="#b4b4bb" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="116.23381962973798" y="492.33311328739575" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >MI</text>
+<text x="116.23381962973798" y="518.3331132873957" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >Mill Pond</text>
+<text x="116.23381962973798" y="531.3331132873957" font-size="10" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >via path only</text>
+<circle cx="181.64446387363165" cy="319.53028620500857" r="15" fill="#18181b" stroke="#b4b4bb" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="181.64446387363165" y="323.53028620500857" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >LO</text>
+<text x="181.64446387363165" y="349.53028620500857" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >Lower Ford</text>
+<text x="181.64446387363165" y="362.53028620500857" font-size="10" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >via path only</text>
+<circle cx="407.62221576582357" cy="473.3661882864499" r="21" fill="none" stroke="#a78bfa" stroke-width="3"/>
+<text x="36" y="672" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Solid line = measured link, width and colour = margin of the weaker direction (label gives the number).</text>
+<text x="36" y="690" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Dotted line = relationship seen only in a packet path, never measured. Dashed grey ring = known but never heard.</text>
+<text x="36" y="708" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Click or press Enter on a node to select it; row and polar dot follow. The scrubber replays it.</text>
+<rect x="740" y="44" width="680" height="690" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="752" y="66" font-size="14" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Polar view</text>
+<text x="1408" y="66" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >reuses the Health antenna plot: PolarPlot in AntennaTab.tsx</text>
+<circle cx="1080" cy="360" r="83.33333333333333" fill="none" stroke="#52525b" stroke-width="1"/>
+<text x="1084" y="288.6666666666667" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >3 km</text>
+<circle cx="1080" cy="360" r="166.66666666666666" fill="none" stroke="#52525b" stroke-width="1"/>
+<text x="1084" y="205.33333333333334" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >6 km</text>
+<circle cx="1080" cy="360" r="250" fill="none" stroke="#52525b" stroke-width="1"/>
+<text x="1084" y="122" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >9 km</text>
+<text x="1080.0" y="98.0" font-size="12" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >N</text>
+<line x1="1080" y1="360" x2="1080.0" y2="110.0" stroke="#3f3f46" stroke-width="1" />
+<text x="1346.0" y="364.0" font-size="12" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >E</text>
+<line x1="1080" y1="360" x2="1330.0" y2="360.0" stroke="#3f3f46" stroke-width="1" />
+<text x="1080.0" y="630.0" font-size="12" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >S</text>
+<line x1="1080" y1="360" x2="1080.0" y2="610.0" stroke="#3f3f46" stroke-width="1" />
+<text x="814.0" y="364.00000000000006" font-size="12" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >W</text>
+<line x1="1080" y1="360" x2="830.0" y2="360.00000000000006" stroke="#3f3f46" stroke-width="1" />
+<path d="M1080,360 L1080.0,193.3 A166.7,166.7 0 0 1 1197.9,242.1 Z" fill="#34d39922" stroke="#34d39988" stroke-width="1" />
+<path d="M1080,360 L1237.1,202.9 A222.2,222.2 0 0 1 1302.2,360.0 Z" fill="#34d39922" stroke="#34d39988" stroke-width="1" />
+<path d="M1080,360 L1218.9,360.0 A138.9,138.9 0 0 1 1178.2,458.2 Z" fill="#34d39922" stroke="#34d39988" stroke-width="1" />
+<path d="M1080,360 L1138.9,418.9 A83.3,83.3 0 0 1 1080.0,443.3 Z" fill="#34d39922" stroke="#34d39988" stroke-width="1" />
+<path d="M1080,360 L1080.0,471.1 A111.1,111.1 0 0 1 1001.4,438.6 Z" fill="#34d39922" stroke="#34d39988" stroke-width="1" />
+<path d="M1080,360 L942.5,497.5 A194.4,194.4 0 0 1 885.6,360.0 Z" fill="#34d39922" stroke="#34d39988" stroke-width="1" />
+<path d="M1080,360 L1024.4,360.0 A55.6,55.6 0 0 1 1040.7,320.7 Z" fill="#34d39922" stroke="#34d39988" stroke-width="1" />
+<path d="M1080,360 L962.1,242.1 A166.7,166.7 0 0 1 1080.0,193.3 Z" fill="#34d39922" stroke="#34d39988" stroke-width="1" />
+<circle cx="1109.1666666666667" cy="309.48185144590775" r="9" fill="#34d399" stroke="#34d399" stroke-width="2"/>
+<text x="1122.1666666666667" y="313.48185144590775" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Pine Hill +14.2</text>
+<circle cx="1212.825959745566" cy="371.62076569968775" r="9" fill="#fbbf24" stroke="#fbbf24" stroke-width="2"/>
+<text x="1225.825959745566" y="375.62076569968775" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Radio Hill +6.5</text>
+<circle cx="1115.1520702862492" cy="456.5795193585517" r="9" fill="#f87171" stroke="#f4f4f5" stroke-width="3"/>
+<text x="1128.1520702862492" y="460.5795193585517" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Silo +1.0</text>
+<circle cx="948.0701236850649" cy="470.7023105571262" r="9" fill="#fbbf24" stroke="#fbbf24" stroke-width="2"/>
+<text x="961.0701236850649" y="474.7023105571262" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Ridge +9.0</text>
+<circle cx="1045.9535803058232" cy="331.43166179170936" r="9" fill="#34d399" stroke="#34d399" stroke-width="2"/>
+<text x="1058.9535803058232" y="335.43166179170936" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Quarry +11.5</text>
+<circle cx="1020.32783126803" cy="137.30043449446478" r="9" fill="#18181b" stroke="#b4b4bb" stroke-width="2" stroke-dasharray="2 2"/>
+<text x="1033.32783126803" y="141.30043449446478" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Birch Gap</text>
+<circle cx="1080" cy="360" r="9" fill="#a78bfa" stroke="#a78bfa" stroke-width="1"/>
+<text x="1092" y="378" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >this repeater</text>
+<text x="756" y="646" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Dot = zero-hop neighbour at its bearing and distance from this repeater.</text>
+<text x="756" y="663" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Colour and number = margin of the weaker direction.</text>
+<text x="756" y="680" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Wedges = farthest direct reach per 45 degree sector (as in Health, Antenna).</text>
+<text x="756" y="697" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Dashed ring = position known, never heard.</text>
+<text x="756" y="714" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Nodes without a position are listed below the plot ("3 not shown").</text>
+</svg>

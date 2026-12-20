@@ -1,0 +1,270 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1330" width="1440" height="1330" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Repeater workbench, Links tab, desktop 1440 px</title><desc id="d">Desktop wireframe of the Links tab: connection header, page time bar with markers and scrubber, the Direct links lane with two-sided margin gauges and the Remote lane, and a detail drawer for one neighbour.</desc>
+<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#18181b"/><line x1="0" y1="0" x2="0" y2="6" stroke="#f87171" stroke-width="3"/></pattern><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#18181b"/><circle cx="2.5" cy="2.5" r="1" fill="#a1a1aa"/></pattern></defs>
+<rect width="1440" height="1330" fill="#18181b"/>
+<text x="20" y="28" font-size="17" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Workbench, Links tab, 1440 px (wireframes A, B, E)</text>
+<text x="20" y="64" font-size="12" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Node tabs:</text>
+<rect x="90" y="44" width="136" height="30" rx="6" fill="#303036" stroke="#a78bfa" stroke-width="2" />
+<text x="158" y="64" font-size="13" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Workbench</text>
+<rect x="246" y="44" width="68" height="30" rx="6" fill="#a78bfa" stroke="#52525b" stroke-width="1" />
+<text x="280.0" y="64" font-size="13" fill="#18181b" text-anchor="middle" font-weight="bold" >Links</text>
+<rect x="320" y="44" width="108" height="30" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="374.0" y="64" font-size="13" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Experiment</text>
+<rect x="434" y="44" width="76" height="30" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="472.0" y="64" font-size="13" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Manage</text>
+<text x="526" y="64" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >then  Overview | Path | Adverts.   URL: /nodes/&lt;key&gt;/admin?view=links&amp;from=..&amp;to=..&amp;sel=..&amp;m=..</text>
+<rect x="20" y="84" width="1400" height="150" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="36" y="110" font-size="16" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Old Mill RPT</text>
+<rect x="150" y="94" width="190" height="22" rx="11" fill="#18181b" stroke="#fbbf24" stroke-width="1.5" />
+<text x="159" y="109" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Heard but not answering</text>
+<rect x="350" y="94" width="140" height="22" rx="11" fill="#18181b" stroke="#fbbf24" stroke-width="1.5" />
+<text x="359" y="109" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="bold" >REMOTE (2 relays)</text>
+<text x="500" y="110" font-size="12" fill="#b4b4bb" text-anchor="start" font-weight="normal" >last reply 3 h 10 min ago · last advert 14 min ago · ⚠ path mismatch</text>
+<rect x="36" y="130" width="120" height="40" rx="8" fill="#303036" stroke="#7dd3fc" stroke-width="2" />
+<text x="96" y="148" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >My radio</text>
+<text x="96" y="163" font-size="10.5" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >SF8, limit -10</text>
+<rect x="300" y="130" width="120" height="40" rx="8" fill="#303036" stroke="#52525b" stroke-width="2" />
+<text x="360" y="148" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Lighthouse</text>
+<text x="360" y="163" font-size="10.5" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >relay 7a</text>
+<rect x="560" y="130" width="120" height="40" rx="8" fill="#303036" stroke="#52525b" stroke-width="2" />
+<text x="620" y="148" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Ridge</text>
+<text x="620" y="163" font-size="10.5" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >relay c3</text>
+<rect x="820" y="130" width="120" height="40" rx="8" fill="#303036" stroke="#a78bfa" stroke-width="2" />
+<text x="880" y="148" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Old Mill</text>
+<text x="880" y="163" font-size="10.5" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >repeater</text>
+<line x1="156" y1="150" x2="300" y2="150" stroke="#fbbf24" stroke-width="5" />
+<text x="228" y="144" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >→-1.5 +8.5</text>
+<text x="228" y="168" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >←+0.2 +10.2</text>
+<line x1="420" y1="150" x2="560" y2="150" stroke="#a1a1aa" stroke-width="3" stroke-dasharray="2 6" />
+<text x="490" y="144" font-size="10.5" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >unknown</text>
+<line x1="680" y1="150" x2="820" y2="150" stroke="#f87171" stroke-width="5" />
+<text x="750" y="144" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >→-6.8 +3.2</text>
+<text x="750" y="168" font-size="10.5" fill="#f4f4f5" text-anchor="middle" font-weight="normal" >←-8.4 +1.6</text>
+<rect x="36" y="190" width="122" height="30" rx="6" fill="#a78bfa" stroke="#a78bfa" stroke-width="1" />
+<text x="97.0" y="209.0" font-size="12" fill="#18181b" text-anchor="middle" font-weight="bold" >Request status</text>
+<rect x="166" y="190" width="101" height="30" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="216.5" y="209.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Trace route</text>
+<rect x="275" y="190" width="87" height="30" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="318.5" y="209.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Link test</text>
+<text x="380" y="210" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Next transmit in 11 s · min spacing 30 s</text>
+<text x="1404" y="110" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >ConnectionHeader (full detail: connection-header.svg)</text>
+<rect x="20" y="244" width="1400" height="120" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="36" y="266" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Time range</text>
+<rect x="130" y="250" width="46" height="24" rx="12" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="153.0" y="267" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >6 h</text>
+<rect x="182" y="250" width="54" height="24" rx="12" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="209.0" y="267" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >24 h</text>
+<rect x="242" y="250" width="46" height="24" rx="12" fill="#a78bfa" stroke="#52525b" stroke-width="1" />
+<text x="265.0" y="267" font-size="12" fill="#18181b" text-anchor="middle" font-weight="bold" >7 d</text>
+<rect x="294" y="250" width="54" height="24" rx="12" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="321.0" y="267" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >30 d</text>
+<rect x="354" y="250" width="54" height="24" rx="12" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="381.0" y="267" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >90 d</text>
+<rect x="414" y="250" width="46" height="24" rx="12" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="437.0" y="267" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >All</text>
+<rect x="466" y="250" width="70" height="24" rx="12" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="501.0" y="267" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Custom</text>
+<text x="558" y="267" font-size="12" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Sat 12 Dec 08:00 → Sat 19 Dec 08:00</text>
+<rect x="1160" y="248" width="170" height="26" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="1245.0" y="265.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Command palette  Ctrl+K</text>
+<rect x="1340" y="248" width="64" height="26" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="1372.0" y="265.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Link</text>
+<rect x="36" y="284" width="1368" height="56" rx="4" fill="#18181b" stroke="#52525b" stroke-width="1" />
+<path d="M40.0,316.2 L51.4,312.9 L62.9,319.0 L74.3,313.5 L85.7,317.1 L97.1,317.1 L108.6,310.9 L120.0,316.0 L131.4,316.6 L142.9,314.4 L154.3,313.1 L165.7,316.4 L177.1,314.6 L188.6,319.3 L200.0,317.5 L211.4,317.7 L222.9,320.1 L234.3,320.8 L245.7,321.0 L257.1,317.1 L268.6,316.8 L280.0,317.3 L291.4,316.2 L302.9,320.1 L314.3,316.6 L325.7,315.7 L337.1,314.2 L348.6,318.8 L360.0,317.5 L371.4,322.1 L382.9,317.9 L394.3,322.8 L405.7,320.4 L417.1,313.3 L428.6,322.8 L440.0,314.2 L451.4,315.5 L462.9,317.3 L474.3,315.1 L485.7,314.9 L497.1,313.3 L508.6,317.1 L520.0,318.2 L531.4,318.2 L542.9,319.3 L554.3,316.6 L565.7,318.6 L577.1,313.3 L588.6,321.7 L600.0,319.5 L611.4,319.0 L622.9,322.3 L634.3,310.9 L645.7,323.2 L657.1,317.3 L668.6,317.9 L680.0,311.6 L691.4,322.1 L702.9,313.3 L714.3,318.6 L725.7,316.8 L737.1,318.4 L748.6,314.6 L760.0,319.7 L771.4,316.6 L782.9,315.3 L794.3,311.1 L805.7,323.2 L817.1,312.0 L828.6,313.8 L840.0,317.7 L851.4,315.5 L862.9,317.7 L874.3,311.8 L885.7,315.7 L897.1,317.1 L908.6,317.1 L920.0,317.1 L931.4,316.8 L942.9,318.8 L954.3,299.5 L965.7,310.9 L977.1,315.7 L988.6,305.8 L1000.0,305.8 L1011.4,304.3 L1022.9,306.1 L1034.3,305.8 L1045.7,304.5 L1057.1,302.5 L1068.6,306.7 L1080.0,306.5 L1091.4,299.9 L1102.9,303.9 L1114.3,308.3 L1125.7,298.8 L1137.1,303.2 L1148.6,307.2 L1160.0,308.7 L1171.4,304.5 L1182.9,307.8 L1194.3,308.5 L1205.7,309.1 L1217.1,306.9 L1228.6,302.3 L1240.0,306.7 L1251.4,309.6 L1262.9,303.4 L1274.3,305.2 L1285.7,303.0 L1297.1,301.9 L1308.6,305.8 L1320.0,305.8 L1331.4,305.6 L1342.9,308.7 L1354.3,303.4 L1365.7,301.4 L1377.1,305.0 L1388.6,306.1 L1400.0,306.1" fill="none" stroke="#7dd3fc" stroke-width="1.5" />
+<rect x="514.8" y="284" width="848.16" height="56" rx="3" fill="#7dd3fc" stroke="#7dd3fc" stroke-width="1" fill-opacity="0.12"/>
+<text x="518.8" y="354" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >brush: drag to select</text>
+<line x1="966.2400000000001" y1="278" x2="966.2400000000001" y2="340" stroke="#a78bfa" stroke-width="2" />
+<rect x="962.2400000000001" y="274" width="8" height="8" rx="1" fill="#a78bfa" stroke="#a78bfa" stroke-width="1" />
+<text x="974.2400000000001" y="282" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="normal" >M1 antenna moved 14:10</text>
+<line x1="720.0" y1="278" x2="720.0" y2="340" stroke="#a1a1aa" stroke-width="2" stroke-dasharray="3 2" />
+<text x="714.0" y="282" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >reboot</text>
+<line x1="1157.76" y1="278" x2="1157.76" y2="344" stroke="#f4f4f5" stroke-width="2" />
+<circle cx="1157.76" cy="348" r="6" fill="#f4f4f5" stroke="#18181b" stroke-width="1"/>
+<text x="1147.76" y="354" font-size="11" fill="#f4f4f5" text-anchor="end" font-weight="normal" >Cursor Fri 18 Dec 21:40: all panels show this moment</text>
+<rect x="20" y="374" width="880" height="500" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="32" y="396" font-size="14" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Direct links</text>
+<text x="888" y="396" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >Zero-hop neighbours of this repeater, as of the cursor</text>
+<text x="36" y="414" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="bold" >Neighbour</text>
+<text x="330" y="414" font-size="11" fill="#b4b4bb" text-anchor="middle" font-weight="bold" >← repeater hears it   |decode limit|   it hears repeater →</text>
+<text x="520" y="414" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="bold" >7 d</text>
+<text x="640" y="414" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="bold" >Replies</text>
+<text x="715" y="414" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="bold" >Source</text>
+<text x="830" y="414" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="bold" >Age</text>
+<rect x="28" y="428" width="864" height="44" rx="4" fill="#27272a" stroke="#3f3f46" stroke-width="1" />
+<text x="40" y="447" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Pine Hill RPT</text>
+<text x="40" y="463" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >hash 2a41</text>
+<line x1="330" y1="439" x2="330" y2="461" stroke="#f4f4f5" stroke-width="2" />
+<rect x="237.7" y="443" width="92.3" height="14" rx="2" fill="#34d399" stroke="#34d399" stroke-width="1" />
+<text x="233.7" y="454" font-size="11" fill="#f4f4f5" text-anchor="end" font-weight="bold" >+14.2</text>
+<rect x="330" y="443" width="71.5" height="14" rx="2" fill="#34d399" stroke="#34d399" stroke-width="1" />
+<text x="405.5" y="454" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="bold" >+11.0</text>
+<line x1="520" y1="456.0" x2="610" y2="456.0" stroke="#f87171" stroke-width="1" stroke-dasharray="3 2" />
+<path d="M520.0,448.6 L523.1,447.9 L526.2,448.1 L529.3,447.6 L532.4,445.6 L535.5,450.1 L538.6,447.6 L541.7,447.9 L544.8,448.6 L547.9,447.1 L551.0,447.0 L554.1,442.5 L557.2,446.4 L560.3,447.0 L563.4,445.5 L566.6,448.9 L569.7,448.1 L572.8,445.9 L575.9,447.9 L579.0,448.8 L582.1,448.1 L585.2,449.4 L588.3,444.9 L591.4,444.8 L594.5,442.4 L597.6,447.4 L600.7,447.4 L603.8,447.3 L606.9,446.1 L610.0,447.0" fill="none" stroke="#7dd3fc" stroke-width="1.5" />
+<text x="640" y="454" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >20/21</text>
+<text x="715" y="447" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >trace</text>
+<text x="830" y="454" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >6 min</text>
+<rect x="28" y="478" width="864" height="44" rx="4" fill="#27272a" stroke="#3f3f46" stroke-width="1" />
+<text x="40" y="497" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Radio Hill RPT</text>
+<text x="40" y="513" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >hash 9e07</text>
+<line x1="330" y1="489" x2="330" y2="511" stroke="#f4f4f5" stroke-width="2" />
+<rect x="287.75" y="493" width="42.25" height="14" rx="2" fill="#fbbf24" stroke="#fbbf24" stroke-width="1" />
+<text x="283.75" y="504" font-size="11" fill="#f4f4f5" text-anchor="end" font-weight="bold" >+6.5</text>
+<rect x="330" y="493" width="130" height="14" rx="2" fill="url(#dots)" stroke="#a1a1aa" stroke-width="1" stroke-dasharray="3 2" />
+<line x1="520" y1="506.0" x2="610" y2="506.0" stroke="#f87171" stroke-width="1" stroke-dasharray="3 2" />
+<path d="M520.0,502.2 L523.1,499.2 L526.2,498.2 L529.3,500.9 L532.4,502.4 L535.5,500.1 L538.6,499.1 L541.7,498.1 L544.8,502.2 L547.9,502.4 L551.0,498.8 L554.1,499.1 L557.2,497.3 L560.3,498.2 L563.4,500.1 L566.6,500.4 L569.7,495.4 L572.8,500.4 L575.9,501.4 L579.0,502.1 L582.1,499.9 L585.2,499.7 L588.3,500.6 L591.4,500.1 L594.5,499.6 L597.6,498.8 L600.7,498.1 L603.8,499.6 L606.9,503.1 L610.0,498.8" fill="none" stroke="#7dd3fc" stroke-width="1.5" />
+<text x="640" y="504" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >0/0</text>
+<text x="715" y="497" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >neighbour table</text>
+<text x="830" y="504" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >2 h</text>
+<rect x="28" y="528" width="864" height="44" rx="4" fill="#303036" stroke="#a78bfa" stroke-width="2" />
+<text x="40" y="547" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Silo RPT</text>
+<text x="40" y="563" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >hash b5d2</text>
+<line x1="330" y1="539" x2="330" y2="561" stroke="#f4f4f5" stroke-width="2" />
+<rect x="313.75" y="543" width="16.25" height="14" rx="2" fill="#f87171" stroke="#f87171" stroke-width="1" />
+<text x="309.75" y="554" font-size="11" fill="#f4f4f5" text-anchor="end" font-weight="bold" >+2.5</text>
+<rect x="323.5" y="543" width="6.5" height="14" rx="2" fill="url(#hatch)" stroke="#f87171" stroke-width="1" />
+<text x="338" y="554" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="bold" >-1.0</text>
+<line x1="520" y1="556.0" x2="610" y2="556.0" stroke="#f87171" stroke-width="1" stroke-dasharray="3 2" />
+<path d="M520.0,554.0 L523.1,551.0 L526.2,552.0 L529.3,552.4 L532.4,549.7 L535.5,551.4 L538.6,552.0 L541.7,548.2 L544.8,552.4 L547.9,553.8 L551.0,553.9 L554.1,552.4 L557.2,550.3 L560.3,550.0 L563.4,549.4 L566.6,548.2 L569.7,548.4 L572.8,550.3 L575.9,549.1 L579.0,550.3 L582.1,552.4 L585.2,550.0 L588.3,551.4 L591.4,551.8 L594.5,547.8 L597.6,550.0 L600.7,552.2 L603.8,551.5 L606.9,547.1 L610.0,551.8" fill="none" stroke="#7dd3fc" stroke-width="1.5" />
+<text x="640" y="554" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >11/20</text>
+<text x="715" y="547" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >trace</text>
+<text x="830" y="554" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >31 min</text>
+<text x="715" y="563" font-size="10.5" fill="#fbbf24" text-anchor="start" font-weight="normal" >⚠ one-sided</text>
+<rect x="28" y="578" width="864" height="44" rx="4" fill="#27272a" stroke="#3f3f46" stroke-width="1" />
+<text x="40" y="597" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Ridge RPT</text>
+<text x="40" y="613" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >hash c3f8</text>
+<line x1="330" y1="589" x2="330" y2="611" stroke="#f4f4f5" stroke-width="2" />
+<rect x="271.5" y="593" width="58.5" height="14" rx="2" fill="#fbbf24" stroke="#fbbf24" stroke-width="1" />
+<text x="267.5" y="604" font-size="11" fill="#f4f4f5" text-anchor="end" font-weight="bold" >+9.0</text>
+<rect x="330" y="593" width="52.0" height="14" rx="2" fill="#fbbf24" stroke="#fbbf24" stroke-width="1" />
+<text x="386.0" y="604" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="bold" >+8.0</text>
+<line x1="520" y1="606.0" x2="610" y2="606.0" stroke="#f87171" stroke-width="1" stroke-dasharray="3 2" />
+<path d="M520.0,598.6 L523.1,595.8 L526.2,599.9 L529.3,601.6 L532.4,598.0 L535.5,597.3 L538.6,597.8 L541.7,597.5 L544.8,598.6 L547.9,599.4 L551.0,599.7 L554.1,598.8 L557.2,599.1 L560.3,596.7 L563.4,597.1 L566.6,600.6 L569.7,597.0 L572.8,598.4 L575.9,596.2 L579.0,595.6 L582.1,597.3 L585.2,601.5 L588.3,597.1 L591.4,601.2 L594.5,595.5 L597.6,599.5 L600.7,598.6 L603.8,595.0 L606.9,601.5 L610.0,598.2" fill="none" stroke="#7dd3fc" stroke-width="1.5" />
+<text x="640" y="604" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >18/21</text>
+<text x="715" y="597" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >trace</text>
+<text x="830" y="604" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >14 min</text>
+<rect x="28" y="628" width="864" height="44" rx="4" fill="#27272a" stroke="#3f3f46" stroke-width="1" />
+<text x="40" y="647" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Birch Gap RPT</text>
+<text x="40" y="663" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >hash 71aa</text>
+<line x1="330" y1="639" x2="330" y2="661" stroke="#f4f4f5" stroke-width="2" />
+<rect x="200" y="643" width="130" height="14" rx="2" fill="url(#dots)" stroke="#a1a1aa" stroke-width="1" stroke-dasharray="3 2" />
+<rect x="330" y="643" width="130" height="14" rx="2" fill="url(#dots)" stroke="#a1a1aa" stroke-width="1" stroke-dasharray="3 2" />
+<text x="520" y="654" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >no data</text>
+<text x="640" y="654" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >0/6</text>
+<text x="715" y="647" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >none</text>
+<text x="830" y="654" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >4 d</text>
+<text x="715" y="663" font-size="10.5" fill="#f87171" text-anchor="start" font-weight="normal" >never heard</text>
+<rect x="28" y="678" width="864" height="44" rx="4" fill="#27272a" stroke="#3f3f46" stroke-width="1" />
+<text x="40" y="697" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Quarry RPT</text>
+<text x="40" y="713" font-size="10.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >hash 0d5c</text>
+<line x1="330" y1="689" x2="330" y2="711" stroke="#f4f4f5" stroke-width="2" />
+<rect x="255.25" y="693" width="74.75" height="14" rx="2" fill="#34d399" stroke="#34d399" stroke-width="1" />
+<text x="251.25" y="704" font-size="11" fill="#f4f4f5" text-anchor="end" font-weight="bold" >+11.5</text>
+<rect x="330" y="693" width="78.0" height="14" rx="2" fill="#34d399" stroke="#34d399" stroke-width="1" />
+<text x="412.0" y="704" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="bold" >+12.0</text>
+<line x1="520" y1="706.0" x2="610" y2="706.0" stroke="#f87171" stroke-width="1" stroke-dasharray="3 2" />
+<path d="M520.0,695.2 L523.1,695.5 L526.2,695.6 L529.3,696.5 L532.4,695.2 L535.5,695.5 L538.6,693.5 L541.7,697.3 L544.8,690.9 L547.9,701.4 L551.0,695.4 L554.1,693.9 L557.2,696.0 L560.3,696.9 L563.4,695.6 L566.6,694.1 L569.7,693.2 L572.8,698.4 L575.9,695.0 L579.0,696.7 L582.1,693.5 L585.2,696.5 L588.3,695.2 L591.4,693.5 L594.5,696.1 L597.6,695.2 L600.7,697.0 L603.8,696.1 L606.9,699.2 L610.0,697.3" fill="none" stroke="#7dd3fc" stroke-width="1.5" />
+<text x="640" y="704" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >21/21</text>
+<text x="715" y="697" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >trace</text>
+<text x="830" y="704" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >8 min</text>
+<text x="36" y="742" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="bold" >Legend</text>
+<rect x="36" y="752" width="18" height="12" rx="2" fill="#34d399" stroke="#a1a1aa" stroke-width="1" />
+<text x="60" y="763" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >solid: margin 10 dB or more</text>
+<rect x="251.4" y="752" width="18" height="12" rx="2" fill="#fbbf24" stroke="#a1a1aa" stroke-width="1" />
+<text x="275.4" y="763" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >thin: 3 to 10 dB</text>
+<rect x="398.6" y="752" width="18" height="12" rx="2" fill="#f87171" stroke="#a1a1aa" stroke-width="1" />
+<text x="422.6" y="763" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >marginal: under 3 dB</text>
+<rect x="570.6" y="752" width="18" height="12" rx="2" fill="url(#hatch)" stroke="#a1a1aa" stroke-width="1" />
+<text x="594.6" y="763" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >below limit (negative margin)</text>
+<rect x="798.4000000000001" y="752" width="18" height="12" rx="2" fill="url(#dots)" stroke="#a1a1aa" stroke-width="1" />
+<text x="822.4000000000001" y="763" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >no reading</text>
+<text x="36" y="788" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Gauge: centre line = decode limit of the radio SF (SF8: -10 dB). Bar length = SNR minus limit, 20 dB per side.</text>
+<text x="36" y="806" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Left half: repeater hears neighbour (neighbour table). Right half: neighbour hears repeater (trace R&gt;X&gt;R).</text>
+<text x="36" y="824" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Rows sort by weaker side, worst first. Click a row or press Enter to open the drawer. Keyboard: arrows move, Esc closes.</text>
+<text x="36" y="842" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Silo RPT: heard by repeater at +2.5 margin but the neighbour hears the repeater below the limit (-1.0), so replies fail: 11 of 20.</text>
+<rect x="912" y="374" width="508" height="500" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="924" y="396" font-size="14" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Remote</text>
+<text x="1408" y="396" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >Anything that crosses a relay</text>
+<text x="928" y="424" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Route HopLight uses to reach this repeater</text>
+<text x="928" y="442" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >history of the stored out path</text>
+<rect x="924" y="452" width="484" height="26" rx="4" fill="#303036" stroke="#3f3f46" stroke-width="1" />
+<text x="934" y="469" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >now</text>
+<text x="1000" y="469" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Lighthouse &gt; Ridge</text>
+<text x="1200" y="469" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >2 relays</text>
+<text x="1290" y="469" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >delivered 7/9</text>
+<rect x="924" y="482" width="484" height="26" rx="4" fill="#303036" stroke="#3f3f46" stroke-width="1" />
+<text x="934" y="499" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Dec 17</text>
+<text x="1000" y="499" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Lighthouse</text>
+<text x="1200" y="499" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >1 relay</text>
+<text x="1290" y="499" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >delivered 4/4</text>
+<rect x="924" y="512" width="484" height="26" rx="4" fill="#303036" stroke="#3f3f46" stroke-width="1" />
+<text x="934" y="529" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Dec 14</text>
+<text x="1000" y="529" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >flood (no path)</text>
+<text x="1200" y="529" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >-</text>
+<text x="1290" y="529" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >delivered 1/6</text>
+<text x="928" y="566" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Per-segment SNR, last trace (9 min ago)</text>
+<text x="934" y="593" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >radio ↔ Lighthouse</text>
+<line x1="1260" y1="577" x2="1260" y2="597" stroke="#f4f4f5" stroke-width="2" />
+<rect x="1213.25" y="581" width="46.75" height="12" rx="2" fill="#fbbf24" stroke="#fbbf24" stroke-width="1" />
+<rect x="1260" y="581" width="56.1" height="12" rx="2" fill="#34d399" stroke="#34d399" stroke-width="1" />
+<text x="1124" y="593" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >→-1.5 ←+0.2</text>
+<text x="934" y="617" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Lighthouse ↔ Ridge</text>
+<line x1="1260" y1="601" x2="1260" y2="621" stroke="#f4f4f5" stroke-width="2" />
+<rect x="1150" y="605" width="110" height="12" rx="2" fill="url(#dots)" stroke="#a1a1aa" stroke-width="1" stroke-dasharray="3 2" />
+<rect x="1260" y="605" width="110" height="12" rx="2" fill="url(#dots)" stroke="#a1a1aa" stroke-width="1" stroke-dasharray="3 2" />
+<text x="1124" y="617" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >unknown</text>
+<text x="934" y="641" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Ridge ↔ Old Mill</text>
+<line x1="1260" y1="625" x2="1260" y2="645" stroke="#f4f4f5" stroke-width="2" />
+<rect x="1242.4" y="629" width="17.6" height="12" rx="2" fill="#fbbf24" stroke="#fbbf24" stroke-width="1" />
+<rect x="1260" y="629" width="8.799999999999999" height="12" rx="2" fill="#f87171" stroke="#f87171" stroke-width="1" />
+<text x="1124" y="641" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >→-6.8 ←-8.4</text>
+<text x="928" y="666" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Reached only through this repeater</text>
+<text x="928" y="684" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >nodes the neighbour table does not list, seen with a path through it</text>
+<rect x="924" y="694" width="484" height="30" rx="4" fill="#303036" stroke="#3f3f46" stroke-width="1" />
+<text x="934" y="713" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Hill Top RPT</text>
+<text x="1070" y="713" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >2 hops beyond</text>
+<text x="1180" y="713" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >source: path of a heard advert</text>
+<rect x="924" y="728" width="484" height="30" rx="4" fill="#303036" stroke="#3f3f46" stroke-width="1" />
+<text x="934" y="747" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Far Barn RPT</text>
+<text x="1070" y="747" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >3 hops beyond</text>
+<text x="1180" y="747" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >source: path of a heard message</text>
+<rect x="924" y="762" width="484" height="30" rx="4" fill="#303036" stroke="#3f3f46" stroke-width="1" />
+<text x="934" y="781" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Mill Pond RPT</text>
+<text x="1070" y="781" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >2 hops beyond</text>
+<text x="1180" y="781" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >source: trace</text>
+<text x="928" y="822" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Each row is a claim with its evidence and age.</text>
+<text x="928" y="840" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Never drawn as a link unless a trace proved it.</text>
+<rect x="930" y="890" width="490" height="420" rx="8" fill="#1f1f23" stroke="#a78bfa" stroke-width="2" />
+<text x="946" y="914" font-size="14" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Drawer: Silo RPT (hash b5d2)</text>
+<text x="1404" y="914" font-size="11.5" fill="#b4b4bb" text-anchor="end" font-weight="normal" >Close (Esc)</text>
+<text x="946" y="938" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >History, last 7 d. Dashed red = decode limit -10 dB. Markers shown.</text>
+<rect x="946" y="946" width="458" height="110" rx="4" fill="#18181b" stroke="#52525b" stroke-width="1" />
+<line x1="952" y1="1005.2727272727273" x2="1398" y2="1005.2727272727273" stroke="#f87171" stroke-width="1" stroke-dasharray="3 2" />
+<path d="M952.0,1004.8 L957.6,1004.4 L963.3,992.0 L968.9,1012.5 L974.6,997.6 L980.2,1012.1 L985.9,989.0 L991.5,995.4 L997.2,987.3 L1002.8,1000.1 L1008.5,994.2 L1014.1,998.9 L1019.7,1001.9 L1025.4,995.9 L1031.0,1005.3 L1036.7,999.3 L1042.3,992.0 L1048.0,996.3 L1053.6,999.7 L1059.3,981.8 L1064.9,996.3 L1070.6,1000.6 L1076.2,995.4 L1081.8,1000.1 L1087.5,999.3 L1093.1,999.3 L1098.8,983.1 L1104.4,996.7 L1110.1,995.4 L1115.7,992.0 L1121.4,983.1 L1127.0,998.4 L1132.7,1001.0 L1138.3,979.6 L1143.9,1006.6 L1149.6,999.3 L1155.2,992.0 L1160.9,980.9 L1166.5,1003.1 L1172.2,1013.4 L1177.8,992.0 L1183.5,1000.1 L1189.1,999.3 L1194.8,993.7 L1200.4,995.0 L1206.1,994.6 L1211.7,999.7 L1217.3,987.8 L1223.0,986.5 L1228.6,996.3 L1234.3,999.7 L1239.9,991.6 L1245.6,993.3 L1251.2,1004.0 L1256.9,999.7 L1262.5,989.5 L1268.2,976.2 L1273.8,977.5 L1279.4,974.1 L1285.1,975.8 L1290.7,975.4 L1296.4,988.6 L1302.0,963.4 L1307.7,974.1 L1313.3,981.3 L1319.0,968.5 L1324.6,973.2 L1330.3,975.4 L1335.9,968.1 L1341.5,960.0 L1347.2,971.5 L1352.8,964.7 L1358.5,960.4 L1364.1,982.2 L1369.8,978.8 L1375.4,970.2 L1381.1,986.9 L1386.7,977.1 L1392.4,966.4 L1398.0,968.1" fill="none" stroke="#7dd3fc" stroke-width="1.5" />
+<path d="M952.0,980.9 L957.6,994.6 L963.3,988.6 L968.9,983.5 L974.6,974.9 L980.2,983.9 L985.9,993.7 L991.5,982.2 L997.2,991.2 L1002.8,976.6 L1008.5,985.6 L1014.1,973.2 L1019.7,984.8 L1025.4,989.9 L1031.0,992.9 L1036.7,986.0 L1042.3,981.3 L1048.0,976.6 L1053.6,982.2 L1059.3,988.2 L1064.9,980.9 L1070.6,992.5 L1076.2,980.9 L1081.8,988.6 L1087.5,974.9 L1093.1,977.9 L1098.8,981.8 L1104.4,989.9 L1110.1,980.5 L1115.7,981.8 L1121.4,987.3 L1127.0,987.8 L1132.7,976.2 L1138.3,986.5 L1143.9,981.3 L1149.6,975.8 L1155.2,992.9 L1160.9,973.2 L1166.5,977.9 L1172.2,987.8 L1177.8,989.5 L1183.5,991.2 L1189.1,978.4 L1194.8,999.3 L1200.4,978.4 L1206.1,983.1 L1211.7,988.2 L1217.3,986.9 L1223.0,986.0 L1228.6,985.2 L1234.3,978.8 L1239.9,989.0 L1245.6,977.5 L1251.2,977.9 L1256.9,985.6 L1262.5,980.1 L1268.2,974.5 L1273.8,970.7 L1279.4,968.1 L1285.1,959.6 L1290.7,971.5 L1296.4,971.9 L1302.0,971.1 L1307.7,972.4 L1313.3,977.5 L1319.0,960.0 L1324.6,974.9 L1330.3,974.5 L1335.9,975.4 L1341.5,966.8 L1347.2,953.1 L1352.8,952.7 L1358.5,965.1 L1364.1,969.0 L1369.8,971.1 L1375.4,977.1 L1381.1,966.8 L1386.7,971.5 L1392.4,958.7 L1398.0,972.8" fill="none" stroke="#a78bfa" stroke-width="1.5" />
+<line x1="1160" y1="946" x2="1160" y2="1056" stroke="#a78bfa" stroke-width="2" />
+<text x="1164" y="960" font-size="10.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >M1</text>
+<text x="946" y="1076" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >— repeater hears it   — it hears repeater (purple)   n = 80 samples</text>
+<text x="946" y="1100" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="bold" >SNR distribution, both directions (box: quartiles)</text>
+<text x="946" y="1127" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >repeater hears</text>
+<line x1="1164.4" y1="1122" x2="1237.2" y2="1122" stroke="#7dd3fc" stroke-width="2" />
+<rect x="1186.8" y="1114" width="33.600000000000136" height="16" rx="2" fill="#7dd3fc" stroke="#7dd3fc" stroke-width="1" fill-opacity="0.35"/>
+<line x1="1205.0" y1="1114" x2="1205.0" y2="1130" stroke="#f4f4f5" stroke-width="2" />
+<text x="946" y="1153" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >it hears repeater</text>
+<line x1="1184.0" y1="1148" x2="1268.0" y2="1148" stroke="#a78bfa" stroke-width="2" />
+<rect x="1213.4" y="1140" width="30.799999999999955" height="16" rx="2" fill="#a78bfa" stroke="#a78bfa" stroke-width="1" fill-opacity="0.35"/>
+<line x1="1228.8" y1="1140" x2="1228.8" y2="1156" stroke="#f4f4f5" stroke-width="2" />
+<line x1="1156" y1="1110" x2="1156" y2="1168" stroke="#f87171" stroke-width="1.5" stroke-dasharray="3 2" />
+<text x="1156" y="1180" font-size="10.5" fill="#f87171" text-anchor="middle" font-weight="normal" >limit</text>
+<text x="946" y="1204" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Past traces through this link (newest first)</text>
+<text x="946" y="1228" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >18 Dec 21:12</text>
+<text x="1066" y="1228" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >ok  →-4.8  ←-6.1</text>
+<text x="946" y="1252" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >18 Dec 09:40</text>
+<text x="1066" y="1252" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >ok  →-3.9  ←-5.2</text>
+<text x="946" y="1276" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >17 Dec 22:05</text>
+<text x="1066" y="1276" font-size="11.5" fill="#f87171" text-anchor="start" font-weight="normal" >fail  no reply (timeout 8 s)</text>
+<text x="946" y="1298" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Actions: Trace to this neighbour, Add as marker target, Open in Experiment</text>
+<text x="20" y="900" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Below the lanes (see topology-polar.svg)</text>
+<text x="20" y="920" font-size="12" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Ringed topology and polar view, side by side on desktop, tabs on phone.</text>
+<rect x="20" y="936" width="890" height="360" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" stroke-dasharray="6 4" />
+<text x="465" y="1120" font-size="13" fill="#b4b4bb" text-anchor="middle" font-weight="normal" >Topology and polar (topology-polar.svg)</text>
+</svg>

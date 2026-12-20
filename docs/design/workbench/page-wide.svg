@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 760" width="1440" height="760" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Page-wide features</title><desc id="d">Command palette over the page, a chart with its table view, the URL that carries range and selection, and the timeline replay controls.</desc>
+<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#18181b"/><line x1="0" y1="0" x2="0" y2="6" stroke="#f87171" stroke-width="3"/></pattern><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#18181b"/><circle cx="2.5" cy="2.5" r="1" fill="#a1a1aa"/></pattern></defs>
+<rect width="1440" height="760" fill="#18181b"/>
+<text x="20" y="28" font-size="17" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Page-wide: command palette, table view, URL state, replay (wireframe E)</text>
+<rect x="20" y="44" width="640" height="420" rx="10" fill="#27272a" stroke="#a78bfa" stroke-width="2" />
+<text x="36" y="72" font-size="14" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Command palette  (Ctrl+K or /)</text>
+<rect x="36" y="84" width="608" height="34" rx="6" fill="#18181b" stroke="#52525b" stroke-width="1" />
+<text x="48" y="106" font-size="13" fill="#f4f4f5" text-anchor="start" font-weight="normal" >sil</text>
+<text x="80" y="106" font-size="12" fill="#b4b4bb" text-anchor="start" font-weight="normal" >type a node, a marker, a time or a command</text>
+<rect x="36" y="130" width="608" height="34" rx="6" fill="#303036" stroke="#a78bfa" stroke-width="2" />
+<text x="48" y="152" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Neighbour</text>
+<text x="140" y="152" font-size="12.5" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Silo RPT</text>
+<text x="632" y="152" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >select, open drawer</text>
+<rect x="36" y="170" width="608" height="34" rx="6" fill="#27272a" stroke="#3f3f46" stroke-width="1" />
+<text x="48" y="192" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Marker</text>
+<text x="140" y="192" font-size="12.5" fill="#f4f4f5" text-anchor="start" font-weight="bold" >M3 position 3 (Dec 19 14:12)</text>
+<text x="632" y="192" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >set range to this marker</text>
+<rect x="36" y="210" width="608" height="34" rx="6" fill="#27272a" stroke="#3f3f46" stroke-width="1" />
+<text x="48" y="232" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Command</text>
+<text x="140" y="232" font-size="12.5" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Show only silent neighbours</text>
+<text x="632" y="232" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >filter direct lane</text>
+<rect x="36" y="250" width="608" height="34" rx="6" fill="#27272a" stroke="#3f3f46" stroke-width="1" />
+<text x="48" y="272" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Command</text>
+<text x="140" y="272" font-size="12.5" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Compare marker M1 with M2</text>
+<text x="632" y="272" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >open Experiment</text>
+<rect x="36" y="290" width="608" height="34" rx="6" fill="#27272a" stroke="#3f3f46" stroke-width="1" />
+<text x="48" y="312" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Time</text>
+<text x="140" y="312" font-size="12.5" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Last reply, 3 h 10 min ago</text>
+<text x="632" y="312" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >jump cursor</text>
+<rect x="36" y="330" width="608" height="34" rx="6" fill="#27272a" stroke="#3f3f46" stroke-width="1" />
+<text x="48" y="352" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Command</text>
+<text x="140" y="352" font-size="12.5" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Request status</text>
+<text x="632" y="352" font-size="11" fill="#b4b4bb" text-anchor="end" font-weight="normal" >sends one packet</text>
+<text x="36" y="392" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Up and Down choose, Enter runs, Esc closes. Commands that transmit show "sends one packet"</text>
+<text x="36" y="410" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >and still wait for the pacing slot. Search covers nodes of this repeater's neighbourhood, markers, runs.</text>
+<text x="36" y="440" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Phone: opened from the search icon in the top bar. Same list, full screen.</text>
+<rect x="680" y="44" width="740" height="420" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="692" y="66" font-size="14" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Chart with table view</text>
+<rect x="1288" y="28" width="0" height="0" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<rect x="1348" y="28" width="0" height="0" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<rect x="1210" y="52" width="100" height="26" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="1260" y="70" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Chart</text>
+<rect x="1314" y="52" width="100" height="26" rx="6" fill="#a78bfa" stroke="#a78bfa" stroke-width="1" />
+<text x="1364" y="70" font-size="12" fill="#18181b" text-anchor="middle" font-weight="bold" >Table</text>
+<text x="696" y="108" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="bold" >Time</text>
+<text x="806" y="108" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="bold" >Neighbour</text>
+<text x="906" y="108" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="bold" >Direction</text>
+<text x="1040" y="108" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="bold" >SNR</text>
+<text x="1110" y="108" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="bold" >Margin</text>
+<text x="1180" y="108" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="bold" >Source</text>
+<line x1="694" y1="114" x2="1410" y2="114" stroke="#52525b" stroke-width="1" />
+<text x="696" y="136" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Dec 19 14:12</text>
+<text x="806" y="136" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Silo RPT</text>
+<text x="906" y="136" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >by repeater</text>
+<text x="1040" y="136" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >+2.5</text>
+<text x="1110" y="136" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >+12.5</text>
+<text x="1180" y="136" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >neighbour table</text>
+<text x="696" y="164" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Dec 19 14:10</text>
+<text x="806" y="164" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Silo RPT</text>
+<text x="906" y="164" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >by neighbour</text>
+<text x="1040" y="164" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >-6.0</text>
+<text x="1110" y="164" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >+4.0</text>
+<text x="1180" y="164" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >trace</text>
+<text x="696" y="192" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Dec 19 13:58</text>
+<text x="806" y="192" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Pine Hill RPT</text>
+<text x="906" y="192" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >by repeater</text>
+<text x="1040" y="192" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >-4.2</text>
+<text x="1110" y="192" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >+5.8</text>
+<text x="1180" y="192" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >neighbour table</text>
+<text x="696" y="220" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Dec 19 13:40</text>
+<text x="806" y="220" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >Silo RPT</text>
+<text x="906" y="220" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >by neighbour</text>
+<text x="1040" y="220" font-size="12" fill="#f87171" text-anchor="start" font-weight="normal" >no reply</text>
+<text x="1110" y="220" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >-</text>
+<text x="1180" y="220" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" >trace (failed)</text>
+<text x="696" y="226" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Every chart has this toggle; the table is the accessible form of the same data.</text>
+<text x="696" y="260" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Rows are samples. Sortable headers, keyboard focus per row, Copy as CSV.</text>
+<text x="696" y="278" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >The chart and the table follow the same range, selection and markers.</text>
+<rect x="696" y="300" width="708" height="140" rx="4" fill="#18181b" stroke="#52525b" stroke-width="1" />
+<line x1="704" y1="394.0" x2="1396" y2="394.0" stroke="#f87171" stroke-width="1" stroke-dasharray="3 2" />
+<path d="M704.0,377.8 L714.0,361.6 L724.1,366.4 L734.1,368.8 L744.1,355.0 L754.1,363.4 L764.2,366.4 L774.2,346.6 L784.2,368.8 L794.3,376.0 L804.3,377.2 L814.3,368.8 L824.3,357.4 L834.4,355.6 L844.4,353.2 L854.4,346.0 L864.5,347.2 L874.5,357.4 L884.5,350.8 L894.6,357.4 L904.6,368.8 L914.6,355.6 L924.6,362.8 L934.7,365.8 L944.7,344.2 L954.7,356.2 L964.8,368.2 L974.8,364.0 L984.8,340.6 L994.8,365.8 L1004.9,356.2 L1014.9,357.4 L1024.9,358.6 L1035.0,358.0 L1045.0,368.2 L1055.0,368.2 L1065.0,365.2 L1075.1,367.0 L1085.1,355.6 L1095.1,348.4 L1105.2,372.4 L1115.2,358.0 L1125.2,373.0 L1135.2,370.0 L1145.3,365.8 L1155.3,362.2 L1165.3,367.6 L1175.4,388.6 L1185.4,350.2 L1195.4,366.4 L1205.4,369.4 L1215.5,356.8 L1225.5,369.4 L1235.5,377.2 L1245.6,358.6 L1255.6,359.2 L1265.6,371.8 L1275.7,355.6 L1285.7,359.8 L1295.7,374.8 L1305.7,346.6 L1315.8,361.0 L1325.8,374.8 L1335.8,359.2 L1345.9,362.2 L1355.9,353.8 L1365.9,376.6 L1375.9,353.2 L1386.0,354.4 L1396.0,356.8" fill="none" stroke="#7dd3fc" stroke-width="1.5" />
+<text x="700" y="456" font-size="11" fill="#b4b4bb" text-anchor="start" font-weight="normal" >(chart form of the same samples)</text>
+<rect x="20" y="474" width="1400" height="120" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="32" y="496" font-size="14" fill="#f4f4f5" text-anchor="start" font-weight="bold" >State lives in the URL</text>
+<rect x="36" y="500" width="1368" height="30" rx="4" fill="#18181b" stroke="#52525b" stroke-width="1" />
+<text x="46" y="520" font-size="12" fill="#f4f4f5" text-anchor="start" font-weight="normal" font-family="ui-monospace, Menlo, monospace">/nodes/9f3c…/admin?view=links&amp;from=1765980000000&amp;to=1766584800000&amp;sel=b5d2&amp;m=M1,M2&amp;cursor=1766439600000&amp;sf=8</text>
+<text x="36" y="552" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >from, to: range in ms (or last=7d).  sel: selected neighbour hash.  m: markers shown as A and B.  cursor: replay position.  sf: SF override for the limit.</text>
+<text x="36" y="572" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >Brush on the overview chart, a click on a row or a node, and the Link button all write the URL; opening the URL reproduces the view.</text>
+<rect x="20" y="604" width="1400" height="140" rx="6" fill="#27272a" stroke="#52525b" stroke-width="1" />
+<text x="32" y="626" font-size="14" fill="#f4f4f5" text-anchor="start" font-weight="bold" >Timeline scrubber and replay</text>
+<rect x="36" y="636" width="1000" height="40" rx="4" fill="#18181b" stroke="#52525b" stroke-width="1" />
+<path d="M40.0,658.7 L50.0,656.6 L60.0,660.5 L70.0,657.0 L80.0,659.2 L90.0,659.2 L100.0,655.3 L110.0,658.5 L120.0,658.9 L130.0,657.5 L140.0,656.7 L150.0,658.8 L160.0,657.7 L170.0,660.6 L180.0,659.5 L190.0,659.6 L200.0,661.2 L210.0,661.6 L220.0,661.7 L230.0,659.2 L240.0,659.1 L250.0,659.4 L260.0,658.7 L270.0,661.2 L280.0,658.9 L290.0,658.4 L300.0,657.4 L310.0,660.3 L320.0,659.5 L330.0,662.4 L340.0,659.8 L350.0,662.9 L360.0,661.3 L370.0,656.8 L380.0,662.9 L390.0,657.4 L400.0,658.2 L410.0,659.4 L420.0,658.0 L430.0,657.8 L440.0,656.8 L450.0,659.2 L460.0,659.9 L470.0,659.9 L480.0,660.6 L490.0,658.9 L500.0,660.2 L510.0,656.8 L520.0,662.2 L530.0,660.8 L540.0,660.5 L550.0,662.6 L560.0,655.3 L570.0,663.1 L580.0,659.4 L590.0,659.8 L600.0,655.7 L610.0,662.4 L620.0,656.8 L630.0,660.2 L640.0,652.1 L650.0,653.1 L660.0,650.7 L670.0,653.9 L680.0,651.9 L690.0,651.1 L700.0,648.4 L710.0,656.1 L720.0,649.0 L730.0,650.1 L740.0,652.6 L750.0,651.2 L760.0,652.6 L770.0,648.9 L780.0,651.4 L790.0,652.2 L800.0,652.2 L810.0,652.2 L820.0,652.1 L830.0,653.3 L840.0,648.0 L850.0,655.3 L860.0,658.4 L870.0,652.1 L880.0,652.1 L890.0,651.1 L900.0,652.2 L910.0,652.1 L920.0,651.2 L930.0,650.0 L940.0,652.6 L950.0,652.5 L960.0,648.3 L970.0,650.8 L980.0,653.6 L990.0,647.6 L1000.0,650.4 L1010.0,652.9 L1020.0,653.9 L1030.0,651.2" fill="none" stroke="#7dd3fc" stroke-width="1.5" />
+<line x1="700" y1="630" x2="700" y2="682" stroke="#f4f4f5" stroke-width="2" />
+<circle cx="700" cy="682" r="6" fill="#f4f4f5" stroke="#18181b" stroke-width="1"/>
+<line x1="380" y1="630" x2="380" y2="676" stroke="#a78bfa" stroke-width="2" />
+<text x="384" y="640" font-size="11" fill="#f4f4f5" text-anchor="start" font-weight="normal" >⚑ M1</text>
+<text x="710" y="696" font-size="11.5" fill="#f4f4f5" text-anchor="start" font-weight="normal" >cursor Fri 18 Dec 21:40</text>
+<rect x="1060" y="636" width="50" height="30" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="1085.0" y="655.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >◀◀</text>
+<rect x="1116" y="636" width="80" height="30" rx="6" fill="#a78bfa" stroke="#a78bfa" stroke-width="1" />
+<text x="1156.0" y="655.0" font-size="12" fill="#18181b" text-anchor="middle" font-weight="bold" >▶ Play</text>
+<rect x="1202" y="636" width="50" height="30" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="1227.0" y="655.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >▶▶</text>
+<rect x="1258" y="636" width="70" height="30" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="1293.0" y="655.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >1x ▾</text>
+<rect x="1334" y="636" width="70" height="30" rx="6" fill="#303036" stroke="#52525b" stroke-width="1" />
+<text x="1369.0" y="655.0" font-size="12" fill="#f4f4f5" text-anchor="middle" font-weight="bold" >Now</text>
+<text x="36" y="716" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >While the cursor is not "now" the header, lanes, topology and polar view show the neighbour set, margins and route as stored at the cursor time,</text>
+<text x="36" y="734" font-size="11.5" fill="#b4b4bb" text-anchor="start" font-weight="normal" >and a banner says "Viewing Dec 18 21:40, not live". Replay reads stored samples; nothing is transmitted. Keys: left/right step one sample, Space plays.</text>
+</svg>
