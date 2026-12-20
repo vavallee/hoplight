@@ -20,6 +20,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { LoadingBlock } from '../../components/Spinner'
 import { Tabs } from '../../components/Tabs'
 import { PAYLOAD_TYPES } from '../../lib/nodes'
+import { PACKET_LIMIT_NOTE } from '../../lib/packetLimit'
 import { DecodeTool } from './DecodeTool'
 import { matchesFilters, NO_FILTERS, type PacketFilters } from './grouping'
 import { PacketDrawer } from './PacketDrawer'
@@ -226,7 +227,8 @@ export default function PacketsPage() {
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Packets" subtitle="Every packet the companion radio hears, with path, signal and dissection." />
+      <PageHeader title="Packets" subtitle="Every packet the companion radio reports, with path, signal and dissection." />
+      <p className="rounded-md border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-400">{PACKET_LIMIT_NOTE}</p>
       <Tabs
         label="Packet views"
         value={mode}
