@@ -90,7 +90,8 @@ type node struct {
 	uptime0     uint32 // uptime at sim start
 	battMV      int
 	tempC       float64
-	advertAt    uint32 // last advert timestamp
+	advertAt    uint32        // last advert timestamp
+	cfg         *nodeSettings // remote CLI settings, created on first use
 }
 
 type world struct {

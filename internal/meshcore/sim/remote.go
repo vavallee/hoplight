@@ -546,23 +546,14 @@ func (r *Radio) nodeCLI(nd *node, cmd string) string {
 	}
 	cmd = strings.TrimSpace(cmd)
 	var out string
+	cfgOut, cfgOK := r.nodeConfigCLI(nd, cmd)
 	switch {
+	case cfgOK:
+		out = cfgOut
 	case cmd == "ver":
 		out = "v1.19.0 (Build: " + fwBuildDate + ")"
 	case cmd == "clock":
 		out = r.now().Add(time.Duration(nd.skew) * time.Second).UTC().Format("15:04 - 2/1/2006 UTC")
-	case cmd == "get name":
-		out = "> " + nd.name
-	case cmd == "get owner.info":
-		out = "> " + nd.owner
-	case cmd == "get radio":
-		out = "> " + radioParams(&r.prefs)
-	case cmd == "get tx":
-		out = "> 22"
-	case cmd == "get radio.rxgain":
-		out = "> on"
-	case cmd == "get repeat":
-		out = "> " + map[bool]string{true: "on", false: "off"}[nd.typ == protocol.AdvTypeRepeater]
 	case cmd == "neighbors" || cmd == "neighbours":
 		var lines []string
 		for _, e := range r.neighbourList(nd) {
@@ -577,7 +568,7 @@ func (r *Radio) nodeCLI(nd *node, cmd string) string {
 		out = "OK - Advert sent"
 	case cmd == "reboot":
 		out = "OK - rebooting"
-	case strings.HasPrefix(cmd, "set "), strings.HasPrefix(cmd, "password "):
+	case strings.HasPrefix(cmd, "password "):
 		out = "OK"
 	default:
 		out = "Unknown command"
