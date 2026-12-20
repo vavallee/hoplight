@@ -21,6 +21,7 @@ linters:
         - G115 # fixed-width wire-format conversions
         - G117 # config structs with secret fields are marshalled on purpose
         - G118 # integration workers outlive the request that reloads them
+        - G124 # session and OIDC cookies take Secure from auth.cookie_secure; a plain-HTTP LAN deployment turns it off on purpose
         - G202 # only formatted integers and constants are concatenated into SQL
         - G704 # healthcheck calls the server's own listen address
     errcheck:

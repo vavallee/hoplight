@@ -90,6 +90,7 @@ func traceTarget(path []string) string {
 		return ""
 	}
 	for i := range len(path) / 2 {
+		//nolint:gosec // G602: i < len(path)/2, so both indices are in range
 		if path[i] != path[len(path)-1-i] {
 			return ""
 		}
