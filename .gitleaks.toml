@@ -11,4 +11,8 @@ regexes = [
   '''s3cret''',
   '''correct-horse-battery''',
   '''hoplight-demo-admin''',
+  '''0123456789abcdefg''',
+  '''^0123456789abcdef0123456789abcdef$''',
+  # A MeshCore node public key is 64 hex characters and is not secret; tests use made-up ones.
+  '''^[0-9a-f]{64}$''',
 ]
