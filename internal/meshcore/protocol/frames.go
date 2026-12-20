@@ -388,6 +388,21 @@ func SetFloodScopeKey(key *[16]byte) []byte {
 // SetAutoaddConfig builds CMD_SET_AUTOADD_CONFIG.
 func SetAutoaddConfig(cfg, maxHops byte) []byte { return []byte{CmdSetAutoaddConfig, cfg, maxHops} }
 
+// SetDefaultFloodScope builds CMD_SET_DEFAULT_FLOOD_SCOPE: a 31-byte NUL
+// padded name then the 16-byte scope key. An empty name builds the bare
+// command, which clears the default scope. The caller keeps the name under 31
+// bytes; longer names are truncated.
+func SetDefaultFloodScope(name string, key [16]byte) []byte {
+	if name == "" {
+		return []byte{CmdSetDefaultFloodScope}
+	}
+	b := make([]byte, 1+31+16)
+	b[0] = CmdSetDefaultFloodScope
+	copy(b[1:32], name)
+	copy(b[32:], key[:])
+	return b
+}
+
 // SendControlData builds CMD_SEND_CONTROL_DATA.
 func SendControlData(payload []byte) []byte { return append([]byte{CmdSendControlData}, payload...) }
 
@@ -978,6 +993,24 @@ func ParseAdvertPath(f []byte) (*AdvertPath, error) {
 	return a, nil
 }
 
+// AdvertPathView is the API shape of an AdvertPath.
+type AdvertPathView struct {
+	RecvTS   uint32   `json:"recv_ts"`
+	HashSize int      `json:"hash_size"`
+	Hops     []string `json:"hops"`
+}
+
+// View returns the advert path with its hops as hex hashes; a direct advert
+// has no hops.
+func (a *AdvertPath) View() AdvertPathView {
+	size := PathHashSize(a.PathLen)
+	hops := SplitPath(a.Path, size)
+	if hops == nil {
+		hops = []string{}
+	}
+	return AdvertPathView{RecvTS: a.RecvTS, HashSize: size, Hops: hops}
+}
+
 // TuningParams is RESP_CODE_TUNING_PARAMS.
 type TuningParams struct {
 	RxDelayBase   float64 `json:"rx_delay_base"`
@@ -1004,6 +1037,38 @@ func ParseCustomVars(f []byte) map[string]string {
 		}
 	}
 	return out
+}
+
+// FreqRange is one frequency range, in kHz, the firmware allows client repeat
+// on.
+type FreqRange struct {
+	LowKHz  uint32 `json:"low_khz"`
+	HighKHz uint32 `json:"high_khz"`
+}
+
+// ParseAllowedRepeatFreq decodes RESP_ALLOWED_REPEAT_FREQ: pairs of
+// little-endian uint32 lower and upper frequencies in kHz. A trailing partial
+// pair is ignored.
+func ParseAllowedRepeatFreq(f []byte) ([]FreqRange, error) {
+	if len(f) < 1 || f[0] != RespAllowedRepeatFreq {
+		return nil, ErrShort
+	}
+	out := []FreqRange{}
+	for b := f[1:]; len(b) >= 8; b = b[8:] {
+		out = append(out, FreqRange{LowKHz: le.Uint32(b[0:4]), HighKHz: le.Uint32(b[4:8])})
+	}
+	return out, nil
+}
+
+// FreqAllowed reports whether freqKHz lies inside one of the ranges, bounds
+// included, as the firmware's isValidClientRepeatFreq does.
+func FreqAllowed(ranges []FreqRange, freqKHz uint32) bool {
+	for _, r := range ranges {
+		if freqKHz >= r.LowKHz && freqKHz <= r.HighKHz {
+			return true
+		}
+	}
+	return false
 }
 
 // AutoaddConfig is RESP_CODE_AUTOADD_CONFIG.

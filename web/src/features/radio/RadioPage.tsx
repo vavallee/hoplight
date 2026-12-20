@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { useRadio } from '../../api/hooks'
 import { qk } from '../../api/queryKeys'
-import type { RadioConfigPatch, RadioResponse, RadioState, SelfInfo } from '../../api/types'
+import type { RadioAdvanced, RadioAdvancedPatch, RadioConfigPatch, RadioResponse, RadioState, SelfInfo } from '../../api/types'
 import { Gate } from '../../auth/Gate'
 import { useAuth } from '../../auth/AuthContext'
 import { missingPermissionText } from '../../auth/permissions'
@@ -28,6 +28,7 @@ import { useToast } from '../../components/Toast'
 import { radioStateStyle } from '../../layout/Shell'
 import { bandwidthKHz, battery, bytes, duration, freqMHz, num } from '../../lib/format'
 import { cleanHex, isValidHex } from '../../lib/hexdump'
+import { AUTOADD_BITS, advancedDiff, advancedErrors, advancedFormFrom, formatRanges, repeatFreqError, type AdvancedForm } from './radioAdvanced'
 import { BANDWIDTHS_HZ, FREQ_KHZ_MAX, FREQ_KHZ_MIN, RADIO_PRESETS, presetLabel } from './radioPresets'
 
 const TELEMETRY_MODES = [
@@ -108,6 +109,8 @@ function ConfigCard({ state }: { state: RadioState }) {
   const qc = useQueryClient()
   const toast = useToast()
   const base = useMemo(() => formFrom(state), [state])
+  // The ranges client repeat may use. A failed lookup leaves the check to the radio.
+  const allowed = useQuery({ queryKey: qk.allowedRepeatFreq, queryFn: api.allowedRepeatFreq, enabled: state.state === 'connected', staleTime: 5 * 60_000, retry: false })
   const [f, setF] = useState<ConfigForm | null>(base)
   const [confirmRf, setConfirmRf] = useState(false)
   // Re-sync when the radio reports new values and the form is untouched.
@@ -136,7 +139,8 @@ function ConfigCard({ state }: { state: RadioState }) {
   const txErr = Number.isNaN(tx) || tx < -9 || tx > maxTx ? `-9..${maxTx} dBm` : undefined
   const fk = Number(f.freq_mhz) * 1000
   const freqErr = Number.isNaN(fk) || fk < FREQ_KHZ_MIN || fk > FREQ_KHZ_MAX ? `${FREQ_KHZ_MIN / 1000}-${FREQ_KHZ_MAX / 1000} MHz` : undefined
-  const invalid = !!(nameErr || latErr || lonErr || txErr || freqErr)
+  const repeatErr = repeatFreqError(allowed.data?.ranges, f.freq_mhz, f.client_repeat)
+  const invalid = !!(nameErr || latErr || lonErr || txErr || freqErr || repeatErr)
   const readOnly = !can('radio:config')
   const preset = RADIO_PRESETS.find((p) => Math.round(Number(f.freq_mhz) * 1000) === p.freq_khz && p.bandwidth_hz === f.bandwidth_hz && p.sf === f.sf && p.cr === f.cr)?.id ?? ''
 
@@ -225,7 +229,13 @@ function ConfigCard({ state }: { state: RadioState }) {
                 )}
               </Field>
             </div>
-            <Checkbox label="Client repeat" hint="Let this companion repeat packets (off-grid repeating). Increases airtime." checked={f.client_repeat} onChange={(v) => set({ client_repeat: v })} />
+            <Checkbox
+              label="Client repeat"
+              hint={`Let this companion repeat packets (off-grid repeating). Increases airtime.${allowed.data?.ranges?.length ? ` Allowed on ${formatRanges(allowed.data.ranges)}.` : ''}`}
+              checked={f.client_repeat}
+              onChange={(v) => set({ client_repeat: v })}
+            />
+            {repeatErr && <p role="alert" className="text-xs text-red-400">{repeatErr}</p>}
           </div>
 
           <div className="space-y-3">
@@ -464,6 +474,74 @@ function ActionsCard({ connected }: { connected: boolean }) {
   )
 }
 
+function AdvancedSettings({ advanced }: { advanced: RadioAdvanced | undefined }) {
+  const { can } = useAuth()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const base = useMemo(() => advancedFormFrom(advanced), [advanced])
+  const [f, setF] = useState<AdvancedForm | null>(base)
+  const [syncedFrom, setSyncedFrom] = useState(base)
+  if (base !== syncedFrom) {
+    setSyncedFrom(base)
+    if (!f || !base || Object.keys(advancedDiff(syncedFrom ?? base, f)).length === 0) setF(base)
+  }
+  const m = useMutation({
+    mutationFn: (p: RadioAdvancedPatch) => api.patchRadioAdvanced(p),
+    onSuccess: (a) => {
+      qc.setQueryData<RadioAdvanced>(qk.radioAdvanced, a)
+      toast.success('Advanced settings applied')
+    },
+  })
+  if (!f || !base || !can('radio:config')) return null
+  const set = (p: Partial<AdvancedForm>) => setF((x) => (x ? { ...x, ...p } : x))
+  const errs = advancedErrors(f)
+  const diff = advancedDiff(base, f)
+  const dirty = Object.keys(diff).length > 0
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (dirty && Object.keys(errs).length === 0) m.mutate(diff)
+      }}
+    >
+      <h3 className="text-xs font-semibold tracking-wide text-zinc-400 uppercase">Change settings</h3>
+      <fieldset disabled={m.isPending} className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="RX delay base" error={errs.rx_delay_base} hint="Base of the random delay before relaying a flood packet.">
+            {(id, d) => <Input id={id} aria-describedby={d} inputMode="decimal" value={f.rx_delay_base} onChange={(e) => set({ rx_delay_base: e.target.value })} />}
+          </Field>
+          <Field label="Airtime factor" error={errs.airtime_factor} hint="Share of airtime kept idle after each transmission.">
+            {(id, d) => <Input id={id} aria-describedby={d} inputMode="decimal" value={f.airtime_factor} onChange={(e) => set({ airtime_factor: e.target.value })} />}
+          </Field>
+          <Field label="Default flood scope" error={errs.default_flood_scope} hint="Region name for flood packets that name no scope; empty for none.">
+            {(id, d) => <Input id={id} aria-describedby={d} maxLength={30} value={f.default_flood_scope} onChange={(e) => set({ default_flood_scope: e.target.value })} />}
+          </Field>
+          <Field label="Auto-add max hops" error={errs.autoadd_max_hops} hint="0 = no limit, 1 = direct adverts only, N = up to N-1 hops.">
+            {(id, d) => <Input id={id} aria-describedby={d} inputMode="numeric" value={f.autoadd_max_hops} onChange={(e) => set({ autoadd_max_hops: e.target.value })} />}
+          </Field>
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm text-zinc-300">Auto-add contacts of these kinds</p>
+          {AUTOADD_BITS.map(({ bit, label }) => (
+            <Checkbox key={bit} label={label} checked={(f.autoadd_config & bit) !== 0} onChange={(v) => set({ autoadd_config: v ? f.autoadd_config | bit : f.autoadd_config & ~bit })} />
+          ))}
+          <p className="text-xs text-zinc-500">Only used while “Manually add contacts” is on.</p>
+        </div>
+      </fieldset>
+      <ErrorBox error={m.error} title="Settings not applied" />
+      <div className="flex items-center gap-2">
+        <Button type="submit" variant="primary" disabled={!dirty || Object.keys(errs).length > 0} loading={m.isPending}>
+          Apply {dirty ? `(${Object.keys(diff).length})` : ''}
+        </Button>
+        <Button onClick={() => setF(base)} disabled={!dirty || m.isPending}>
+          Reset
+        </Button>
+      </div>
+    </form>
+  )
+}
+
 function AdvancedCard({ connected }: { connected: boolean }) {
   const q = useQuery({ queryKey: qk.radioAdvanced, queryFn: api.radioAdvanced, enabled: connected, staleTime: 60_000 })
   const tel = useQuery({ queryKey: qk.selfTelemetry, queryFn: api.selfTelemetry, enabled: connected, staleTime: 60_000 })
@@ -488,6 +566,7 @@ function AdvancedCard({ connected }: { connected: boolean }) {
               ...vars.map(([k, v]) => ({ k: <span className="font-mono text-xs">{k}</span>, v: String(v) })),
             ]}
           />
+          <AdvancedSettings advanced={a} />
           <div>
             <h3 className="mb-1 text-xs font-semibold tracking-wide text-zinc-400 uppercase">Self telemetry</h3>
             {tel.error ? (

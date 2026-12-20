@@ -153,6 +153,11 @@ func (s *Service) ApplyConfig(ctx context.Context, c Config) error {
 		if f < 150000 || f > 2500000 || bw < 7000 || bw > 500000 || sf < 5 || sf > 12 || cr < 5 || cr > 8 {
 			return invalid("radio parameters out of range (freq 150-2500 MHz, bw 7-500 kHz, sf 5-12, cr 5-8)")
 		}
+		if repeat {
+			if err := s.checkRepeatFreq(ctx, cli, f); err != nil {
+				return err
+			}
+		}
 		if err := do(protocol.SetRadioParams(f, bw, sf, cr, repeat)); err != nil {
 			return fmt.Errorf("set radio params: %w", err)
 		}
@@ -199,6 +204,48 @@ func (s *Service) ApplyConfig(ctx context.Context, c Config) error {
 	return s.refreshInfo(ctx, cli)
 }
 
+// AllowedRepeatFreq returns the frequency ranges the firmware allows client
+// repeat on (CMD_GET_ALLOWED_REPEAT_FREQ).
+func (s *Service) AllowedRepeatFreq(ctx context.Context) ([]protocol.FreqRange, error) {
+	cli, err := s.client()
+	if err != nil {
+		return nil, err
+	}
+	f, err := cli.Do(ctx, protocol.Simple(protocol.CmdGetAllowedRepeatFreq))
+	if err != nil {
+		return nil, err
+	}
+	return protocol.ParseAllowedRepeatFreq(f)
+}
+
+// checkRepeatFreq refuses a client repeat frequency outside the ranges the
+// firmware reports. Firmware that does not know the command, or that reports
+// no ranges, is left to judge the setting itself.
+func (s *Service) checkRepeatFreq(ctx context.Context, cli *client.Client, freqKHz uint32) error {
+	f, err := cli.Do(ctx, protocol.Simple(protocol.CmdGetAllowedRepeatFreq))
+	if err != nil {
+		var de *protocol.DeviceError
+		if errors.As(err, &de) {
+			return nil
+		}
+		return err
+	}
+	ranges, err := protocol.ParseAllowedRepeatFreq(f)
+	if err != nil || len(ranges) == 0 || protocol.FreqAllowed(ranges, freqKHz) {
+		return nil
+	}
+	parts := make([]string, len(ranges))
+	for i, r := range ranges {
+		parts[i] = mhz(r.LowKHz)
+		if r.HighKHz != r.LowKHz {
+			parts[i] += "-" + mhz(r.HighKHz)
+		}
+	}
+	return invalid("client repeat is not allowed at %s MHz; this firmware allows %s MHz", mhz(freqKHz), strings.Join(parts, ", "))
+}
+
+func mhz(kHz uint32) string { return fmt.Sprintf("%d.%03d", kHz/1000, kHz%1000) }
+
 func (s *Service) refreshInfo(ctx context.Context, cli *client.Client) error {
 	f, err := cli.Do(ctx, protocol.AppStart("HopLight"))
 	if err != nil {
@@ -239,8 +286,13 @@ func (s *Service) Advanced(ctx context.Context) (map[string]any, error) {
 	if f, err := cli.Do(ctx, protocol.Simple(protocol.CmdGetAutoaddConfig)); err == nil && len(f) >= 3 {
 		out["autoadd"] = protocol.AutoaddConfig{Config: f[1], MaxHops: f[2]}
 	}
-	if f, err := cli.Do(ctx, protocol.Simple(protocol.CmdGetDefaultFloodScope)); err == nil && len(f) >= 32 {
-		out["default_flood_scope"] = strings.TrimRight(string(f[1:32]), "\x00")
+	if f, err := cli.Do(ctx, protocol.Simple(protocol.CmdGetDefaultFloodScope)); err == nil && len(f) >= 1 {
+		// A reply with no name and key means no default scope is set.
+		scope := ""
+		if len(f) >= 32 {
+			scope = strings.TrimRight(string(f[1:32]), "\x00")
+		}
+		out["default_flood_scope"] = scope
 	}
 	if f, err := cli.Do(ctx, protocol.Simple(protocol.CmdGetBattAndStorage)); err == nil {
 		if b, err := protocol.ParseBattStorage(f); err == nil {
@@ -879,5 +931,132 @@ func (s *Service) RemoveChannel(ctx context.Context, id int64) error {
 	}
 	_ = s.loadKeyring(ctx)
 	s.bus.Publish(events.ChannelDeleted, map[string]int64{"id": id})
+	return nil
+}
+
+// ErrNoAdvertPath means the radio has no recorded advert path for the key.
+var ErrNoAdvertPath = errors.New("no advert path recorded for this contact")
+
+// AdvertPath returns the path the radio last received an advert from key over
+// (CMD_GET_ADVERT_PATH). The radio keeps these in a small table that does not
+// depend on the contact table.
+func (s *Service) AdvertPath(ctx context.Context, key string) (*protocol.AdvertPath, error) {
+	cli, err := s.client()
+	if err != nil {
+		return nil, err
+	}
+	pub, err := parseKey(key)
+	if err != nil {
+		return nil, err
+	}
+	f, err := cli.Do(ctx, protocol.GetAdvertPath(pub))
+	if err != nil {
+		var de *protocol.DeviceError
+		if errors.As(err, &de) && de.Code == protocol.ErrNotFound {
+			return nil, ErrNoAdvertPath
+		}
+		return nil, err
+	}
+	return protocol.ParseAdvertPath(f)
+}
+
+// AdvancedConfig is the editable part of Advanced. Nil fields are left as the
+// radio has them.
+type AdvancedConfig struct {
+	RxDelayBase       *float64 `json:"rx_delay_base,omitempty"`
+	AirtimeFactor     *float64 `json:"airtime_factor,omitempty"`
+	AutoaddConfig     *uint8   `json:"autoadd_config,omitempty"`
+	AutoaddMaxHops    *uint8   `json:"autoadd_max_hops,omitempty"`
+	DefaultFloodScope *string  `json:"default_flood_scope,omitempty"` // "" clears
+}
+
+// autoaddKnownBits are the bits MeshCore v1.19.0 acts on: overwrite oldest,
+// chat, repeater, room server and sensor.
+const autoaddKnownBits = 0x1F
+
+// maxTuning bounds the tuning values. The radio stores milli-units in 32 bits,
+// and no useful setting is near this.
+const maxTuning = 1000
+
+// SetAdvanced writes tuning parameters, auto-add configuration and the default
+// flood scope (CMD_SET_TUNING_PARAMS, CMD_SET_AUTOADD_CONFIG,
+// CMD_SET_DEFAULT_FLOOD_SCOPE). Every value is checked before anything is sent.
+// The tuning and auto-add commands each carry both of their values, so a field
+// left nil is read back from the radio and sent unchanged.
+func (s *Service) SetAdvanced(ctx context.Context, c AdvancedConfig) error {
+	tuning := c.RxDelayBase != nil || c.AirtimeFactor != nil
+	autoadd := c.AutoaddConfig != nil || c.AutoaddMaxHops != nil
+	if !tuning && !autoadd && c.DefaultFloodScope == nil {
+		return invalid("nothing to change")
+	}
+	for name, v := range map[string]*float64{"rx_delay_base": c.RxDelayBase, "airtime_factor": c.AirtimeFactor} {
+		if v != nil && !(*v >= 0 && *v <= maxTuning) {
+			return invalid("%s must be between 0 and %d", name, maxTuning)
+		}
+	}
+	if c.AutoaddConfig != nil && *c.AutoaddConfig&^autoaddKnownBits != 0 {
+		return invalid("autoadd_config uses bits 0 to 4 (0x01 overwrite oldest, 0x02 chat, 0x04 repeater, 0x08 room server, 0x10 sensor)")
+	}
+	if c.AutoaddMaxHops != nil && *c.AutoaddMaxHops > 64 {
+		return invalid("autoadd_max_hops must be between 0 and 64")
+	}
+	var scope string
+	if c.DefaultFloodScope != nil {
+		scope = strings.TrimSpace(*c.DefaultFloodScope)
+		if len(scope) > 30 || strings.ContainsRune(scope, 0) {
+			return invalid("default flood scope must be at most 30 bytes with no NUL")
+		}
+	}
+	cli, err := s.client()
+	if err != nil {
+		return err
+	}
+	if tuning {
+		f, err := cli.Do(ctx, protocol.Simple(protocol.CmdGetTuningParams))
+		if err != nil {
+			return fmt.Errorf("get tuning params: %w", err)
+		}
+		t, err := protocol.ParseTuningParams(f)
+		if err != nil {
+			return fmt.Errorf("get tuning params: %w", err)
+		}
+		if c.RxDelayBase != nil {
+			t.RxDelayBase = *c.RxDelayBase
+		}
+		if c.AirtimeFactor != nil {
+			t.AirtimeFactor = *c.AirtimeFactor
+		}
+		if _, err := cli.Do(ctx, protocol.SetTuningParams(t.RxDelayBase, t.AirtimeFactor)); err != nil {
+			return fmt.Errorf("set tuning params: %w", err)
+		}
+	}
+	if autoadd {
+		f, err := cli.Do(ctx, protocol.Simple(protocol.CmdGetAutoaddConfig))
+		if err != nil {
+			return fmt.Errorf("get autoadd config: %w", err)
+		}
+		if len(f) < 3 {
+			return errors.New("get autoadd config: short reply")
+		}
+		cfg, hops := f[1], f[2]
+		if c.AutoaddConfig != nil {
+			cfg = *c.AutoaddConfig
+		}
+		if c.AutoaddMaxHops != nil {
+			hops = *c.AutoaddMaxHops
+		}
+		if _, err := cli.Do(ctx, protocol.SetAutoaddConfig(cfg, hops)); err != nil {
+			return fmt.Errorf("set autoadd config: %w", err)
+		}
+	}
+	if c.DefaultFloodScope != nil {
+		var key [16]byte
+		if scope != "" {
+			key = packet.RegionKey(scope)
+		}
+		if _, err := cli.Do(ctx, protocol.SetDefaultFloodScope(scope, key)); err != nil {
+			return fmt.Errorf("set default flood scope: %w", err)
+		}
+	}
 	return nil
 }

@@ -35,6 +35,9 @@ type RadioAPI interface {
 	Disconnect()
 	ApplyConfig(ctx context.Context, c radio.Config) error
 	Advanced(ctx context.Context) (map[string]any, error)
+	SetAdvanced(ctx context.Context, c radio.AdvancedConfig) error
+	AllowedRepeatFreq(ctx context.Context) ([]protocol.FreqRange, error)
+	AdvertPath(ctx context.Context, key string) (*protocol.AdvertPath, error)
 	SendAdvert(ctx context.Context, flood bool) error
 	Reboot() error
 	SyncClock(ctx context.Context) error
@@ -82,6 +85,8 @@ func (s *Server) mountMesh(r chi.Router) {
 	r.Get("/radio", auth.Require(read, s.getRadio))
 	r.Patch("/radio/config", auth.Require(rcfg, s.patchRadioConfig))
 	r.Get("/radio/advanced", auth.Require(read, s.getRadioAdvanced))
+	r.Patch("/radio/advanced", auth.Require(rcfg, s.patchRadioAdvanced))
+	r.Get("/radio/allowed-repeat-freq", auth.Require(read, s.getAllowedRepeatFreq))
 	r.Get("/radio/samples", auth.Require(read, s.getRadioSamples))
 	r.Get("/radio/self-telemetry", auth.Require(read, s.getSelfTelemetry))
 	r.Post("/radio/advert", auth.Require(diag, s.postAdvert))
@@ -102,6 +107,7 @@ func (s *Server) mountMesh(r chi.Router) {
 		r.Delete("/", auth.Require(rcfg, s.deleteContact))
 		r.Get("/export", auth.Require(read, s.exportContact))
 		r.Get("/adverts", auth.Require(read, s.contactAdverts))
+		r.Get("/advert-path", auth.Require(read, s.contactAdvertPath))
 		r.Get("/history", auth.Require(read, s.contactHistory))
 		r.Get("/neighbours", auth.Require(read, s.storedNeighbours))
 		r.Get("/links", auth.Require(read, s.contactLinks))
@@ -165,6 +171,8 @@ func (s *Server) radioError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusGatewayTimeout, apiError{Error: "timed out waiting for the radio", Code: "timeout"})
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not found")
+	case errors.Is(err, radio.ErrNoAdvertPath):
+		writeError(w, http.StatusNotFound, err.Error())
 	case errors.As(err, &de):
 		writeJSON(w, http.StatusBadGateway, apiError{Error: de.Error(), Code: "device_error"})
 	case errors.Is(err, context.Canceled):
@@ -237,6 +245,42 @@ func (s *Server) getRadioAdvanced(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) patchRadioAdvanced(w http.ResponseWriter, r *http.Request) {
+	var c radio.AdvancedConfig
+	if err := decode(r, &c); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	if err := s.radio.SetAdvanced(ctx, c); err != nil {
+		s.audit(r, "radio.advanced", "", c, "error")
+		s.radioError(w, err)
+		return
+	}
+	s.audit(r, "radio.advanced", "", c, "ok")
+	s.getRadioAdvanced(w, r)
+}
+
+func (s *Server) getAllowedRepeatFreq(w http.ResponseWriter, r *http.Request) {
+	out, err := s.radio.AllowedRepeatFreq(r.Context())
+	if err != nil {
+		s.radioError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ranges": out})
+}
+
+func (s *Server) contactAdvertPath(w http.ResponseWriter, r *http.Request) {
+	s.keyOp(w, r, "", func(ctx context.Context, k string) (any, error) {
+		a, err := s.radio.AdvertPath(ctx, k)
+		if err != nil {
+			return nil, err
+		}
+		return a.View(), nil
+	})
 }
 
 func (s *Server) getRadioSamples(w http.ResponseWriter, r *http.Request) {

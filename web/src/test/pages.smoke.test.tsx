@@ -27,7 +27,8 @@ function fixture(url: string): unknown {
   if (p === '/radio') return { state: radioState, stats: { core: { battery_mv: 4100, uptime_secs: 3600, err_flags: 0, queue_len: 0 }, radio: { noise_floor: -112, last_rssi: -90, last_snr: 5, tx_air_secs: 10, rx_air_secs: 50 } } }
   if (p === '/stats/overview') return { radio: radioState, db_bytes: 1000000, contacts: { repeater: { total: 3, heard_1h: 1, heard_24h: 2, on_radio: 3 } }, messages_24h: { total: 2, dm: 1, channel: 1 }, packets_24h: { ADVERT: 10 }, activity: [{ ts: 1765360000000, count: 4, avg_snr: 3.5 }] }
   if (p === '/radio/samples') return [{ ts: 1765360000000, noise_floor: -112, last_rssi: -90, last_snr: 5, tx_air_secs: 10, rx_air_secs: 50, battery_mv: 4100, data: null }, { ts: 1765360300000, noise_floor: -110, last_rssi: -90, last_snr: 5, tx_air_secs: 12, rx_air_secs: 60, battery_mv: 4100, data: null }]
-  if (p === '/radio/advanced') return { tuning: { rx_delay_base: 0, airtime_factor: 1 }, custom_vars: {}, default_flood_scope: '' }
+  if (p === '/radio/advanced') return { tuning: { rx_delay_base: 0, airtime_factor: 1 }, custom_vars: {}, autoadd: { config: 6, max_hops: 3 }, default_flood_scope: '' }
+  if (p === '/radio/allowed-repeat-freq') return { ranges: [{ low_khz: 902000, high_khz: 928000 }, { low_khz: 869495, high_khz: 869495 }] }
   if (p === '/radio/self-telemetry') return [{ channel: 1, type: 116, name: 'voltage', value: 4.1, unit: 'V' }]
   if (p === '/radio/export' || p.endsWith('/export')) return { hex: 'aa', uri: 'meshcore://aa' }
   if (p === '/contacts') return [contact]
@@ -165,6 +166,13 @@ describe('page smoke tests', () => {
   it('run detail shows the report', async () => {
     await mount('/diagnostics/runs/4', '/diagnostics/:tool/:id', () => import('../features/diagnostics/DiagnosticsPage'))
     expect(screen.getAllByText(/v1\.11/).length).toBeGreaterThan(0)
+  })
+
+  it('radio page lists the allowed repeat ranges and the editable advanced settings', async () => {
+    await mount('/radio', '/radio', () => import('../features/radio/RadioPage'))
+    expect(screen.getAllByText(/Allowed on 902\.000-928\.000, 869\.495 MHz/).length).toBeGreaterThan(0)
+    expect(screen.getByLabelText('Auto-add max hops')).toHaveProperty('value', '3')
+    expect(screen.getByLabelText('Default flood scope')).toHaveProperty('value', '')
   })
 
   it('renders mesh strings as text, never markup', async () => {
