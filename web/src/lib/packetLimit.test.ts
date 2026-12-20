@@ -12,4 +12,8 @@ describe('packet size limit', () => {
   it('names the limit in the user-facing note', () => {
     expect(PACKET_LIMIT_NOTE).toContain('173 bytes')
   })
+  it('limits the claim to the raw packet log, not to message content', () => {
+    expect(PACKET_LIMIT_NOTE).toContain('raw packet')
+    expect(PACKET_LIMIT_NOTE).not.toMatch(/never sent|never reach/)
+  })
 })
