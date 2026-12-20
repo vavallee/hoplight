@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, workbench]
     tags: ["v*"]
   pull_request:
 
@@ -118,6 +118,7 @@ jobs:
           tags: |
             type=ref,event=pr
             type=edge,branch=main
+            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/workbench' }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}},enable=${{ !contains(github.ref_name, '-') }}
       - if: github.event_name != 'pull_request'
