@@ -32,8 +32,8 @@ function StatusIcon({ m }: { m: Message }) {
     sent: { I: Check, c: 'text-zinc-400', t: `Sent${m.attempt > 0 ? ` (attempt ${m.attempt + 1})` : ''}, awaiting ACK` },
     delivered: { I: CheckCheck, c: 'text-emerald-400', t: 'Delivered (ACK received)' },
     failed: { I: AlertCircle, c: 'text-red-400', t: 'Failed: no ACK' },
-    '': { I: Check, c: 'text-zinc-500', t: 'Sent' },
-    received: { I: Check, c: 'text-zinc-500', t: 'Received' },
+    '': { I: Check, c: 'text-zinc-400', t: 'Sent' },
+    received: { I: Check, c: 'text-zinc-400', t: 'Received' },
   }[m.status]
   return <map.I className={clsx('h-3.5 w-3.5', map.c)} aria-label={map.t} />
 }
@@ -180,7 +180,7 @@ export function MessagesTab({ contact }: { contact: Contact }) {
             Send
           </Button>
         </div>
-        <p className={clsx('mt-1 text-right font-mono text-[11px]', over ? 'text-red-400' : used > limit - 20 ? 'text-amber-400' : 'text-zinc-500')} aria-live="polite">
+        <p className={clsx('mt-1 text-right font-mono text-[11px]', over ? 'text-red-400' : used > limit - 20 ? 'text-amber-400' : 'text-zinc-400')} aria-live="polite">
           {used}/{limit} bytes
         </p>
       </form>

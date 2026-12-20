@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '../../../../api/client'
 import type { LoginResult } from '../../../../api/types'
-import { allowanceRetry, cliCall, ensureSession } from './cliSession'
+import { allowanceRetry, cliCall, ensureSession, requestCall } from './cliSession'
 import { loadSession, saveLogin } from './session'
 
 const K = 'a1'.repeat(32)
@@ -96,5 +96,38 @@ describe('automatic login with the saved password', () => {
     } finally {
       Object.assign(allowanceRetry, saved)
     }
+  })
+})
+
+describe('requestCall: any request to the repeater goes through the same login and allowance wait', () => {
+  it('logs in with the saved password first, then sends the request', async () => {
+    const login = vi.spyOn(api, 'repeaterLogin').mockResolvedValue(good)
+    const send = vi.fn().mockResolvedValue('reply')
+    expect(await requestCall(saved, send)).toBe('reply')
+    expect(login).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+  it('does not log in when the request does not need a login', async () => {
+    const login = vi.spyOn(api, 'repeaterLogin').mockResolvedValue(good)
+    await requestCall(saved, () => Promise.resolve(1), { login: false })
+    expect(login).not.toHaveBeenCalled()
+  })
+  it('waits and sends again when the transmit allowance is used up, saying so', async () => {
+    const was = allowanceRetry.waitMs
+    allowanceRetry.waitMs = 1
+    try {
+      const send = vi.fn().mockRejectedValueOnce(new ApiError(400, 'you have started too many transmissions in the last minute')).mockResolvedValue('ok')
+      const phases: string[] = []
+      expect(await requestCall(unsaved, send, { onPhase: (t) => phases.push(t) })).toBe('ok')
+      expect(send).toHaveBeenCalledTimes(2)
+      expect(phases.some((p) => /transmit allowance/.test(p))).toBe(true)
+    } finally {
+      allowanceRetry.waitMs = was
+    }
+  })
+  it('an error that is not about the allowance is thrown at once', async () => {
+    const send = vi.fn().mockRejectedValue(new ApiError(504, 'no response', 'no_response'))
+    await expect(requestCall(unsaved, send)).rejects.toThrow()
+    expect(send).toHaveBeenCalledTimes(1)
   })
 })

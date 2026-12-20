@@ -5,6 +5,8 @@ import { useId, useState } from 'react'
 import { absoluteTime, relativeTime } from '../../../lib/format'
 import { hopSeries, type HopPanel, type HopReading, type HopSeries } from './remoteModel'
 import type { HopSegment } from '../../../api/remoteTypes'
+import { useCrosshair } from './page/crosshair'
+import { useSvgPointer } from './page/useSvgPointer'
 
 const FWD = '#34d399' // emerald-400, towards the repeater
 const REV = '#38bdf8' // sky-400, back towards my radio
@@ -25,8 +27,10 @@ function reading(arrow: '→' | '←', r: HopReading | null, now: number): strin
 }
 
 /** One hop: SNR over time in both directions, on the scale shared by every hop, with the decode limit. */
-function Panel({ panel, s, now }: { panel: HopPanel; s: HopSeries; now: number }) {
+function Panel({ panel, s, now, onBrush }: { panel: HopPanel; s: HopSeries; now: number; onBrush?: (a: number, b: number) => void }) {
   const uid = useId().replace(/:/g, '')
+  const cross = useCrosshair()
+  const pointer = useSvgPointer({ viewW: W, left: L, right: R, from: s.from, to: s.to, onBrush })
   const x = (ts: number) => L + ((ts - s.from) / Math.max(1, s.to - s.from)) * (W - L - R)
   const y = (v: number) => T + (1 - (v - s.yMin) / (s.yMax - s.yMin)) * (H - T - B)
   const step = s.yMax - s.yMin > 30 ? 10 : 5
@@ -53,7 +57,8 @@ function Panel({ panel, s, now }: { panel: HopPanel; s: HopSeries; now: number }
           role="img"
           viewBox={`0 0 ${W} ${H}`}
           width="100%"
-          className="block"
+          className="block cursor-crosshair touch-pan-y"
+          {...pointer.props}
           aria-label={`SNR on hop ${panel.index + 1}, ${panel.title}: ${panel.points.length} trace ${panel.points.length === 1 ? 'reading' : 'readings'}. Forward, towards the repeater, solid line with circles. Back, dashed line with squares.${s.limitDb === null ? '' : ` Decode limit ${s.limitDb} dB.`}`}
         >
           <defs>
@@ -86,6 +91,8 @@ function Panel({ panel, s, now }: { panel: HopPanel; s: HopSeries; now: number }
               {p.rev !== null && <rect x={x(p.ts) - r} y={y(p.rev) - r} width={2 * r} height={2 * r} fill={REV} />}
             </g>
           ))}
+          {cross !== null && cross >= s.from && cross <= s.to && <line data-testid="crosshair" x1={x(cross)} x2={x(cross)} y1={T} y2={H - B} stroke="#e4e4e7" strokeWidth={1} strokeDasharray="2 2" pointerEvents="none" />}
+          {pointer.brushing && <rect x={x(Math.min(pointer.brushing.a, pointer.brushing.b))} y={T} width={Math.abs(x(pointer.brushing.b) - x(pointer.brushing.a))} height={H - T - B} fill="#34d399" fillOpacity={0.15} stroke="#34d399" strokeOpacity={0.5} pointerEvents="none" />}
           <text x={L} y={H - 5} fontSize={10} fill="#a1a1aa">
             {day(s.from)}
           </text>
@@ -161,7 +168,7 @@ function HopTable({ s, now }: { s: HopSeries; now: number }) {
 }
 
 /** Small multiples: one panel per hop of the route on a common scale, with a table view of the same readings. */
-export function HopSnrPanels({ segments, from, to, limitDb, sf, now }: { segments: HopSegment[]; from: number; to: number; limitDb: number | null; sf: number | null; now: number }) {
+export function HopSnrPanels({ segments, from, to, limitDb, sf, now, onBrush }: { segments: HopSegment[]; from: number; to: number; limitDb: number | null; sf: number | null; now: number; onBrush?: (a: number, b: number) => void }) {
   const [table, setTable] = useState(false)
   const s = hopSeries(segments, { from, to, limitDb, sf })
   return (
@@ -178,7 +185,7 @@ export function HopSnrPanels({ segments, from, to, limitDb, sf, now }: { segment
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {s.panels.map((p) => (
-            <Panel key={p.index} panel={p} s={s} now={now} />
+            <Panel key={p.index} panel={p} s={s} now={now} onBrush={onBrush} />
           ))}
         </div>
       )}

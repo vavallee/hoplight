@@ -132,7 +132,7 @@ export function ManageConsole({ contact }: { contact: Contact }) {
           {lines.length === 0 && <p className="text-zinc-400">No output yet. Try ver or neighbors.</p>}
           {lines.map((l) => (
             <div key={l.id} className="group flex gap-2">
-              <span className="shrink-0 select-none text-zinc-500">{clockTime(l.ts)}</span>
+              <span className="shrink-0 select-none text-zinc-400">{clockTime(l.ts)}</span>
               <span className={`min-w-0 break-words whitespace-pre-wrap ${l.kind === 'cmd' ? 'text-emerald-300' : l.kind === 'error' ? 'text-red-300' : l.kind === 'info' ? 'text-zinc-300 italic' : 'text-zinc-200'}`}>
                 {l.kind === 'cmd' ? `> ${l.text}` : l.kind === 'error' ? `Error: ${l.text}` : l.text}
               </span>

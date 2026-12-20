@@ -1,7 +1,7 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { api } from '../../../../api/client'
@@ -13,7 +13,7 @@ import { Card } from '../../../../components/Card'
 import { ErrorBox } from '../../../../components/ErrorBox'
 import { RelativeTime } from '../../../../components/RelativeTime'
 import { battery, duration, num } from '../../../../lib/format'
-import { requestKey } from '../useInFlight'
+import { RequestPhase, useRequest } from './useRequest'
 import { useLatestStatus } from '../useLatestStatus'
 
 export interface StatusRow {
@@ -74,9 +74,7 @@ export function StatusPanel({ contact }: { contact: Contact }) {
   const key = contact.public_key
   const qc = useQueryClient()
   const { status, at } = useLatestStatus(key)
-  const fetchStatus = useMutation({
-    mutationKey: requestKey(key, 'status request'),
-    mutationFn: () => api.repeaterStatus(key),
+  const fetchStatus = useRequest(contact, 'status request', () => api.repeaterStatus(key), {
     onSuccess: (s) => {
       qc.setQueryData(qk.repeaterStatus(key), s)
       void qc.invalidateQueries({ queryKey: qk.contactHistory(key, 'status') })
@@ -95,6 +93,7 @@ export function StatusPanel({ contact }: { contact: Contact }) {
       }
     >
       <div className="space-y-4">
+        <RequestPhase text={fetchStatus.phase} />
         <ErrorBox error={fetchStatus.error} title="Status request failed" />
         {status ? (
           <>

@@ -56,7 +56,7 @@ export function MarkerLegend({ markers, domain, className }: { markers: Marker[]
             <span className="max-w-56 truncate text-zinc-300" title={m.label}>
               {m.label}
             </span>
-            <span className="whitespace-nowrap text-zinc-500">{absoluteTime(markerAt(m))}</span>
+            <span className="whitespace-nowrap text-zinc-400">{absoluteTime(markerAt(m))}</span>
           </li>
         ))}
         <li className="flex items-center gap-1.5">

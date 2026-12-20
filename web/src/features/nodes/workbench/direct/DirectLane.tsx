@@ -7,7 +7,7 @@ import { Link } from 'react-router'
 import { Card } from '../../../../components/Card'
 import { EmptyState } from '../../../../components/EmptyState'
 import { Segmented } from '../../../../components/Field'
-import { RelativeTime } from '../../../../components/RelativeTime'
+import { absoluteTime, relativeTime } from '../../../../lib/format'
 import { GaugeReadout, MarginGauge } from './MarginGauge'
 import { SORT_LABEL, sortRows, sparkSeries, type DirectRow, type SortKey } from './model'
 import { SnrSparkline } from './SnrSparkline'
@@ -21,6 +21,7 @@ function Row({ r, selected, onSelect, now, from, to, radioSf, actions }: { r: Di
   const spark = sparkSeries(r.samples, from, to, 24, radioSf)
   return (
     <li
+      data-neighbour={r.key}
       aria-current={selected ? 'true' : undefined}
       onClick={(e) => {
         // A click on a link, button or control inside the row does what it says; only the row's blank area selects it.
@@ -78,7 +79,7 @@ function Row({ r, selected, onSelect, now, from, to, radioSf, actions }: { r: Di
         {actions}
         {r.newest !== null && (
           <span className="ml-auto text-[11px] text-zinc-400">
-            newest reading <RelativeTime ms={r.newest} />
+            newest reading <time dateTime={new Date(r.newest).toISOString()} title={absoluteTime(r.newest)}>{relativeTime(r.newest, now)}</time>
           </span>
         )}
       </div>

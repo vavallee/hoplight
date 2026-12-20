@@ -4,15 +4,13 @@
 import { useMemo } from 'react'
 import type { LinkSample, Marker } from '../../../api/types'
 import { Card } from '../../../components/Card'
-import { Field, Segmented, Select } from '../../../components/Field'
+import { Field, Select } from '../../../components/Field'
 import { marginDb } from '../../../lib/loraLimits'
 import type { Row } from '../repeater/historySeries'
 import { hourDayGrid, type HeatSample } from './heat'
 import { HourDayHeatmap } from './HourDayHeatmap'
 import { usePeerLabel } from './usePeerLabel'
 
-const D = 86_400_000
-export const HEAT_DAYS = [7, 14, 30] as const
 
 /** Margin samples of one neighbour in one direction (rx: the repeater hears it; tx: it hears the repeater). */
 function marginSamples(links: LinkSample[], peer: string, dir: 'rx_snr' | 'tx_snr'): HeatSample[] {
@@ -35,9 +33,8 @@ export function Heatmaps({
   peers,
   peer,
   onPeer,
-  days,
-  onDays,
-  now,
+  range,
+  widened,
   markers,
 }: {
   rows: Row[]
@@ -45,13 +42,13 @@ export function Heatmaps({
   peers: string[]
   peer: string | null
   onPeer: (p: string) => void
-  days: number
-  onDays: (d: number) => void
-  now: number
+  /** The span shown: the page's time range. */
+  range: { from: number; to: number }
+  /** The page range was shorter than hour-of-day maps need, so more days are shown. */
+  widened?: boolean
   markers: Marker[]
 }) {
   const label = usePeerLabel()
-  const range = useMemo(() => ({ from: now - days * D, to: now }), [now, days])
   const noise = useMemo(() => hourDayGrid(rows.flatMap((r) => (typeof r.noise === 'number' ? [{ ts: r.ts, v: r.noise }] : [])), range), [rows, range])
   const rx = useMemo(() => hourDayGrid(peer ? marginSamples(links, peer, 'rx_snr') : [], range), [links, peer, range])
   const tx = useMemo(() => hourDayGrid(peer ? marginSamples(links, peer, 'tx_snr') : [], range), [links, peer, range])
@@ -59,8 +56,7 @@ export function Heatmaps({
   return (
     <Card
       title="By hour of day"
-      subtitle="Each cell is the median of the readings in that hour. A column that is darker or weaker every day is the time of day, not the antenna"
-      actions={<Segmented label="Days shown" size="xs" value={days} onChange={onDays} options={HEAT_DAYS.map((d) => ({ value: d, label: `${d} d` }))} />}
+      subtitle={`Each cell is the median of the readings in that hour. A column that is darker or weaker every day is the time of day, not the antenna. Shows the page's time range${widened ? ', widened to three days because hour-of-day maps need several days' : ''}.`}
     >
       <div className="space-y-3">
         <HourDayHeatmap title="Noise floor at the repeater" hint="Background level by hour of day; the scale runs from the lowest to the highest value shown" grid={noise} kind="noise" unit="dBm" digits={0} markers={markers} />

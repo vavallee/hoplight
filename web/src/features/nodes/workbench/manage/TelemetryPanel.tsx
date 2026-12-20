@@ -1,7 +1,7 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Thermometer } from 'lucide-react'
 import { api } from '../../../../api/client'
 import { qk } from '../../../../api/queryKeys'
@@ -14,7 +14,7 @@ import { RelativeTime } from '../../../../components/RelativeTime'
 import { lppInUnits } from '../../../../lib/format'
 import { useUnits } from '../../../../lib/units'
 import { lppValueText } from '../../nodeUtils'
-import { requestKey } from '../useInFlight'
+import { RequestPhase, useRequest } from './useRequest'
 
 /** Latest telemetry: the one requested in this visit if it is newer, else the newest stored one. */
 export function TelemetryPanel({ contact }: { contact: Contact }) {
@@ -23,9 +23,7 @@ export function TelemetryPanel({ contact }: { contact: Contact }) {
   const [units] = useUnits()
   const live = useQuery<LPPValue[]>({ queryKey: qk.repeaterTelemetry(key), queryFn: skipToken, staleTime: Infinity })
   const stored = useQuery({ queryKey: qk.contactHistory(key, 'lpp'), queryFn: () => api.contactHistory<LPPValue[]>(key, 'lpp', '168h', 1) })
-  const req = useMutation({
-    mutationKey: requestKey(key, 'telemetry'),
-    mutationFn: () => api.repeaterTelemetry(key),
+  const req = useRequest(contact, 'telemetry', () => api.repeaterTelemetry(key), {
     onSuccess: (v) => {
       qc.setQueryData(qk.repeaterTelemetry(key), v)
       void qc.invalidateQueries({ queryKey: qk.contactHistory(key, 'lpp') })
@@ -47,6 +45,7 @@ export function TelemetryPanel({ contact }: { contact: Contact }) {
         </Gate>
       }
     >
+      <RequestPhase text={req.phase} />
       <ErrorBox error={req.error ?? stored.error} title="Telemetry request failed" />
       {values && values.length > 0 ? (
         <dl className="text-sm">

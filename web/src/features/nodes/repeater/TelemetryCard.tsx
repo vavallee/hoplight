@@ -1,7 +1,7 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Thermometer } from 'lucide-react'
 import { api } from '../../../api/client'
 import { qk } from '../../../api/queryKeys'
@@ -14,6 +14,7 @@ import { RelativeTime } from '../../../components/RelativeTime'
 import { Table, TBody, Td, Th, THead, Tr } from '../../../components/Table'
 import { lppInUnits } from '../../../lib/format'
 import { useUnits } from '../../../lib/units'
+import { RequestPhase, useRequest } from '../workbench/manage/useRequest'
 import { lppValueText } from '../nodeUtils'
 
 export function TelemetryCard({ contact }: { contact: Contact }) {
@@ -21,8 +22,7 @@ export function TelemetryCard({ contact }: { contact: Contact }) {
   const qc = useQueryClient()
   const [units] = useUnits()
   const cached = useQuery<LPPValue[]>({ queryKey: qk.repeaterTelemetry(key), queryFn: skipToken, staleTime: Infinity })
-  const req = useMutation({
-    mutationFn: () => api.repeaterTelemetry(key),
+  const req = useRequest(contact, 'telemetry', () => api.repeaterTelemetry(key), {
     onSuccess: (v) => qc.setQueryData(qk.repeaterTelemetry(key), v),
   })
   const values = cached.data
@@ -39,6 +39,9 @@ export function TelemetryCard({ contact }: { contact: Contact }) {
         </Gate>
       }
     >
+      <div className="px-4 pt-2">
+        <RequestPhase text={req.phase} />
+      </div>
       {req.error ? (
         <div className="p-4">
           <ErrorBox error={req.error} title="Telemetry request failed" />

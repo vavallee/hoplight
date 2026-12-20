@@ -8,7 +8,7 @@ const pill = 'inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[11p
 
 export function SnrPill({ snr, className }: { snr: number | null | undefined; className?: string }) {
   const level = snrLevel(snr)
-  if (level === 'unknown') return <span className="text-xs text-zinc-500">—</span>
+  if (level === 'unknown') return <span className="text-xs text-zinc-400">—</span>
   return (
     <span className={clsx(pill, LEVEL_PILL[level], className)} title={`SNR ${snr} dB (${level})`} data-level={level}>
       {(snr as number).toFixed(Number.isInteger(snr) ? 0 : 1)} dB
@@ -18,7 +18,7 @@ export function SnrPill({ snr, className }: { snr: number | null | undefined; cl
 
 export function RssiPill({ rssi, className }: { rssi: number | null | undefined; className?: string }) {
   const level = rssiLevel(rssi)
-  if (level === 'unknown') return <span className="text-xs text-zinc-500">—</span>
+  if (level === 'unknown') return <span className="text-xs text-zinc-400">—</span>
   return (
     <span className={clsx(pill, LEVEL_PILL[level], className)} title={`RSSI ${rssi} dBm (${level})`} data-level={level}>
       {rssi} dBm

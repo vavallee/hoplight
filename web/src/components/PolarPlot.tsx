@@ -53,7 +53,7 @@ export function PolarPlot({ points, units, ariaLabel, onSelect }: { points: Pola
   const max = niceRange(farthest.value)
   const radius = (km: number) => (distanceIn(km, units).value / max) * R
   return (
-    <svg viewBox={`0 0 ${S} ${S}`} className="mx-auto w-full max-w-md" role="img" aria-label={`${ariaLabel}, out to ${max} ${farthest.unit}`}>
+    <svg viewBox={`0 0 ${S} ${S}`} className="mx-auto w-full max-w-md" role={onSelect ? "group" : "img"} aria-label={`${ariaLabel}, out to ${max} ${farthest.unit}`}>
       {sectorRanges(points).map((km, i) => {
         if (km === 0) return null
         const [x1, y1] = polar(C, C, radius(km), i * SECTOR_DEG)
@@ -63,7 +63,7 @@ export function PolarPlot({ points, units, ariaLabel, onSelect }: { points: Pola
       {[1 / 3, 2 / 3, 1].map((f) => (
         <g key={f}>
           <circle cx={C} cy={C} r={R * f} fill="none" className="stroke-zinc-700" />
-          <text x={C + 4} y={C - R * f + 12} className="fill-zinc-500 text-[10px]">
+          <text x={C + 4} y={C - R * f + 12} className="fill-zinc-400 text-[10px]">
             {Number((max * f).toFixed(1))} {farthest.unit}
           </text>
         </g>

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Activity, Clock, Ellipsis, HeartPulse, Info, Route, Stethoscope, Waypoints } from 'lucide-react'
 import { Link } from 'react-router'
 import { api } from '../../../api/client'
@@ -12,7 +12,7 @@ import { missingPermissionText } from '../../../auth/permissions'
 import { Button, buttonSizes, buttonVariants } from '../../../components/Button'
 import { useToast } from '../../../components/Toast'
 import { AutoRefresh } from '../repeater/AutoRefresh'
-import { requestKey } from './useInFlight'
+import { RequestPhase, useRequest } from './manage/useRequest'
 
 const linkBtn = `inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${buttonVariants.secondary} ${buttonSizes.md}`
 
@@ -43,9 +43,7 @@ export function ActionBar({ contact, reach, loggedIn }: { contact: Contact; reac
     void qc.invalidateQueries({ queryKey: ['contacts', 'links', key] })
     void qc.invalidateQueries({ queryKey: qk.diagPolicy })
   }
-  const status = useMutation({
-    mutationKey: requestKey(key, 'status request'),
-    mutationFn: () => api.repeaterStatus(key),
+  const status = useRequest(contact, 'status request', () => api.repeaterStatus(key), {
     onSuccess: (s) => {
       qc.setQueryData(qk.repeaterStatus(key), s)
       void qc.invalidateQueries({ queryKey: qk.contactHistory(key, 'status') })
@@ -57,9 +55,8 @@ export function ActionBar({ contact, reach, loggedIn }: { contact: Contact; reac
     },
   })
   const path = tracePath(reach)
-  const trace = useMutation({
-    mutationKey: requestKey(key, 'trace'),
-    mutationFn: () => api.trace({ hops: path?.hops ?? [], hash_size: path?.hashSize ?? 1 }),
+  const trace = useRequest(contact, 'trace', () => api.trace({ hops: path?.hops ?? [], hash_size: path?.hashSize ?? 1 }), {
+    login: false,
     onSuccess: (r) => {
       if (r.ok) toast.success('Trace returned', `${r.snrs?.length ?? 0} hops measured in ${r.duration_ms} ms`)
       else toast.error('Trace did not return', r.error ?? 'No reply')
@@ -70,9 +67,7 @@ export function ActionBar({ contact, reach, loggedIn }: { contact: Contact; reac
       refresh()
     },
   })
-  const clock = useMutation({
-    mutationKey: requestKey(key, 'clock sync'),
-    mutationFn: () => api.repeaterCli(key, 'clock sync'),
+  const clock = useRequest(contact, 'clock sync', () => api.repeaterCli(key, 'clock sync'), {
     onSuccess: (r) => {
       toast.success('Clock sync sent', r.reply || undefined)
       void qc.invalidateQueries({ queryKey: qk.contactReachability(key) })
@@ -117,11 +112,11 @@ export function ActionBar({ contact, reach, loggedIn }: { contact: Contact; reac
           </Button>
         </span>
         <div className="hidden items-center gap-2 sm:flex">{secondary}</div>
-        <details className="group relative">
+        <details className="group relative max-sm:open:w-full">
           <summary className={`${linkBtn} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
             <Ellipsis className="h-4 w-4" aria-hidden="true" /> More
           </summary>
-          <div className="absolute left-0 z-20 mt-1 w-64 space-y-1 rounded-md border border-zinc-700 bg-zinc-900 p-2 shadow-lg sm:right-0 sm:left-auto">
+          <div className="mt-1 w-full space-y-1 rounded-md border border-zinc-700 bg-zinc-900 p-2 shadow-lg sm:absolute sm:right-0 sm:left-auto sm:z-20 sm:w-64">
             <div className="flex flex-col gap-2 sm:hidden">{secondary}</div>
             <Link to={`/diagnostics?hops=${key.slice(0, 8)}`} className="flex items-center gap-2 rounded px-2 py-1.5 text-sm text-zinc-200 hover:bg-zinc-800" title="A single trace from my radio to this repeater and back">
               <Waypoints className="h-3.5 w-3.5" aria-hidden="true" /> Trace tool
@@ -138,6 +133,7 @@ export function ActionBar({ contact, reach, loggedIn }: { contact: Contact; reac
           </div>
         </details>
       </div>
+      <RequestPhase text={status.phase || trace.phase || clock.phase} />
       {reasons.length > 0 && (
         <ul className="space-y-0.5 text-xs text-zinc-400" aria-label="Why some actions are unavailable">
           {reasons.map((r) => (

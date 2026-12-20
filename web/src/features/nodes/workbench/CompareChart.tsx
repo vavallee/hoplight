@@ -70,7 +70,7 @@ export function CompareChart({ title, hint, unit, digits, rows, winA, winB, diff
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h4 className="text-xs font-medium text-zinc-200">{title}</h4>
-          {hint && <p className="text-[11px] text-zinc-500">{hint}</p>}
+          {hint && <p className="text-[11px] text-zinc-400">{hint}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <VerdictBadge verdict={diff.verdict} up={words?.up} down={words?.down} />
@@ -79,7 +79,7 @@ export function CompareChart({ title, hint, unit, digits, rows, winA, winB, diff
             onClick={() => setTable((t) => !t)}
             aria-pressed={table}
             title={table ? 'Show the chart' : 'Show the values as a table'}
-            className={clsx('rounded p-1 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-emerald-500', table ? 'text-emerald-400' : 'text-zinc-500')}
+            className={clsx('rounded p-1 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-emerald-500', table ? 'text-emerald-400' : 'text-zinc-400')}
           >
             <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="sr-only">Table view of {title}</span>
@@ -98,7 +98,7 @@ export function CompareChart({ title, hint, unit, digits, rows, winA, winB, diff
         ))}
       </ul>
       {empty ? (
-        <p className="flex h-40 items-center justify-center text-xs text-zinc-500">No readings in either window</p>
+        <p className="flex h-40 items-center justify-center text-xs text-zinc-400">No readings in either window</p>
       ) : table ? (
         <div className="mt-2 max-h-40 overflow-auto rounded border border-zinc-800">
           <table className="w-full text-[11px]">

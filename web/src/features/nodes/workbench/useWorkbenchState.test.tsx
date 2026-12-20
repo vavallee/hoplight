@@ -9,10 +9,10 @@ import { applyWorkbenchPatch, parseWorkbenchState, useWorkbenchState } from './u
 
 describe('parseWorkbenchState', () => {
   it('defaults to the links view with no range or selection', () => {
-    expect(parseWorkbenchState(new URLSearchParams(''))).toEqual({ view: 'links', from: null, to: null, sel: null })
+    expect(parseWorkbenchState(new URLSearchParams(''))).toEqual({ view: 'links', range: '7d', from: null, to: null, sel: null, cursor: null })
   })
   it('reads every param', () => {
-    expect(parseWorkbenchState(new URLSearchParams('view=manage&from=1000&to=2000&sel=7a'))).toEqual({ view: 'manage', from: 1000, to: 2000, sel: '7a' })
+    expect(parseWorkbenchState(new URLSearchParams('view=manage&from=1000&to=2000&sel=7a'))).toEqual({ view: 'manage', range: '7d', from: 1000, to: 2000, sel: '7a', cursor: null })
   })
   it('falls back on invalid values', () => {
     expect(parseWorkbenchState(new URLSearchParams('view=nope&from=abc&to=-4')).view).toBe('links')
@@ -23,6 +23,20 @@ describe('parseWorkbenchState', () => {
   })
 })
 
+describe('range preset and playhead params', () => {
+  it('reads the preset and the playhead', () => {
+    expect(parseWorkbenchState(new URLSearchParams('range=24h&cursor=1700000000000'))).toMatchObject({ range: '24h', cursor: 1700000000000 })
+  })
+  it('an unknown preset falls back to 7 days', () => {
+    expect(parseWorkbenchState(new URLSearchParams('range=3y')).range).toBe('7d')
+  })
+  it('writes the preset and playhead, and omits the defaults', () => {
+    const p = applyWorkbenchPatch(new URLSearchParams(''), { range: '30d', cursor: 123 })
+    expect(p.toString()).toBe('range=30d&cursor=123')
+    expect(applyWorkbenchPatch(p, { range: '7d', cursor: null }).toString()).toBe('')
+  })
+})
+
 describe('applyWorkbenchPatch', () => {
   it('keeps other params and removes defaults', () => {
     const p = applyWorkbenchPatch(new URLSearchParams('foo=1&view=manage&sel=7a'), { view: 'links', sel: null })
@@ -30,7 +44,7 @@ describe('applyWorkbenchPatch', () => {
   })
   it('round-trips every param', () => {
     const p = applyWorkbenchPatch(new URLSearchParams(''), { view: 'experiment', from: 5, to: 9, sel: 'ab' })
-    expect(parseWorkbenchState(p)).toEqual({ view: 'experiment', from: 5, to: 9, sel: 'ab' })
+    expect(parseWorkbenchState(p)).toEqual({ view: 'experiment', range: '7d', from: 5, to: 9, sel: 'ab', cursor: null })
   })
 })
 

@@ -17,10 +17,8 @@ import { RouteHistoryBand } from './RouteHistoryBand'
 import { RouteStrip } from './RouteStrip'
 import { buildRouteModel } from './routeModel'
 import { useMediaQuery } from './useMediaQuery'
-import { useWorkbenchState } from './useWorkbenchState'
+import { useWorkbenchRange } from './page/useWorkbenchRange'
 
-const DAY = 86_400_000
-const DEFAULT_RANGE_MS = 7 * DAY
 
 /** Query state of one block: loading, failed, or loaded. */
 export interface BlockState {
@@ -43,6 +41,8 @@ export interface RemoteLaneViewProps {
   from: number
   to: number
   rangeLabel: string
+  /** A drag across a time chart sets the page's range. */
+  onBrush?: (from: number, to: number) => void
   vertical: boolean
   reduceMotion: boolean
   now: number
@@ -105,7 +105,7 @@ export function RemoteLaneView(p: RemoteLaneViewProps) {
 
           <Block id="remote-snr" title="SNR per hop" hint="Trace readings for every hop of the route, one panel per hop." state={p.q.segments}>
             {p.segments && p.segments.segments.length > 0 ? (
-              <HopSnrPanels segments={p.segments.segments} from={p.from} to={p.to} limitDb={p.limitDb} sf={p.sf} now={p.now} />
+              <HopSnrPanels segments={p.segments.segments} from={p.from} to={p.to} limitDb={p.limitDb} sf={p.sf} now={p.now} onBrush={p.onBrush} />
             ) : (
               <p className="text-sm text-zinc-300">There is no route to chart.</p>
             )}
@@ -120,26 +120,20 @@ export function RemoteLaneView(p: RemoteLaneViewProps) {
   )
 }
 
-const rangeText = (from: number | null, to: number | null): string => {
-  if (from === null && to === null) return 'last 7 days'
-  const d = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  return `${from === null ? 'earlier' : d(from)} to ${to === null ? 'now' : d(to)}`
-}
-
 /** The Remote lane for one repeater: loads the route, its history, the hop readings and who is reached through it. */
 export function RemoteLane({ contact }: { contact: Contact }) {
   const key = contact.public_key
-  const { state } = useWorkbenchState()
+  const pr = useWorkbenchRange()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(t)
   }, [])
-  // The default range asks the server for a duration, so every refresh moves with the clock.
-  const range = state.from === null && state.to === null ? { since: '168h' } : { ...(state.from !== null && { from: state.from }), ...(state.to !== null && { to: state.to }) }
+  // The page's one range. A live preset asks the server for a duration, so every refresh moves with the clock.
+  const range = pr.params
   const rkey = JSON.stringify(range)
-  const from = state.from ?? (state.to ?? now) - DEFAULT_RANGE_MS
-  const to = state.to ?? now
+  const from = pr.range.from
+  const to = pr.range.to
 
   const reach = useQuery({ queryKey: qk.contactReachability(key), queryFn: () => api.contactReachability(key), refetchInterval: 60_000 })
   const links = useQuery({ queryKey: qk.contactLinks(key, '168h'), queryFn: () => api.contactLinks(key, '168h'), refetchInterval: 60_000 })
@@ -168,7 +162,8 @@ export function RemoteLane({ contact }: { contact: Contact }) {
       q={{ segments: q(segments), history: q(history), reached: q(reached) }}
       from={from}
       to={to}
-      rangeLabel={rangeText(state.from, state.to)}
+      rangeLabel={pr.label}
+      onBrush={pr.brush}
       vertical={vertical}
       reduceMotion={reduceMotion}
       now={now}

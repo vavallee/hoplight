@@ -63,16 +63,16 @@ export function RunList({ contactKey }: { contactKey: string }) {
                     </Td>
                     <Td className="align-top text-xs whitespace-nowrap text-zinc-300">{absoluteTime(r.started_at)}</Td>
                     <Td className="align-top font-mono text-xs tabular-nums">
-                      {f.traces.length === 0 ? <span className="text-zinc-500">—</span> : f.traces.map((t) => <p key={t.test}>{f.traces.length > 1 ? `${t.test}: ` : ''}{t.ok} of {t.attempts}</p>)}
+                      {f.traces.length === 0 ? <span className="text-zinc-400">—</span> : f.traces.map((t) => <p key={t.test}>{f.traces.length > 1 ? `${t.test}: ` : ''}{t.ok} of {t.attempts}</p>)}
                     </Td>
                     <Td className="align-top font-mono text-xs tabular-nums">
-                      {f.traces.every((t) => t.medianSnr.length === 0) ? <span className="text-zinc-500">—</span> : f.traces.map((t) => <p key={t.test}>{f.traces.length > 1 ? `${t.test}: ` : ''}{t.medianSnr.map((v) => v.toFixed(1)).join(', ')} dB</p>)}
+                      {f.traces.every((t) => t.medianSnr.length === 0) ? <span className="text-zinc-400">—</span> : f.traces.map((t) => <p key={t.test}>{f.traces.length > 1 ? `${t.test}: ` : ''}{t.medianSnr.map((v) => v.toFixed(1)).join(', ')} dB</p>)}
                     </Td>
                     <Td className="align-top font-mono text-xs tabular-nums">
-                      {f.noise.before === null && f.noise.after === null ? <span className="text-zinc-500">—</span> : `${f.noise.before ?? '?'} to ${f.noise.after ?? '?'} dBm`}
+                      {f.noise.before === null && f.noise.after === null ? <span className="text-zinc-400">—</span> : `${f.noise.before ?? '?'} to ${f.noise.after ?? '?'} dBm`}
                     </Td>
                     <Td className="align-top text-xs text-zinc-300">
-                      {r.result?.neighbors_change ? `${f.gained.length} appeared, ${f.lost.length} gone, ${f.snrChanged} SNR changed` : <span className="text-zinc-500">—</span>}
+                      {r.result?.neighbors_change ? `${f.gained.length} appeared, ${f.lost.length} gone, ${f.snrChanged} SNR changed` : <span className="text-zinc-400">—</span>}
                     </Td>
                     <Td className="align-top">
                       <Link to={`/diagnostics/runs/${r.id}`} className="text-xs text-emerald-400 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-emerald-500">
