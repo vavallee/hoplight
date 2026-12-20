@@ -109,6 +109,15 @@ describe('event marker calls', () => {
     await api.contactMarkers(key)
     expect(f.mock.calls[1][0]).toBe(`/api/v1/contacts/${key}/markers`)
   })
+  it('reads route history, route segments and reached-through with a time range', async () => {
+    const f = mockFetch(200, {})
+    await api.contactRouteHistory(key, { from: 1_800_000_000_000, to: 1_800_000_600_000 })
+    expect(f.mock.calls[0][0]).toBe(`/api/v1/contacts/${key}/route-history?from=1800000000000&to=1800000600000`)
+    await api.contactRouteSegments(key, { since: '168h' })
+    expect(f.mock.calls[1][0]).toBe(`/api/v1/contacts/${key}/route-segments?since=168h`)
+    await api.contactReachedThrough(key, {})
+    expect(f.mock.calls[2][0]).toBe(`/api/v1/contacts/${key}/reached-through`)
+  })
   it('creates, patches and deletes', async () => {
     const f = mockFetch(200, {})
     await api.createMarker(key, { kind: 'antenna', label: 'Moved', readings: { snr_db: 4 } })

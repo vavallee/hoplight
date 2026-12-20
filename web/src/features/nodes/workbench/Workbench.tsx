@@ -13,6 +13,7 @@ import { RepeaterPerformance } from '../repeater/RepeaterPerformance'
 import { StatusCard } from '../repeater/StatusCard'
 import { TelemetryCard } from '../repeater/TelemetryCard'
 import { ConnectionHeader } from './ConnectionHeader'
+import { RemoteLane } from './RemoteLane'
 import { useWorkbenchState, type WorkbenchView } from './useWorkbenchState'
 
 const VIEW_TABS: TabDef<WorkbenchView>[] = [
@@ -40,6 +41,7 @@ export function Workbench({ contact }: { contact: Contact }) {
           <>
             <RepeaterPerformance contact={contact} />
             <NeighboursCard contact={contact} />
+            <RemoteLane contact={contact} />
           </>
         )}
         {view === 'experiment' && (

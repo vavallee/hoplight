@@ -26,6 +26,9 @@ export const qk = {
   storedNeighbours: (key: string) => ['contacts', 'neighbours', key] as const,
   contactReachability: (key: string) => ['contacts', 'reachability', key] as const,
   contactLinks: (key: string, since: string) => ['contacts', 'links', key, since] as const,
+  contactRouteHistory: (key: string, range: string) => ['contacts', 'route-history', key, range] as const,
+  contactRouteSegments: (key: string, range: string) => ['contacts', 'route-segments', key, range] as const,
+  contactReachedThrough: (key: string, range: string) => ['contacts', 'reached-through', key, range] as const,
   contactMarkers: (key: string) => ['contacts', 'markers', key] as const,
   contactExport: (key: string) => ['contacts', 'export', key] as const,
 

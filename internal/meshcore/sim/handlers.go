@@ -208,7 +208,7 @@ func (r *Radio) handle(c *conn, f []byte) {
 			c.send(errFrame(protocol.ErrNotFound))
 			return
 		}
-		raw := r.advertPacket(nd.id, nd.typ, nd.name, nd.lat, nd.lon, nd.shareLoc, nd.advertAt, nil)
+		raw := r.advertPacket(nd.id, nd.typ, nd.name, nd.lat, nd.lon, nd.shareLoc, uint32(int64(nd.advertAt)+nd.skew), nil) //nolint:gosec
 		c.send(append([]byte{protocol.RespExportContact}, raw...))
 		return
 	case protocol.CmdImportContact:

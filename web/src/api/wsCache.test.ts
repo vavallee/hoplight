@@ -185,6 +185,19 @@ describe('applyEvent', () => {
       expect(staleAfter(qk.contactReachability(OTHER), 'trace.result', { path: ['aa'] })).toBe(false)
     })
 
+    it('a stored trace or a neighbour snapshot refreshes the route segments of that node', () => {
+      expect(staleAfter(qk.contactRouteSegments(KEY, '168h'), 'trace.result', { id: 5 })).toBe(true)
+      expect(staleAfter(qk.contactRouteSegments(KEY, '168h'), 'neighbours.result', { public_key: KEY, neighbours: [] })).toBe(true)
+      expect(staleAfter(qk.contactRouteSegments(OTHER, '168h'), 'neighbours.result', { public_key: KEY, neighbours: [] })).toBe(false)
+    })
+
+    it('a new route, a heard path or a node request refreshes route history and reached-through', () => {
+      for (const [type, data] of [['path.discovered', { public_key: KEY, ok: true }], ['node.request', { public_key: KEY, kind: 'path', answered: true, at: 1 }]] as const) {
+        expect(staleAfter(qk.contactRouteHistory(KEY, '168h'), type, data)).toBe(true)
+        expect(staleAfter(qk.contactRouteHistory(OTHER, '168h'), type, data)).toBe(false)
+      }
+    })
+
     it('a request refreshes the transmit state', () => {
       expect(staleAfter(qk.radioTx, 'node.request', { public_key: KEY, kind: 'cli', answered: true, at: 1 })).toBe(true)
     })

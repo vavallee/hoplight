@@ -423,6 +423,46 @@ paths:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
         "404": {$ref: "#/components/responses/Error"}
         default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/route-history:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+      - {name: from, in: query, required: false, description: "Start of the range, RFC 3339 or Unix ms; default the first record", schema: {type: string}}
+      - {name: to, in: query, required: false, description: "End of the range, RFC 3339 or Unix ms; default now", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "The stored route HopLight uses to reach the node over time: each stretch with its relays (names where the hashes resolve), hash size, first_seen, last_seen, until (when the next route replaced it), heard_hops and heard_count (hop count of packets heard while it was stored), and changes (route changes inside the range). Times are Unix ms. Routes older than migration 0007 are not recorded."
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/route-segments:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+      - {name: from, in: query, required: false, description: "Start of the range, RFC 3339 or Unix ms", schema: {type: string}}
+      - {name: to, in: query, required: false, description: "End of the range, RFC 3339 or Unix ms", schema: {type: string}}
+      - {name: since, in: query, required: false, description: "Duration or Unix ms, used when from is absent; default 168h", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Every hop of the route from this radio to the node (nodes: companion, relays, repeater; segments with from and to resolved to nodes) with the readings of traces that covered it: fwd_snr (towards the node), rev_snr, ts, sf. route is direct, remote or unknown; source says whether the relays come from the stored out path, the newest trace through relays, or nothing. A relay whose hash fits several nodes is marked ambiguous with its candidates."
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/reached-through:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+      - {name: from, in: query, required: false, description: "Start of the range, RFC 3339 or Unix ms", schema: {type: string}}
+      - {name: to, in: query, required: false, description: "End of the range, RFC 3339 or Unix ms", schema: {type: string}}
+      - {name: since, in: query, required: false, description: "Duration or Unix ms, used when from is absent; default 168h", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Nodes whose stored route, or whose adverts heard in the range, pass through this repeater: per node key, name, last_seen, count and via (evidence out_path or advert, position of this repeater among the relays, of, count, last_seen, ambiguous when the hop hash also fits another repeater)."
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        default: {$ref: "#/components/responses/Error"}
   /contacts/{key}/reset-path:
     parameters:
       - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}

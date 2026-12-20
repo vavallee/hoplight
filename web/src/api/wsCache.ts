@@ -199,6 +199,7 @@ export function applyEvent(qc: QueryClient, e: WsEvent): boolean {
         void qc.invalidateQueries({ queryKey: qk.traces })
         // A trace adds link samples, and an answered one counts as a reply.
         void qc.invalidateQueries({ queryKey: ['contacts', 'links'] })
+        void qc.invalidateQueries({ queryKey: ['contacts', 'route-segments'] })
         void qc.invalidateQueries({ queryKey: ['contacts', 'reachability'] })
       }
       return true
@@ -207,6 +208,7 @@ export function applyEvent(qc: QueryClient, e: WsEvent): boolean {
       const r = e.data as PathResult
       qc.setQueryData<PathResult>(qk.pathResult(r.public_key), r)
       void qc.invalidateQueries({ queryKey: qk.contact(r.public_key) })
+      void qc.invalidateQueries({ queryKey: ['contacts', 'route-history', r.public_key] })
       return true
     }
     case 'status.result': {
@@ -229,6 +231,7 @@ export function applyEvent(qc: QueryClient, e: WsEvent): boolean {
       void qc.invalidateQueries({ queryKey: qk.storedNeighbours(d.public_key) })
       void qc.invalidateQueries({ queryKey: qk.contactReachability(d.public_key) })
       void qc.invalidateQueries({ queryKey: ['contacts', 'links', d.public_key] })
+      void qc.invalidateQueries({ queryKey: ['contacts', 'route-segments', d.public_key] })
       return true
     }
     case 'node.request': {
@@ -237,6 +240,8 @@ export function applyEvent(qc: QueryClient, e: WsEvent): boolean {
       if (!d?.public_key) return false
       void qc.invalidateQueries({ queryKey: qk.contactReachability(d.public_key) })
       void qc.invalidateQueries({ queryKey: qk.radioTx })
+      // A path request can change the stored route and who is reached through whom.
+      void qc.invalidateQueries({ queryKey: ['contacts', 'route-history', d.public_key] })
       return true
     }
     case 'marker.created':

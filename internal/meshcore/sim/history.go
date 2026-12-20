@@ -22,6 +22,7 @@ type History struct {
 	Adverts    []AdvertPoint
 	Radio      []RadioPoint
 	Contacts   []ContactSignal
+	Paths      []PathPoint
 }
 
 // StatusPoint is a repeater status reply.
@@ -80,6 +81,18 @@ type RadioPoint struct {
 	SNR                 float64
 	TxAirSecs, RxAirSec int64
 	BatteryMV           int
+}
+
+// PathPoint is a stretch of time during which the companion's stored route to
+// a node stayed the same. Path holds the 1-byte hop hashes, first relay out of
+// the companion first. Heard counts adverts heard from the node in the stretch,
+// HeardHops is the hop count they arrived with.
+type PathPoint struct {
+	Key       [32]byte
+	From, To  time.Time
+	Path      []byte
+	Heard     int
+	HeardHops int
 }
 
 // ContactSignal is what the last advert from a stored contact said.
@@ -227,7 +240,7 @@ func (r *Radio) History(now time.Time, span time.Duration) *History {
 			}
 			snr := quarter(r.rxAt(n, at) + 0.5*hnorm(seed, uint64(n.idx), uint64(at.Unix()), 37)) //nolint:gosec
 			rssi := int(math.Round(r.noiseAt(r.w.nodes[0], at) + snr))
-			ap := AdvertPoint{Key: n.id.pub, At: at, AdvertTS: at.Unix(), Path: r.w.pathHashes(reversed(n.path)), SNR: snr, RSSI: rssi,
+			ap := AdvertPoint{Key: n.id.pub, At: at, AdvertTS: at.Unix() + n.skew, Path: r.w.pathHashes(reversed(n.path)), SNR: snr, RSSI: rssi,
 				Name: n.name, Type: n.typ, Lat: n.lat, Lon: n.lon, HasLoc: n.shareLoc, PathHops: n.hops}
 			h.Adverts = append(h.Adverts, ap)
 			last = &ap
@@ -237,5 +250,31 @@ func (r *Radio) History(now time.Time, span time.Duration) *History {
 				LastSeen: last.At.Unix(), Lat: n.lat, Lon: n.lon, HasLoc: n.shareLoc, SNR: last.SNR, RSSI: last.RSSI, Hops: n.hops})
 		}
 	}
+	r.routeHistory(h, now, span)
 	return h
+}
+
+// routeHistory adds the one route change in the window: the remote repeater
+// was reached through Low Pass RPT and Dune Top RPT until a few days ago, and
+// since through Low Pass RPT and Tall Pine RPT, the route the radio stores.
+// The earlier route is a stale one, so it does not have to be a chain the
+// simulated radio links could carry.
+func (r *Radio) routeHistory(h *History, now time.Time, span time.Duration) {
+	sc := r.w.scen
+	rm := r.w.nodes[sc.idx.remote]
+	cur := r.w.pathHashes(rm.path)
+	old := r.w.pathHashes([]int{sc.idx.relays[0], sc.idx.rn[0]})
+	changeAt := now.Add(-min(5*24*time.Hour, span/2)).Truncate(time.Hour).Add(9 * time.Hour)
+	heard := func(from, to time.Time) (n int) {
+		for _, a := range h.Adverts {
+			if a.Key == rm.id.pub && !a.At.Before(from) && a.At.Before(to) {
+				n++
+			}
+		}
+		return n
+	}
+	start := now.Add(-span)
+	h.Paths = append(h.Paths,
+		PathPoint{Key: rm.id.pub, From: start, To: changeAt, Path: old, Heard: heard(start, changeAt), HeardHops: len(old)},
+		PathPoint{Key: rm.id.pub, From: changeAt, To: now, Path: cur, Heard: heard(changeAt, now.Add(time.Second)), HeardHops: len(cur)})
 }

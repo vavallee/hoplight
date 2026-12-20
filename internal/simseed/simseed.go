@@ -76,6 +76,13 @@ func Seed(ctx context.Context, st *store.Store, r *sim.Radio, span time.Duration
 		nf, rssi, snr, tx, rx, batt := p.NoiseFloor, p.RSSI, p.SNR, p.TxAirSecs, p.RxAirSec, p.BatteryMV
 		b.Radio = append(b.Radio, store.RadioSample{TS: p.At.UnixMilli(), NoiseFloor: &nf, LastRSSI: &rssi, LastSNR: &snr, TxAirSecs: &tx, RxAirSecs: &rx, BatteryMV: &batt})
 	}
+	current := map[string]store.HistoryPath{}
+	for _, p := range h.Paths {
+		hops := p.HeardHops
+		hp := store.HistoryPath{Key: key(p.Key), PathLen: len(p.Path), Path: hex.EncodeToString(p.Path), FirstSeen: p.From.UnixMilli(), LastSeen: p.To.UnixMilli(), HeardHops: &hops, HeardCount: p.Heard}
+		b.Paths = append(b.Paths, hp)
+		current[hp.Key] = hp // the periods are oldest first
+	}
 	for _, c := range h.Contacts {
 		hc := store.HistoryContact{Key: key(c.Key), Name: c.Name, Type: int(c.Type), LastAdvert: c.LastAdvert, LastSeen: c.LastSeen, Hops: c.Hops}
 		// As when an advert is heard, a relayed advert's reading belongs to
@@ -87,6 +94,9 @@ func Seed(ctx context.Context, st *store.Store, r *sim.Radio, span time.Duration
 		if c.HasLoc {
 			lat, lon := c.Lat, c.Lon
 			hc.Lat, hc.Lon = &lat, &lon
+		}
+		if p, ok := current[hc.Key]; ok {
+			hc.OutPathLen, hc.OutPath = p.PathLen, p.Path
 		}
 		b.Contacts = append(b.Contacts, hc)
 	}

@@ -115,6 +115,19 @@ describe('route', () => {
     expect(alert).toHaveTextContent(/stored route has 2 relays but the last packet from this node arrived with 3 hops/)
     expect(within(alert).getByRole('link').getAttribute('href')).toBe(`/nodes/${R}/path`)
   })
+  it('remote with per-segment readings: the earlier hops show numbers too', () => {
+    const node = (role: 'companion' | 'relay' | 'repeater') => ({ role, ambiguous: false })
+    const sample = (fwd: number, rev: number) => ({ ts: NOW - 5 * MIN, trace_id: 1, fwd_snr: fwd, rev_snr: rev, source: 'trace' as const, sf: 8 })
+    const seg = (index: number, fwd: number, rev: number) => ({ index, from: node('relay'), to: node('relay'), samples: [sample(fwd, rev)] })
+    const { container } = view({
+      reach: reach({ route: 'remote', hops: 2, path: [hop(R1, 'Lighthouse RPT'), hop(R2, 'Ridge RPT')], out_path_len: 2, last_hops: 2 }),
+      links: [],
+      segments: { public_key: R, route: 'remote', source: 'out_path', nodes: [node('companion'), node('relay'), node('relay'), node('repeater')], segments: [seg(0, 4.75, 5.25), seg(1, 3, 2.5), seg(2, 1.25, 0.75)] },
+    })
+    expect(screen.queryByText(/unknown: no reading for this hop/)).not.toBeInTheDocument()
+    expect(container.querySelector('[data-segment="0"]')?.textContent).toMatch(/→ \+4\.8 dB\s+margin \+14\.8/)
+    expect(container.querySelector('[data-segment="1"]')?.textContent).toMatch(/← \+2\.5 dB/)
+  })
   it('unknown route: badge ROUTE UNKNOWN and no number anywhere on the strip', () => {
     const { container } = view({ reach: reach({ route: 'unknown', hops: null, out_path_len: -1, last_hops: null }) })
     expect(screen.getByText('ROUTE UNKNOWN')).toBeInTheDocument()
