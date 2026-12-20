@@ -7,9 +7,8 @@ import { Tabs, type TabDef } from '../../../components/Tabs'
 import { AclCard, OwnerCard } from '../repeater/AclOwnerCards'
 import { CliCard } from '../repeater/CliCard'
 import { LoginCard } from '../repeater/LoginCard'
-import { NeighboursCard } from '../repeater/NeighboursCard'
-import { RepeaterPerformance } from '../repeater/RepeaterPerformance'
 import { ConnectionHeader } from './ConnectionHeader'
+import { DirectView } from './direct/DirectView'
 import { ExperimentView } from './ExperimentView'
 import { useWorkbenchState, type WorkbenchView } from './useWorkbenchState'
 
@@ -34,12 +33,7 @@ export function Workbench({ contact }: { contact: Contact }) {
       <ConnectionHeader contact={contact} loggedIn={login?.ok === true} />
       <Tabs tabs={VIEW_TABS} value={view} onChange={(v) => set({ view: v })} label="Workbench views" idPrefix="wb" />
       <div role="tabpanel" id={`wb-panel-${view}`} aria-labelledby={`wb-${view}`} className="space-y-4">
-        {view === 'links' && (
-          <>
-            <RepeaterPerformance contact={contact} />
-            <NeighboursCard contact={contact} />
-          </>
-        )}
+        {view === 'links' && <DirectView contact={contact} />}
         {view === 'experiment' && <ExperimentView contact={contact} />}
         {view === 'manage' && (
           <div className="grid gap-4 xl:grid-cols-2">

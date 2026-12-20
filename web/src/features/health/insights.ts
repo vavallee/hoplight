@@ -1,7 +1,7 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { HeardNode, Packet, PathHop } from '../../api/types'
+import type { Packet, PathHop } from '../../api/types'
 
 export interface EchoRow {
   path: string
@@ -30,7 +30,7 @@ export function echoRows(copies: Packet[]): { rows: EchoRow[]; span: number } {
 export const SECTOR_DEG = 30
 
 /** The farthest node heard in each 30° sector, in km; 0 where none was. */
-export function sectorRanges(nodes: HeardNode[]): number[] {
+export function sectorRanges(nodes: { km: number; bearing: number }[]): number[] {
   const out = new Array<number>(360 / SECTOR_DEG).fill(0)
   for (const n of nodes) {
     const i = Math.floor((((n.bearing % 360) + 360) % 360) / SECTOR_DEG)

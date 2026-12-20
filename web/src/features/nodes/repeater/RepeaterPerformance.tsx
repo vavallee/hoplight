@@ -19,7 +19,6 @@ import { lppRows, statusRows, type Row } from './historySeries'
 import { useMarkers } from '../workbench/markerHooks'
 import { markersIn } from '../workbench/markers'
 import { MarkerLegend } from '../workbench/MarkerLines'
-import { NeighbourLinks } from './perf/NeighbourLinks'
 import { fmtValue, PerfChart, SERIES_COLORS, type PerfChartDef } from './perf/PerfChart'
 import { autoBucket, between, bucketRows, linkRows, medianOf, peersHeard, reboots, topPeers, traceReplyRate, type Agg } from './perf/series'
 
@@ -372,8 +371,7 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
               ))}
             </div>
             {markersIn(markers ?? [], domain).length > 0 && <MarkerLegend markers={markers ?? []} domain={domain} />}
-            <Section title="Links and reach" blurb="Which neighbours the repeater reaches and how strongly, in both directions. The five neighbours with the most measurements are shown; run link tests to add more.">
-              <NeighbourLinks links={allLinks} span={domain} prev={prev} prevLabel={prevLabel} />
+            <Section title="Links and reach" blurb="Charts of the five neighbours with the most measurements, in both directions. Every neighbour, with its margin, is in Direct links above; run link tests to add more.">
               {linkCharts.map((d) => (
                 <PerfChart key={d.id} def={d} rows={lRows} {...chartProps} />
               ))}
