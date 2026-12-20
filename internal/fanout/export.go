@@ -360,6 +360,9 @@ func (s *postgres) writePoints(ctx context.Context, pts []tsdb.Point) error {
 				tags[k] = v
 			}
 		}
+		for k, v := range p.Strings { // the value column is numeric: text rides in tags
+			tags[k] = v
+		}
 		for f, v := range p.Fields {
 			if v != v || v > 1e308 || v < -1e308 { // NaN and infinities
 				continue

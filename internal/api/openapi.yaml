@@ -138,7 +138,7 @@ paths:
   /radio:
     get:
       tags: [radio]
-      summary: "Connection state, device/self info and last stats sample"
+      summary: "Connection state, device/self info, last stats sample, and the demodulator SNR limit (decode_limit_db for the current spreading factor, null when not connected; decode_limits for SF5-SF12)"
       x-permission: "read"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
@@ -359,6 +359,50 @@ paths:
       x-permission: "read"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/markers:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Event markers on a node's timeline, oldest first (from and to are RFC 3339, inclusive, both optional; at most 1000)"
+      x-permission: "read"
+      parameters:
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Marker"}}}}}
+        default: {$ref: "#/components/responses/Error"}
+    post:
+      tags: [contacts]
+      summary: "Mark an event (antenna moved, power changed) on a node's timeline; 201 with the marker"
+      x-permission: "network:diagnose"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/MarkerCreate"}}}
+      responses:
+        "2XX": {description: Created, content: {application/json: {schema: {$ref: "#/components/schemas/Marker"}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/markers/{id}:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    patch:
+      tags: [contacts]
+      summary: "Change a marker's time, kind, label or note"
+      x-permission: "network:diagnose"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/MarkerPatch"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {$ref: "#/components/schemas/Marker"}}}}
+        default: {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [contacts]
+      summary: "Delete a marker"
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Deleted}
         default: {$ref: "#/components/responses/Error"}
   /contacts/{key}/reset-path:
     parameters:
@@ -823,6 +867,36 @@ components:
             type: object
             properties: {error: {type: string}, code: {type: string}}
   schemas:
+    Marker:
+      type: object
+      properties:
+        id: {type: integer}
+        public_key: {type: string}
+        at: {type: string, format: date-time, description: "When the event happened"}
+        kind: {type: string, enum: [antenna, power, firmware, config, note]}
+        label: {type: string, maxLength: 80}
+        note: {type: string, maxLength: 1000}
+        readings: {type: object, description: "Optional snapshot of readings when the marker was made (at most 2048 bytes of JSON)"}
+        created_by: {type: integer, nullable: true}
+        created_at: {type: string, format: date-time}
+    MarkerCreate:
+      type: object
+      additionalProperties: false
+      required: [kind, label]
+      properties:
+        at: {type: string, format: date-time, description: "Default: now"}
+        kind: {type: string, enum: [antenna, power, firmware, config, note]}
+        label: {type: string, maxLength: 80}
+        note: {type: string, maxLength: 1000}
+        readings: {type: object}
+    MarkerPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        at: {type: string, format: date-time}
+        kind: {type: string, enum: [antenna, power, firmware, config, note]}
+        label: {type: string, maxLength: 80}
+        note: {type: string, maxLength: 1000}
     LoginRequest:
       type: object
       additionalProperties: false

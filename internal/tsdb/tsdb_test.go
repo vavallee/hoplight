@@ -160,3 +160,47 @@ func TestOnlyFinalOutgoingDMsCount(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkerPoint(t *testing.T) {
+	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	m := store.Marker{ID: 3, PublicKey: "c0ffee01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", At: at, Kind: "antenna", Label: `Moved "east"`}
+	for _, typ := range []string{events.MarkerCreated, events.MarkerUpdated} {
+		pts := FromEvent(context.Background(), events.Event{Type: typ, TS: at.Add(time.Hour), Data: m}, noName)
+		if len(pts) != 1 || pts[0].Measurement != MMarker || !pts[0].Time.Equal(at) {
+			t.Fatalf("%s: %+v", typ, pts)
+		}
+		p := pts[0]
+		if p.Tags["node"] != "c0ffee01aaaa" || p.Tags["kind"] != "antenna" || len(p.Tags) != 2 || p.Strings["label"] != `Moved "east"` {
+			t.Fatalf("%s: %+v", typ, p)
+		}
+	}
+	if pts := FromEvent(context.Background(), events.Event{Type: events.MarkerDeleted, Data: m}, noName); pts != nil {
+		t.Errorf("a deleted marker exports nothing: %+v", pts)
+	}
+	if pts := FromEvent(context.Background(), events.Event{Type: events.MarkerCreated, Data: "x"}, noName); pts != nil {
+		t.Errorf("wrong payload: %+v", pts)
+	}
+	found := false
+	for _, n := range Measurements {
+		found = found || n == MMarker
+	}
+	if !found || MMarker != "marker" {
+		t.Errorf("measurement %q not listed in Measurements", MMarker)
+	}
+}
+
+func TestLineProtocolStringField(t *testing.T) {
+	p := Point{Measurement: "marker", Tags: map[string]string{"node": "c0ffee01aaaa", "kind": "antenna"},
+		Fields:  map[string]float64{"marker": 1},
+		Strings: map[string]string{"label": "Moved \"east\" \\ now\nline 2"},
+		Time:    time.UnixMilli(1765360000123)}
+	got := string(AppendLine(nil, "hoplight_", p))
+	want := "hoplight_marker,kind=antenna,node=c0ffee01aaaa marker=1,label=\"Moved \\\"east\\\" \\\\ now line 2\" 1765360000123\n"
+	if got != want {
+		t.Fatalf("got  %q\nwant %q", got, want)
+	}
+	only := Point{Measurement: "m", Strings: map[string]string{"label": "x"}, Time: time.UnixMilli(1)}
+	if got := string(AppendLine(nil, "", only)); got != "m label=\"x\" 1\n" {
+		t.Errorf("string-only point: %q", got)
+	}
+}

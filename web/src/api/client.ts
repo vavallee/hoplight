@@ -36,6 +36,9 @@ import type {
   Message,
   MessageFilter,
   LinkSample,
+  Marker,
+  MarkerCreate,
+  MarkerPatch,
   Neighbor,
   NodeActivity,
   NodeClock,
@@ -238,6 +241,12 @@ export const api = {
     request<TelemetryPoint<T>[]>(`${V1}/contacts/${enc(key)}/history`, { query: { kind, since, limit } }),
   storedNeighbours: (key: string) => request<Neighbor[]>(`${V1}/contacts/${enc(key)}/neighbours`),
   contactLinks: (key: string, since = '168h') => request<LinkSample[]>(`${V1}/contacts/${enc(key)}/links`, { query: { since } }),
+  contactMarkers: (key: string, range: { from?: string; to?: string } = {}) =>
+    request<Marker[]>(`${V1}/contacts/${enc(key)}/markers`, { query: range }),
+  createMarker: (key: string, m: MarkerCreate) => request<Marker>(`${V1}/contacts/${enc(key)}/markers`, { method: 'POST', body: m }),
+  patchMarker: (key: string, id: number, patch: MarkerPatch) =>
+    request<Marker>(`${V1}/contacts/${enc(key)}/markers/${id}`, { method: 'PATCH', body: patch }),
+  deleteMarker: (key: string, id: number) => request<void>(`${V1}/contacts/${enc(key)}/markers/${id}`, { method: 'DELETE' }),
   resetPath: (key: string) => request<void>(`${V1}/contacts/${enc(key)}/reset-path`, { method: 'POST' }),
   setPath: (key: string, hops: string[]) => request<void>(`${V1}/contacts/${enc(key)}/path`, { method: 'PUT', body: { hops } }),
   discoverPath: (key: string) => request<PathResult>(`${V1}/contacts/${enc(key)}/discover-path`, { method: 'POST' }),

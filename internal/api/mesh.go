@@ -18,6 +18,7 @@ import (
 	"github.com/vavallee/hoplight/internal/auth"
 	"github.com/vavallee/hoplight/internal/diag"
 	"github.com/vavallee/hoplight/internal/hops"
+	"github.com/vavallee/hoplight/internal/lora"
 	"github.com/vavallee/hoplight/internal/meshcore/client"
 	"github.com/vavallee/hoplight/internal/meshcore/packet"
 	"github.com/vavallee/hoplight/internal/meshcore/protocol"
@@ -116,6 +117,7 @@ func (s *Server) mountMesh(r chi.Router) {
 		r.Delete("/saved-password", auth.Require(radm, s.forgetPassword))
 		r.Post("/acl", auth.Require(radm, s.contactACL))
 		r.Post("/cli", auth.Require(radm, s.contactCLI))
+		s.mountMarkers(r)
 	})
 
 	r.Get("/channels", auth.Require(read, s.listChannels))
@@ -210,7 +212,17 @@ func sinceParam(r *http.Request, def time.Duration) int64 {
 // --- radio ------------------------------------------------------------------
 
 func (s *Server) getRadio(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"state": s.radio.State(), "stats": s.radio.LastStats()})
+	st := s.radio.State()
+	// decode_limit_db is the demodulator SNR limit at the radio's spreading
+	// factor, null while the radio is not connected; decode_limits is the
+	// whole table.
+	var limit *float64
+	if st.Self != nil {
+		if db, ok := lora.DecodeLimitDB(st.Self.SF); ok {
+			limit = &db
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"state": st, "stats": s.radio.LastStats(), "decode_limit_db": limit, "decode_limits": lora.Limits()})
 }
 
 func (s *Server) patchRadioConfig(w http.ResponseWriter, r *http.Request) {
