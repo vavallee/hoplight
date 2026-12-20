@@ -22,7 +22,7 @@ import { FavoriteToggle } from './FavoriteToggle'
 import { MessagesTab } from './MessagesTab'
 import { OverviewTab } from './OverviewTab'
 import { PathTab } from './PathTab'
-import { RepeaterTab } from './RepeaterTab'
+import { Workbench } from './workbench/Workbench'
 
 type TabId = 'overview' | 'messages' | 'path' | 'adverts' | 'admin'
 
@@ -57,7 +57,7 @@ export default function NodeDetailPage() {
   // Repeaters and room servers open on their controls for anyone who may use
   // them; everyone else, and every other node type, opens on the overview.
   const manageFirst = relay && can('repeater:admin')
-  const manage: TabDef<TabId> = { id: 'admin', label: contact.type === 3 ? 'Manage room' : 'Manage repeater', hidden: !relay }
+  const manage: TabDef<TabId> = { id: 'admin', label: 'Workbench', hidden: !relay }
   const tabs: TabDef<TabId>[] = [
     ...(manageFirst ? [manage] : []),
     { id: 'overview', label: 'Overview' },
@@ -109,7 +109,7 @@ export default function NodeDetailPage() {
         {tab === 'messages' && <MessagesTab contact={contact} />}
         {tab === 'path' && <PathTab contact={contact} />}
         {tab === 'adverts' && <AdvertsTab contact={contact} />}
-        {tab === 'admin' && relay && <RepeaterTab contact={contact} />}
+        {tab === 'admin' && relay && <Workbench contact={contact} />}
       </div>
     </div>
   )

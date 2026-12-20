@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Suspense, type ComponentType } from 'react'
@@ -32,9 +32,14 @@ function fixture(url: string): unknown {
   if (p === '/radio/export' || p.endsWith('/export')) return { hex: 'aa', uri: 'meshcore://aa' }
   if (p === '/contacts') return [contact]
   if (p === `/contacts/${KEY}`) return contact
+  if (p === `/contacts/${KEY}/reachability`) return { public_key: KEY, state: 'answering', since: null, last_reply_at: 1765360000000, last_reply_kind: 'status', last_heard_at: 1765360000000, expected_interval_secs: 900, reply_window_secs: 1800, last_advert_at: null, route: 'remote', hops: 1, route_source: 'out_path', out_path_len: 1, out_path: 'cc', hash_size: 1, path: [{ hash: 'cc', key: KEY2, name: 'Ridge RPT', by: 'unique' }], last_hops: 1, path_disagrees: false, has_saved_password: false, clock_skew_secs: 2 }
   if (p.endsWith('/adverts')) return [{ id: 1, public_key: KEY, heard_at: 1765360000000, advert_ts: 1, route_type: 1, path_len: 1, path: 'cc', hash_size: 1, snr: 5, rssi: -90 }]
   if (p.endsWith('/history')) return [{ id: 1, public_key: KEY, ts: 1765360000000, kind: 'status', data: { battery_mv: 4000, noise_floor: -110, last_snr: 4, tx_queue_len: 0 } }]
+  if (p === `/contacts/${KEY}/route-segments`) return { public_key: KEY, route: 'remote', source: 'out_path', nodes: [{ role: 'companion', ambiguous: false }, { role: 'relay', key: KEY2, name: 'Ridge RPT', ambiguous: false }, { role: 'repeater', key: KEY, name: 'Hilltop', ambiguous: false }], segments: [{ index: 0, from: { role: 'companion', ambiguous: false }, to: { role: 'relay', key: KEY2, name: 'Ridge RPT', ambiguous: false }, samples: [{ ts: 1765360000000, trace_id: 1, fwd_snr: 5, rev_snr: 4, source: 'trace', sf: 8 }] }, { index: 1, from: { role: 'relay', key: KEY2, name: 'Ridge RPT', ambiguous: false }, to: { role: 'repeater', key: KEY, name: 'Hilltop', ambiguous: false }, samples: [] }] }
+  if (p === `/contacts/${KEY}/route-history`) return { public_key: KEY, from: 0, to: 0, changes: 0, routes: [{ route: 'remote', hops: 1, hash_size: 1, path: [{ hash: 'cc', key: KEY2, name: 'Ridge RPT', by: 'unique' }], first_seen: 1765000000000, last_seen: 1765360000000, until: null, heard_hops: 1, heard_count: 3 }] }
+  if (p === `/contacts/${KEY}/reached-through`) return { public_key: KEY, nodes: [] }
   if (p.startsWith('/contacts/') && p.endsWith('/links')) return [{ ts: 1765360000000, peer: 'cc', source: 'trace', ok: true, tx_snr: 9.5, rx_snr: 4 }, { ts: 1765360001000, peer: '', source: 'trace', ok: true, tx_snr: 12, rx_snr: 11 }]
+  if (p.startsWith('/contacts/') && p.endsWith('/markers')) return [{ id: 3, public_key: KEY, at: '2025-12-10T09:00:00Z', kind: 'antenna', label: 'Antenna moved 3 m higher', note: '', created_by: null, created_at: '2025-12-10T09:01:00Z' }]
   if (p.endsWith('/neighbours')) return [{ repeater_key: KEY, neighbor: 'cc', snr: 4, heard_secs_ago: 30, ts: 1 }]
   if (p === '/channels') return [{ id: 1, name: 'Public', hash: 17, radio_index: 0, muted: false, flood_scope: '', created_at: 1, secret: '8b33', public: true }]
   if (p === '/conversations') return [{ kind: 'dm', conversation: KEY, last_id: 3, last_at: 1765360000000, last_text: 'hello', last_sender: 'Hilltop', count: 1, unread: 1 }]
@@ -44,6 +49,7 @@ function fixture(url: string): unknown {
   if (p === '/diag/runs') return [run]
   if (p === '/diag/runs/4') return run
   if (p === '/diag/policy') return { min_spacing_secs: 30, max_traces: 20, allowed_cli: ['clock', 'ver'], running_id: 0 }
+  if (p === '/radio/tx') return { min_gap_ms: 30000, next_allowed_at: null, queued: 0, estimated_wait_ms: 0, queue_limit_ms: 120000, busy: false, user_limit_per_minute: 20, user_used: 0 }
   if (p === '/network/repeaters') return [{ id: 'aa', key: KEY, name: 'Hilltop', ambiguous: false, relayed: 5, relayed_1h: 1, relayed_24h: 5, last_relayed: 1765360000000, hops_away: { '1': 5 } }]
   if (p === '/network/echoes') return [{ hash: 'ABCDEF0123456789', packet_id: 9, first_at: 1765360000000, spread_ms: 300, copies: 2, paths: 2, payload_type: 5, summary: 'Public: hello' }]
   if (p === '/network/coverage') return { has_position: true, unplaced: 1, nodes: [{ key: KEY, name: 'Hilltop <b>RPT</b>', type: 'repeater', lat: 45.1, lon: -66, km: 11.1, bearing: 0, count: 2, avg_snr: 6, best_snr: 8, last_at: 1765360000000 }] }
@@ -154,12 +160,34 @@ describe('page smoke tests', () => {
     expect(screen.getByRole('link', { name: /Manage/ }).getAttribute('href')).toBe(`/nodes/${KEY}/admin`)
   })
 
-  it('manage repeater tab shows performance figures, links and every status chart', async () => {
+  it('workbench tab: connection header first, then the links view with performance figures and every status chart', async () => {
     await mount(`/nodes/${KEY}/admin`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage'))
     await waitFor(() => expect(screen.getByRole('region', { name: 'Performance' })).toBeTruthy())
+    expect(screen.getByRole('tab', { name: 'Workbench' })).toBeTruthy()
+    const header = screen.getByRole('region', { name: 'Connection' })
+    const perf = screen.getByRole('region', { name: 'Performance' })
+    expect(header.compareDocumentPosition(perf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(header).getByText('Answering')).toBeTruthy()
+    expect(within(header).getByText('REMOTE (1 relay)')).toBeTruthy()
     for (const title of ['Noise floor', 'Neighbours heard', 'Repeater hears its neighbours', 'Link to my radio', 'Receive error share', 'Battery', 'Airtime', 'Packets per hour', 'Uptime'])
       expect(screen.getAllByText(title).length).toBeGreaterThan(0)
-    expect(screen.getByRole('link', { name: /Link test/ }).getAttribute('href')).toBe(`/diagnostics/link-test?repeater=${KEY}`)
+    expect(screen.getByTestId('remote-lane')).toBeTruthy()
+    expect(screen.getAllByRole('link', { name: /Link test/ })[0].getAttribute('href')).toBe(`/diagnostics/link-test?repeater=${KEY}`)
+  })
+
+  it.each([
+    ['experiment', 'Status reported by the repeater'],
+    ['manage', 'Console'],
+  ])('workbench ?view=%s keeps its cards reachable under the header', async (view, card) => {
+    await mount(`/nodes/${KEY}/admin?view=${view}`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage'))
+    expect(screen.getByRole('region', { name: 'Connection' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: card })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Performance' })).toBeNull()
+  })
+
+  it('workbench manage view holds the session, settings, clock, console and access list', async () => {
+    await mount(`/nodes/${KEY}/admin?view=manage`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage'))
+    for (const name of ['Repeater session', 'Settings', 'Clock', 'Console', 'Access list']) expect(screen.getByRole('region', { name })).toBeTruthy()
   })
 
   it('run detail shows the report', async () => {

@@ -96,3 +96,70 @@ func (s *Service) pace(ctx context.Context) error {
 	}
 	return s.tx.wait(ctx, s.cfg.TxMinGap)
 }
+
+// TxState is the transmit pacing a request would meet now. It is read-only.
+type TxState struct {
+	// MinGapMS is the least time between two transmissions (HOPLIGHT_RADIO_TX_MIN_GAP).
+	MinGapMS int64 `json:"min_gap_ms"`
+	// NextAllowedAt is when the next transmission may start, Unix ms; null
+	// when one could start now.
+	NextAllowedAt *int64 `json:"next_allowed_at"`
+	// Queued is how many requests are waiting for a slot.
+	Queued int `json:"queued"`
+	// EstimatedWaitMS is how long a request made now would wait: the time to
+	// the next slot plus MinGapMS for each request already queued.
+	EstimatedWaitMS int64 `json:"estimated_wait_ms"`
+	// QueueLimitMS is the longest an interactive request waits; Busy is true
+	// when EstimatedWaitMS exceeds it, so a new request is refused. Diagnostic
+	// runs and the poller wait however long it takes.
+	QueueLimitMS int64 `json:"queue_limit_ms"`
+	Busy         bool  `json:"busy"`
+	// UserLimitPerMinute and UserUsed are the calling user's allowance of
+	// transmissions per minute and how many they have started in the last
+	// minute. Zero when the caller is not a signed-in user.
+	UserLimitPerMinute int `json:"user_limit_per_minute"`
+	UserUsed           int `json:"user_used"`
+}
+
+// state reads the shared queue; gap is the configured minimum gap.
+func (p *pacer) state(gap time.Duration) TxState {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	st := TxState{MinGapMS: gap.Milliseconds(), Queued: p.waiting, QueueLimitMS: maxTxQueue.Milliseconds()}
+	var wait time.Duration
+	if d := time.Until(p.next); d > 0 {
+		at := p.next.UnixMilli()
+		st.NextAllowedAt = &at
+		wait = d + time.Duration(p.waiting)*gap
+		st.Busy = wait > maxTxQueue
+	} else {
+		wait = time.Duration(p.waiting) * gap
+	}
+	st.EstimatedWaitMS = wait.Milliseconds()
+	return st
+}
+
+type userTx struct{ Limit, Used int }
+
+// userState counts what user has started in the last minute before now.
+func (p *pacer) userState(user int64, now time.Time) userTx {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	n := 0
+	for _, t := range p.users[user] {
+		if now.Sub(t) < time.Minute {
+			n++
+		}
+	}
+	return userTx{Limit: userTxPerMinute, Used: n}
+}
+
+// TxState reports the pacing a request from ctx's user would meet now.
+func (s *Service) TxState(ctx context.Context) TxState {
+	st := s.tx.state(s.cfg.TxMinGap)
+	if p := auth.FromContext(ctx); p != nil {
+		u := s.tx.userState(p.UserID, time.Now())
+		st.UserLimitPerMinute, st.UserUsed = u.Limit, u.Used
+	}
+	return st
+}

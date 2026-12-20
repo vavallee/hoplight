@@ -49,9 +49,18 @@ func (s *Store) UpdateDiagRun(ctx context.Context, id int64, status string, resu
 	return err
 }
 
-// FailStaleDiagRuns marks runs left "running" by a previous process.
+// StaleDiagRunError is the reason stored on a run that was still running when
+// the process that started it exited.
+const StaleDiagRunError = "interrupted: HopLight restarted while this run was in progress"
+
+// FailStaleDiagRuns marks runs left "running" by a previous process as failed
+// and stores StaleDiagRunError as the result's "error" member, keeping any
+// progress the run had already written.
 func (s *Store) FailStaleDiagRuns(ctx context.Context) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE diag_runs SET status = 'failed', finished_at = ? WHERE status = 'running'`, now().UnixMilli())
+	_, err := s.DB.ExecContext(ctx, `UPDATE diag_runs
+SET status = 'failed', finished_at = ?,
+    result = json_set(CASE WHEN json_valid(result) AND json_type(result) = 'object' THEN result ELSE '{}' END, '$.error', ?)
+WHERE status = 'running'`, now().UnixMilli(), StaleDiagRunError)
 	return err
 }
 
@@ -86,6 +95,32 @@ func (s *Store) ListDiagRuns(ctx context.Context, limit int) ([]DiagRun, error) 
 		limit = 50
 	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT `+diagCols+` FROM diag_runs ORDER BY id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []DiagRun{}
+	for rows.Next() {
+		d, err := scanDiagRun(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *d)
+	}
+	return out, rows.Err()
+}
+
+// ListDiagRunsFor returns recent runs that concern one repeater, newest first:
+// link tests whose params name it as the repeater, and repeat traces whose
+// params name it as the target. The key is matched case-insensitively and in
+// full; a trace to a prefix is not matched.
+func (s *Store) ListDiagRunsFor(ctx context.Context, repeater string, limit int) ([]DiagRun, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 50
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+diagCols+` FROM diag_runs
+WHERE json_valid(params) AND (lower(json_extract(params, '$.repeater')) = lower(?1) OR lower(json_extract(params, '$.target')) = lower(?1))
+ORDER BY id DESC LIMIT ?2`, repeater, limit)
 	if err != nil {
 		return nil, err
 	}

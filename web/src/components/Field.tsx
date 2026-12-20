@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import clsx from 'clsx'
-import { useId, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useId, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 
 export const inputClass =
-  'block w-full rounded-md border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-500 ' +
+  'block w-full rounded-md border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-400 ' +
   'focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50'
 
 export function Input({ className, ref, ...rest }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
@@ -108,14 +108,27 @@ export function Segmented<T extends string | number>({
   label: string
   size?: 'xs' | 'sm'
 }) {
+  // Radio group keys: only the selected option is a tab stop; arrows move the selection and focus, wrapping.
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const dir = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+    if (!dir) return
+    e.preventDefault()
+    const i = options.findIndex((o) => o.value === value)
+    const next = options[(i + dir + options.length) % options.length]
+    if (!next) return
+    onChange(next.value)
+    const radios = e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')
+    radios[(i + dir + options.length) % options.length]?.focus()
+  }
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md bg-zinc-950 p-0.5 ring-1 ring-inset ring-zinc-700">
-      {options.map((o) => (
+    <div role="radiogroup" aria-label={label} onKeyDown={onKey} className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md bg-zinc-950 p-0.5 ring-1 ring-inset ring-zinc-700">
+      {options.map((o, n) => (
         <button
           key={String(o.value)}
           type="button"
           role="radio"
           aria-checked={o.value === value}
+          tabIndex={o.value === value || (n === 0 && !options.some((x) => x.value === value)) ? 0 : -1}
           title={o.title}
           onClick={() => onChange(o.value)}
           className={clsx(

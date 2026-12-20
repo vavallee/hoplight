@@ -1,7 +1,7 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import { api } from '../../../api/client'
 import { qk } from '../../../api/queryKeys'
@@ -14,6 +14,7 @@ import { KeyValueList, type KV } from '../../../components/KeyValue'
 import { RelativeTime } from '../../../components/RelativeTime'
 import { RssiPill, SnrPill } from '../../../components/SignalPill'
 import { battery, duration, num } from '../../../lib/format'
+import { RequestPhase, useRequest } from '../workbench/manage/useRequest'
 
 function statusItems(s: RepeaterStatus): KV[] {
   const opt = (v: number | undefined) => (v === undefined ? undefined : num(v))
@@ -43,8 +44,7 @@ export function StatusCard({ contact }: { contact: Contact }) {
   const qc = useQueryClient()
   const latest = useQuery<RepeaterStatus>({ queryKey: qk.repeaterStatus(key), queryFn: skipToken, staleTime: Infinity })
   const history = useQuery({ queryKey: qk.contactHistory(key, 'status'), queryFn: () => api.contactHistory<RepeaterStatus>(key, 'status', '168h', 1) })
-  const fetchStatus = useMutation({
-    mutationFn: () => api.repeaterStatus(key),
+  const fetchStatus = useRequest(contact, 'status request', () => api.repeaterStatus(key), {
     onSuccess: (s) => {
       qc.setQueryData(qk.repeaterStatus(key), s)
       void qc.invalidateQueries({ queryKey: qk.contactHistory(key, 'status') })
@@ -66,6 +66,7 @@ export function StatusCard({ contact }: { contact: Contact }) {
       }
     >
       <div className="space-y-4">
+        <RequestPhase text={fetchStatus.phase} />
         <ErrorBox error={fetchStatus.error} title="Status request failed" />
         {shown ? <KeyValueList items={statusItems(shown)} cols={2} /> : <p className="text-sm text-zinc-400">No status recorded for this node yet.</p>}
         <ErrorBox error={history.error} title="Could not load history" />

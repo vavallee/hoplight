@@ -46,12 +46,13 @@ describe('median', () => {
   })
 })
 
+const seg = { route: 'direct' as const, via: [] as string[], from: '', to: '', sf: null }
 const links: LinkSample[] = [
-  { ts: 1, peer: 'aa', source: 'trace', ok: true, tx_snr: 10, rx_snr: 11 },
-  { ts: 2, peer: 'aa', source: 'trace', ok: false },
-  { ts: 3, peer: 'bb', source: 'neighbours', ok: true, rx_snr: -3 },
-  { ts: 4, peer: '', source: 'trace', ok: true, tx_snr: 12, rx_snr: 12 },
-  { ts: 5, peer: 'cc', source: 'trace', ok: false },
+  { ts: 1, peer: 'aa', source: 'trace', ok: true, tx_snr: 10, rx_snr: 11, ...seg },
+  { ts: 2, peer: 'aa', source: 'trace', ok: false, ...seg },
+  { ts: 3, peer: 'bb', source: 'neighbours', ok: true, rx_snr: -3, ...seg },
+  { ts: 4, peer: '', source: 'trace', ok: true, tx_snr: 12, rx_snr: 12, ...seg },
+  { ts: 5, peer: 'cc', source: 'trace', ok: false, ...seg },
 ]
 
 describe('link helpers', () => {

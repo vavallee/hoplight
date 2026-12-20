@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vavallee/hoplight/internal/auth"
 	"github.com/vavallee/hoplight/internal/events"
 	"github.com/vavallee/hoplight/internal/meshcore/client"
 	"github.com/vavallee/hoplight/internal/meshcore/protocol"
@@ -26,6 +27,37 @@ var ErrNoResponse = errors.New("no response from node (out of range, busy, or â€
 
 // errNoTrace is the same failure for a trace, which involves no login.
 const errNoTrace = "no reply to the trace (a hop is out of range, busy or not forwarding)"
+
+// noteRequest logs a request sent to the node key: answered when err is nil,
+// unanswered when the node did not reply in time, and not logged for any other
+// error (a refused or cancelled request that never reached the air, a
+// malformed reply). at is when the request was sent. The log feeds
+// reachability.
+func (s *Service) noteRequest(ctx context.Context, key, kind string, at time.Time, err error) {
+	if err != nil && !errors.Is(err, ErrNoResponse) && !errors.Is(err, client.ErrNoReply) {
+		return
+	}
+	var uid *int64
+	if p := auth.FromContext(ctx); p != nil {
+		uid = &p.UserID
+	}
+	if e := s.store.RecordRequest(context.WithoutCancel(ctx), key, kind, at, err == nil, uid); e != nil {
+		s.log.Warn("record request", "node", key, "kind", kind, "err", e)
+		return
+	}
+	s.bus.Publish(events.NodeRequest, map[string]any{"public_key": strings.ToLower(key), "kind": kind, "answered": err == nil, "at": at.UnixMilli()})
+}
+
+// spreadingFactor is the radio's spreading factor now, nil when its settings
+// are not known.
+func (s *Service) spreadingFactor() *int {
+	self := s.State().Self
+	if self == nil || self.SF < 5 || self.SF > 12 {
+		return nil
+	}
+	sf := int(self.SF)
+	return &sf
+}
 
 func meshErr(err error) error {
 	if errors.Is(err, client.ErrNoReply) {
@@ -91,12 +123,14 @@ func (s *Service) Login(ctx context.Context, key, password string, useSaved, sav
 	if err := s.pace(ctx); err != nil {
 		return nil, err
 	}
+	sent := time.Now()
 	f, _, err := cli.MeshRequest(ctx, protocol.SendLogin(pub, password), func(_ *protocol.Sent, push []byte) bool {
 		if push[0] != protocol.PushLoginSuccess && push[0] != protocol.PushLoginFail {
 			return false
 		}
 		return len(push) >= 8 && bytes.Equal(push[2:8], pub[:6])
 	}, 1)
+	s.noteRequest(ctx, key, store.ReplyLogin, sent, meshErr(err))
 	if err != nil {
 		return nil, meshErr(err)
 	}
@@ -126,7 +160,9 @@ func (s *Service) Status(ctx context.Context, key string) (*protocol.RepeaterSta
 	if err := s.pace(ctx); err != nil {
 		return nil, err
 	}
+	sent := time.Now()
 	body, err := binaryRequest(ctx, cli.MeshRequest, pub, []byte{protocol.ReqGetStatus})
+	s.noteRequest(ctx, c.PublicKey, store.ReplyStatus, sent, err)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +185,9 @@ func (s *Service) Telemetry(ctx context.Context, key string) ([]protocol.LPPValu
 	if err := s.pace(ctx); err != nil {
 		return nil, err
 	}
+	sent := time.Now()
 	body, err := binaryRequest(ctx, cli.MeshRequest, pub, protocol.TelemetryReqBody())
+	s.noteRequest(ctx, c.PublicKey, store.ReplyTelemetry, sent, err)
 	if err != nil {
 		return nil, err
 	}
@@ -191,6 +229,7 @@ func (s *Service) Neighbours(ctx context.Context, key string) ([]store.Neighbor,
 	}
 	const prefixLen, pageSize = 6, 12
 	var entries []protocol.NeighbourEntry
+	sent := time.Now()
 	err = cli.WithRequestLock(func(req func(context.Context, []byte, func(*protocol.Sent, []byte) bool, float64) ([]byte, *protocol.Sent, error)) error {
 		offset := 0
 		for page := 0; page < 30; page++ {
@@ -218,10 +257,17 @@ func (s *Service) Neighbours(ctx context.Context, key string) ([]store.Neighbor,
 		}
 		return nil
 	})
+	// A table that stopped part way was answered for the pages that came.
+	if err != nil && len(entries) > 0 {
+		s.noteRequest(ctx, c.PublicKey, store.ReplyNeighbours, sent, nil)
+	} else {
+		s.noteRequest(ctx, c.PublicKey, store.ReplyNeighbours, sent, err)
+	}
 	if err != nil {
 		return nil, err
 	}
 	s.heard(ctx, key)
+	sf := s.spreadingFactor()
 	out := make([]store.Neighbor, 0, len(entries))
 	for _, e := range entries {
 		snr := e.SNR
@@ -230,7 +276,7 @@ func (s *Service) Neighbours(ctx context.Context, key string) ([]store.Neighbor,
 		if cs, err := s.store.ContactsByPrefix(ctx, e.Prefix); err == nil && len(cs) == 1 {
 			nk = cs[0].PublicKey
 		}
-		out = append(out, store.Neighbor{RepeaterKey: c.PublicKey, Neighbor: nk, SNR: &snr, HeardSecsAgo: &ago, TS: time.Now().UnixMilli()})
+		out = append(out, store.Neighbor{RepeaterKey: c.PublicKey, Neighbor: nk, SNR: &snr, HeardSecsAgo: &ago, TS: time.Now().UnixMilli(), SF: sf})
 	}
 	if err := s.store.ReplaceNeighbors(ctx, c.PublicKey, out); err != nil {
 		return nil, err
@@ -241,14 +287,16 @@ func (s *Service) Neighbours(ctx context.Context, key string) ([]store.Neighbor,
 
 // ACL fetches a repeater's access list (admin login required).
 func (s *Service) ACL(ctx context.Context, key string) ([]protocol.ACLEntry, error) {
-	cli, _, pub, err := s.contactForOp(ctx, key)
+	cli, c, pub, err := s.contactForOp(ctx, key)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.pace(ctx); err != nil {
 		return nil, err
 	}
+	sent := time.Now()
 	body, err := binaryRequest(ctx, cli.MeshRequest, pub, protocol.AccessListReq())
+	s.noteRequest(ctx, c.PublicKey, store.ReplyACL, sent, err)
 	if err != nil {
 		return nil, err
 	}
@@ -258,14 +306,16 @@ func (s *Service) ACL(ctx context.Context, key string) ([]protocol.ACLEntry, err
 
 // OwnerInfo fetches firmware version, name and owner text.
 func (s *Service) OwnerInfo(ctx context.Context, key string) (*protocol.OwnerInfo, error) {
-	cli, _, pub, err := s.contactForOp(ctx, key)
+	cli, c, pub, err := s.contactForOp(ctx, key)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.pace(ctx); err != nil {
 		return nil, err
 	}
+	sent := time.Now()
 	body, err := binaryRequest(ctx, cli.MeshRequest, pub, []byte{protocol.ReqGetOwnerInfo})
+	s.noteRequest(ctx, c.PublicKey, store.ReplyOwner, sent, err)
 	if err != nil {
 		return nil, err
 	}
@@ -342,6 +392,7 @@ func (s *Service) RemoteCLI(ctx context.Context, key, command string, timeout ti
 	if err != nil {
 		return "", invalid("%v", err)
 	}
+	sent := time.Now()
 	f, err := cli.Do(ctx, frame)
 	if err != nil {
 		return "", err
@@ -358,10 +409,12 @@ func (s *Service) RemoteCLI(ctx context.Context, key, command string, timeout ti
 	defer t.Stop()
 	select {
 	case reply := <-ch:
+		s.noteRequest(ctx, c.PublicKey, store.ReplyCLI, sent, nil)
 		s.heard(ctx, c.PublicKey)
 		s.bus.PublishPerm(events.RepeaterCLIReply, "repeater:admin", map[string]any{"public_key": c.PublicKey, "command": command, "reply": reply})
 		return reply, nil
 	case <-t.C:
+		s.noteRequest(ctx, c.PublicKey, store.ReplyCLI, sent, ErrNoResponse)
 		return "", ErrNoResponse
 	case <-ctx.Done():
 		return "", ctx.Err()
@@ -381,11 +434,26 @@ type TraceResult struct {
 	Error      string    `json:"error,omitempty"`
 	// Resolved names the node each hop most likely is.
 	Resolved []store.PathHop `json:"resolved,omitempty"`
+	// SF is the radio's spreading factor when the trace was sent; null when unknown.
+	SF *int `json:"sf"`
+	// Route is how the trace reached its target: store.RouteDirect,
+	// store.RouteRemote or store.RouteUnknown.
+	Route string `json:"route"`
+}
+
+// TraceMeta says what a trace was aimed at and how it is routed, so link data
+// can be derived without guessing from the path. Route is store.RouteDirect,
+// store.RouteRemote or empty for unknown (set to remote when Via is given).
+type TraceMeta struct {
+	Target string   // key or hash prefix of the node being measured
+	Route  string   // store.Route*
+	Via    []string // relays before the target, in order
 }
 
 // Trace sends a TRACE packet along hops (hex prefixes of hashSize bytes;
-// hashSize 1, 2, 4 or 8) and records the per-hop SNR.
-func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID, runID *int64) (*TraceResult, error) {
+// hashSize 1, 2, 4 or 8) and records the per-hop SNR. An optional TraceMeta is
+// stored with the trace.
+func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID, runID *int64, meta ...TraceMeta) (*TraceResult, error) {
 	cli, err := s.client()
 	if err != nil {
 		return nil, err
@@ -413,7 +481,7 @@ func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID
 	}
 	start := time.Now()
 	td, _, err := cli.Trace(ctx, randU32(), 0, hashSize, raw)
-	res := &TraceResult{Path: norm, HashSize: hashSize, DurationMS: time.Since(start).Milliseconds()}
+	res := &TraceResult{Path: norm, HashSize: hashSize, DurationMS: time.Since(start).Milliseconds(), SF: s.spreadingFactor()}
 	if err != nil {
 		res.Error = err.Error()
 		if errors.Is(err, client.ErrNoReply) {
@@ -425,9 +493,25 @@ func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID
 		s.heardRelays(ctx, norm)
 	}
 	dur := res.DurationMS
-	rec := &store.TraceRecord{UserID: userID, RunID: runID, HashSize: hashSize, Path: norm, OK: res.OK, SNRs: res.SNRs, DurationMS: &dur, Error: res.Error}
+	rec := &store.TraceRecord{UserID: userID, RunID: runID, HashSize: hashSize, Path: norm, OK: res.OK, SNRs: res.SNRs, DurationMS: &dur, Error: res.Error, SF: res.SF}
+	if len(meta) > 0 {
+		m := meta[0]
+		rec.Target, rec.Route, rec.Via = m.Target, m.Route, m.Via
+		if rec.Route == "" && len(m.Via) > 0 {
+			rec.Route = store.RouteRemote
+		}
+	}
+	if rec.Target != "" && (err == nil || errors.Is(err, client.ErrNoReply)) {
+		if key := s.contactKeyOf(ctx, rec.Target); key != "" {
+			s.noteRequest(ctx, key, store.ReplyTrace, start, err)
+		}
+	}
 	if id, err := s.store.InsertTrace(ctx, rec); err == nil {
 		res.ID = id
+	}
+	res.Route = rec.Route
+	if res.Route == "" {
+		res.Route = store.RouteUnknown
 	}
 	res.Resolved = s.Resolver(ctx).Path(norm, "")
 	s.bus.Publish(events.TraceResult, res)
@@ -465,9 +549,11 @@ func (s *Service) DiscoverPath(ctx context.Context, key string) (*PathResult, er
 	if err := s.pace(ctx); err != nil {
 		return nil, err
 	}
+	sent := time.Now()
 	f, _, err := cli.MeshRequest(ctx, protocol.SendPathDiscovery(pub), func(_ *protocol.Sent, push []byte) bool {
 		return push[0] == protocol.PushPathDiscoveryResponse && len(push) >= 8 && bytes.Equal(push[2:8], pub[:6])
 	}, 2)
+	s.noteRequest(ctx, c.PublicKey, store.ReplyPath, sent, meshErr(err))
 	if err != nil {
 		return nil, meshErr(err)
 	}
@@ -549,4 +635,20 @@ func (s *Service) DiscoverNeighbours(ctx context.Context, typeFilter byte, windo
 			mu.Unlock()
 		}
 	}
+}
+
+// contactKeyOf returns the full key of the one contact that key (a full key or
+// a hex prefix) names, or "" when none or several match.
+func (s *Service) contactKeyOf(ctx context.Context, key string) string {
+	key = strings.ToLower(strings.TrimSpace(key))
+	if len(key) == 64 {
+		if c, err := s.store.ContactByKey(ctx, key); err == nil {
+			return c.PublicKey
+		}
+		return ""
+	}
+	if cs, err := s.store.ContactsByPrefix(ctx, key); err == nil && len(cs) == 1 {
+		return cs[0].PublicKey
+	}
+	return ""
 }

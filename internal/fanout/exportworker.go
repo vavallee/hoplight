@@ -27,6 +27,7 @@ func (m *Manager) runPoints(ctx context.Context) {
 	sub := m.bus.Subscribe(4096, nil)
 	defer sub.Close()
 	name := tsdb.StoreNamer(m.store)
+	var reach tsdb.ReachabilityTracker
 	tick := time.NewTicker(nodesHeardTick)
 	defer tick.Stop()
 	for {
@@ -51,6 +52,12 @@ func (m *Manager) runPoints(ctx context.Context) {
 				continue
 			}
 			m.dispatchPoints(pts)
+			rp, err := reach.Reachability(ctx, m.store, m.RepeaterPoll, now.UTC())
+			if err != nil {
+				m.log.Warn("metrics: reachability", "err", err)
+				continue
+			}
+			m.dispatchPoints(rp)
 		}
 	}
 }

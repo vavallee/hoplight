@@ -24,7 +24,7 @@ export function NodeName({ id, link = true, showPrefix = false, className }: { i
       <>
         <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
         <span className="truncate">{self.name || self.public_key.slice(0, 8)}</span>
-        {showPrefix && <span className="font-mono text-[11px] text-zinc-500">{id.slice(0, 8)}</span>}
+        {showPrefix && <span className="font-mono text-[11px] text-zinc-400">{id.slice(0, 8)}</span>}
       </>
     )
     const title = `My radio, ${self.public_key}`
@@ -49,7 +49,7 @@ export function NodeName({ id, link = true, showPrefix = false, className }: { i
     <>
       {dot}
       <span className="truncate">{c.name || c.public_key.slice(0, 8)}</span>
-      {showPrefix && <span className="font-mono text-[11px] text-zinc-500">{id.slice(0, 8)}</span>}
+      {showPrefix && <span className="font-mono text-[11px] text-zinc-400">{id.slice(0, 8)}</span>}
     </>
   )
   if (!link) return <span className={clsx('inline-flex min-w-0 items-center gap-1.5', className)} title={c.public_key}>{body}</span>
@@ -62,7 +62,7 @@ export function NodeName({ id, link = true, showPrefix = false, className }: { i
 
 /** A hop path rendered as resolved names separated by arrows. */
 export function HopPath({ hops, empty = 'direct', link = true, showPrefix = false }: { hops: string[]; empty?: string; link?: boolean; showPrefix?: boolean }) {
-  if (hops.length === 0) return <span className="text-xs text-zinc-500">{empty}</span>
+  if (hops.length === 0) return <span className="text-xs text-zinc-400">{empty}</span>
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
       {hops.map((h, i) => (

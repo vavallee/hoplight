@@ -34,7 +34,7 @@ export function useNow(): number {
 export function RelativeTime({ ms, secs, className }: { ms?: number | null; secs?: number | null; className?: string }) {
   const t = ms ?? (secs ? secs * 1000 : 0)
   const n = useNow()
-  if (!t) return <span className={className ?? 'text-zinc-500'}>never</span>
+  if (!t) return <span className={className ?? 'text-zinc-400'}>never</span>
   return (
     <time dateTime={new Date(t).toISOString()} title={absoluteTime(t)} className={className}>
       {relativeTime(t, Math.max(n, Date.now() - 1000))}

@@ -125,6 +125,8 @@ func TestRolePermissions(t *testing.T) {
 		viewer, operator, admin bool
 	}{
 		{"GET", "/api/v1/contacts", "", true, true, true},
+		{"GET", "/api/v1/contacts/" + key + "/reachability", "", true, true, true},
+		{"GET", "/api/v1/network/repeaters", "", true, true, true},
 		{"POST", "/api/v1/messages/dm", `{"public_key":"` + key + `","text":"x"}`, false, true, true},
 		{"POST", "/api/v1/diag/trace", `{"hops":["ab"]}`, false, true, true},
 		{"POST", "/api/v1/contacts/" + key + "/login", `{}`, false, false, true},

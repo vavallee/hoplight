@@ -139,7 +139,7 @@ func serve() error {
 	}
 
 	bus := events.New()
-	dial, err := dialer(cfg)
+	dial, err := dialer(ctx, cfg, st, log.With("component", "sim"))
 	if err != nil {
 		return err
 	}
@@ -156,7 +156,7 @@ func serve() error {
 	diagMgr := diag.New(radioSvc, st, bus, log.With("component", "diag"), cfg.TxMinSpacing)
 
 	fan := fanout.New(st, bus, log.With("component", "fanout"), fanout.Policy{Allow: cfg.EgressAllow})
-	fan.Radio, fan.Version = radioSvc, "HopLight/"+version+"-"+commit
+	fan.Radio, fan.Version, fan.RepeaterPoll = radioSvc, "HopLight/"+version+"-"+commit, cfg.Radio.RepeaterPoll
 	go fan.Run(ctx)
 
 	srv := api.New(api.Deps{Config: cfg, Log: log.With("component", "http"), Store: st, Auth: authSvc, Bus: bus, Radio: radioSvc, Diag: diagMgr, Fanout: fan})
@@ -268,12 +268,12 @@ func healthcheck() error {
 	return nil
 }
 
-func dialer(cfg *config.Config) (radio.Dialer, error) {
+func dialer(ctx context.Context, cfg *config.Config, st *store.Store, log *slog.Logger) (radio.Dialer, error) {
 	switch strings.ToLower(cfg.Radio.Transport) {
 	case "none":
 		return nil, nil
 	case "sim":
-		return simDialer(cfg), nil
+		return simRadio(ctx, cfg, st, log).Dial, nil
 	default:
 		d := radio.DefaultDialer(cfg.Radio)
 		if d == nil {

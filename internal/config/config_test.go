@@ -332,3 +332,24 @@ func TestAllProblemsReportedTogether(t *testing.T) {
 		}
 	}
 }
+
+func TestSimSeedHistory(t *testing.T) {
+	sim := map[string]string{"HOPLIGHT_RADIO_TRANSPORT": "sim"}
+	if c := mustLoad(t, sim); c.SimSeedHistory != 0 {
+		t.Errorf("default %s, want off", c.SimSeedHistory)
+	}
+	for in, want := range map[string]time.Duration{"14d": 14 * 24 * time.Hour, "7d": 7 * 24 * time.Hour, "336h": 336 * time.Hour, "0": 0, "1d12h": 36 * time.Hour} {
+		c := mustLoad(t, with(sim, map[string]string{"HOPLIGHT_SIM_SEED_HISTORY": in}))
+		if c.SimSeedHistory != want {
+			t.Errorf("%q: got %s, want %s", in, c.SimSeedHistory, want)
+		}
+	}
+	for _, bad := range []string{"abc", "-1d", "90d", "14"} {
+		loadError(t, with(sim, map[string]string{"HOPLIGHT_SIM_SEED_HISTORY": bad}))
+	}
+	// Never for a real radio.
+	msg := loadError(t, with(tcpRadio, map[string]string{"HOPLIGHT_SIM_SEED_HISTORY": "14d"}))
+	if !strings.Contains(msg, "HOPLIGHT_SIM_SEED_HISTORY") || !strings.Contains(msg, "sim") {
+		t.Errorf("unhelpful error: %s", msg)
+	}
+}

@@ -12,6 +12,7 @@ import type {
   DiagRunEventData,
   HelloData,
   LogEventData,
+  NodeRequestEventData,
   Message,
   PacketEvent,
   PathResult,
@@ -194,24 +195,61 @@ export function applyEvent(qc: QueryClient, e: WsEvent): boolean {
       // Two shapes share this event: the API TraceResult (has id) and the raw
       // radio trace push. Only the former is persisted.
       const d = e.data as { id?: number }
-      if (typeof d?.id === 'number' && d.id > 0) void qc.invalidateQueries({ queryKey: qk.traces })
+      if (typeof d?.id === 'number' && d.id > 0) {
+        void qc.invalidateQueries({ queryKey: qk.traces })
+        // A trace adds link samples, and an answered one counts as a reply.
+        void qc.invalidateQueries({ queryKey: ['contacts', 'links'] })
+        void qc.invalidateQueries({ queryKey: ['contacts', 'route-segments'] })
+        void qc.invalidateQueries({ queryKey: ['contacts', 'reachability'] })
+      }
       return true
     }
     case 'path.discovered': {
       const r = e.data as PathResult
       qc.setQueryData<PathResult>(qk.pathResult(r.public_key), r)
       void qc.invalidateQueries({ queryKey: qk.contact(r.public_key) })
+      void qc.invalidateQueries({ queryKey: ['contacts', 'route-history', r.public_key] })
       return true
     }
     case 'status.result': {
       const d = e.data as StatusResultData
       qc.setQueryData(qk.repeaterStatus(d.public_key), d.status)
       void qc.invalidateQueries({ queryKey: qk.contactHistory(d.public_key, 'status') })
+      void qc.invalidateQueries({ queryKey: qk.contactReachability(d.public_key) })
       return true
     }
     case 'telemetry.result': {
       const d = e.data as TelemetryResultData
       qc.setQueryData(qk.repeaterTelemetry(d.public_key), d.values)
+      void qc.invalidateQueries({ queryKey: qk.contactReachability(d.public_key) })
+      return true
+    }
+    case 'neighbours.result': {
+      const d = e.data as { public_key?: string }
+      if (!d?.public_key) return false
+      // A fresh snapshot: new neighbour table, new link samples, and a reply.
+      void qc.invalidateQueries({ queryKey: qk.storedNeighbours(d.public_key) })
+      void qc.invalidateQueries({ queryKey: qk.contactReachability(d.public_key) })
+      void qc.invalidateQueries({ queryKey: ['contacts', 'links', d.public_key] })
+      void qc.invalidateQueries({ queryKey: ['contacts', 'route-segments', d.public_key] })
+      return true
+    }
+    case 'node.request': {
+      // Any request to a node, answered or not, changes its attempts and last reply.
+      const d = e.data as NodeRequestEventData
+      if (!d?.public_key) return false
+      void qc.invalidateQueries({ queryKey: qk.contactReachability(d.public_key) })
+      void qc.invalidateQueries({ queryKey: qk.radioTx })
+      // A path request can change the stored route and who is reached through whom.
+      void qc.invalidateQueries({ queryKey: ['contacts', 'route-history', d.public_key] })
+      return true
+    }
+    case 'marker.created':
+    case 'marker.updated':
+    case 'marker.deleted': {
+      const d = e.data as { public_key?: string }
+      if (!d?.public_key) return false
+      void qc.invalidateQueries({ queryKey: qk.contactMarkers(d.public_key) })
       return true
     }
     case 'repeater.cli': {

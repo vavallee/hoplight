@@ -14,7 +14,7 @@ const base =
   'disabled:cursor-not-allowed disabled:opacity-50'
 
 export const buttonVariants: Record<ButtonVariant, string> = {
-  primary: 'bg-emerald-600 text-white hover:bg-emerald-500 disabled:hover:bg-emerald-600',
+  primary: 'bg-emerald-700 text-white hover:bg-emerald-800 disabled:hover:bg-emerald-700',
   secondary: 'bg-zinc-800 text-zinc-100 ring-1 ring-inset ring-zinc-700 hover:bg-zinc-700 disabled:hover:bg-zinc-800',
   danger: 'bg-red-600/10 text-red-300 ring-1 ring-inset ring-red-500/40 hover:bg-red-600/20 disabled:hover:bg-red-600/10',
   ghost: 'text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100',

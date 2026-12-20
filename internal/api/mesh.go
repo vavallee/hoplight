@@ -18,6 +18,7 @@ import (
 	"github.com/vavallee/hoplight/internal/auth"
 	"github.com/vavallee/hoplight/internal/diag"
 	"github.com/vavallee/hoplight/internal/hops"
+	"github.com/vavallee/hoplight/internal/lora"
 	"github.com/vavallee/hoplight/internal/meshcore/client"
 	"github.com/vavallee/hoplight/internal/meshcore/packet"
 	"github.com/vavallee/hoplight/internal/meshcore/protocol"
@@ -30,6 +31,7 @@ import (
 // *radio.Service).
 type RadioAPI interface {
 	State() radio.State
+	TxState(ctx context.Context) radio.TxState
 	LastStats() map[string]any
 	Reconnect()
 	Disconnect()
@@ -67,7 +69,7 @@ type RadioAPI interface {
 	ACL(ctx context.Context, key string) ([]protocol.ACLEntry, error)
 	OwnerInfo(ctx context.Context, key string) (*protocol.OwnerInfo, error)
 	RemoteCLI(ctx context.Context, key, command string, timeout time.Duration) (string, error)
-	Trace(ctx context.Context, hops []string, hashSize int, userID, runID *int64) (*radio.TraceResult, error)
+	Trace(ctx context.Context, hops []string, hashSize int, userID, runID *int64, meta ...radio.TraceMeta) (*radio.TraceResult, error)
 	DiscoverPath(ctx context.Context, key string) (*radio.PathResult, error)
 	DiscoverNeighbours(ctx context.Context, typeFilter byte, window time.Duration) ([]map[string]any, error)
 }
@@ -80,6 +82,7 @@ func (s *Server) mountMesh(r chi.Router) {
 	radm, rcfg, secrets := auth.PermRepeaterAdmin, auth.PermRadioConfig, auth.PermSecrets
 
 	r.Get("/radio", auth.Require(read, s.getRadio))
+	r.Get("/radio/tx", auth.Require(read, s.getRadioTx))
 	r.Patch("/radio/config", auth.Require(rcfg, s.patchRadioConfig))
 	r.Get("/radio/advanced", auth.Require(read, s.getRadioAdvanced))
 	r.Get("/radio/samples", auth.Require(read, s.getRadioSamples))
@@ -105,6 +108,10 @@ func (s *Server) mountMesh(r chi.Router) {
 		r.Get("/history", auth.Require(read, s.contactHistory))
 		r.Get("/neighbours", auth.Require(read, s.storedNeighbours))
 		r.Get("/links", auth.Require(read, s.contactLinks))
+		r.Get("/reachability", auth.Require(read, s.contactReachability))
+		r.Get("/route-history", auth.Require(read, s.contactRouteHistory))
+		r.Get("/route-segments", auth.Require(read, s.contactRouteSegments))
+		r.Get("/reached-through", auth.Require(read, s.contactReachedThrough))
 		r.Post("/reset-path", auth.Require(diag, s.resetPath))
 		r.Put("/path", auth.Require(diag, s.setPath))
 		r.Post("/discover-path", auth.Require(diag, s.discoverPath))
@@ -116,6 +123,7 @@ func (s *Server) mountMesh(r chi.Router) {
 		r.Delete("/saved-password", auth.Require(radm, s.forgetPassword))
 		r.Post("/acl", auth.Require(radm, s.contactACL))
 		r.Post("/cli", auth.Require(radm, s.contactCLI))
+		s.mountMarkers(r)
 	})
 
 	r.Get("/channels", auth.Require(read, s.listChannels))
@@ -152,6 +160,8 @@ func (s *Server) mountMesh(r chi.Router) {
 func (s *Server) radioError(w http.ResponseWriter, err error) {
 	var inv *radio.ErrInvalid
 	var de *protocol.DeviceError
+	var unexpected *protocol.UnexpectedReplyError
+	var short *protocol.ShortFrameError
 	switch {
 	case errors.As(err, &inv):
 		writeError(w, http.StatusBadRequest, inv.Msg)
@@ -167,6 +177,8 @@ func (s *Server) radioError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not found")
 	case errors.As(err, &de):
 		writeJSON(w, http.StatusBadGateway, apiError{Error: de.Error(), Code: "device_error"})
+	case errors.As(err, &unexpected), errors.As(err, &short):
+		writeJSON(w, http.StatusBadGateway, apiError{Error: err.Error(), Code: "unexpected_reply"})
 	case errors.Is(err, context.Canceled):
 		// client went away
 	default:
@@ -210,7 +222,17 @@ func sinceParam(r *http.Request, def time.Duration) int64 {
 // --- radio ------------------------------------------------------------------
 
 func (s *Server) getRadio(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"state": s.radio.State(), "stats": s.radio.LastStats()})
+	st := s.radio.State()
+	// decode_limit_db is the demodulator SNR limit at the radio's spreading
+	// factor, null while the radio is not connected; decode_limits is the
+	// whole table.
+	var limit *float64
+	if st.Self != nil {
+		if db, ok := lora.DecodeLimitDB(st.Self.SF); ok {
+			limit = &db
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"state": st, "stats": s.radio.LastStats(), "decode_limit_db": limit, "decode_limits": lora.Limits()})
 }
 
 func (s *Server) patchRadioConfig(w http.ResponseWriter, r *http.Request) {
@@ -1014,6 +1036,8 @@ func (s *Server) postTrace(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Hops     []string `json:"hops"`
 		HashSize int      `json:"hash_size"`
+		Target   string   `json:"target"` // optional: node measured
+		Via      []string `json:"via"`    // optional: relays before it, the first hops
 	}
 	if err := decode(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -1022,10 +1046,15 @@ func (s *Server) postTrace(w http.ResponseWriter, r *http.Request) {
 	if req.HashSize == 0 {
 		req.HashSize = 1
 	}
+	meta, err := diag.MetaFor(req.Target, req.Hops, req.Via)
+	if err != nil {
+		s.diagError(w, err)
+		return
+	}
 	ctx, cancel := meshCtx(r)
 	defer cancel()
 	uid := userID(r)
-	res, err := s.radio.Trace(ctx, req.Hops, req.HashSize, &uid, nil)
+	res, err := s.radio.Trace(ctx, req.Hops, req.HashSize, &uid, nil, meta)
 	if err != nil {
 		s.radioError(w, err)
 		return
@@ -1174,7 +1203,27 @@ func (s *Server) networkRepeaters(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if briefs, err := diag.ReachabilityBriefs(r.Context(), s.store, s.cfg.Radio.RepeaterPoll, time.Now()); err == nil {
+		for i := range ns {
+			if b, ok := briefs[ns[i].Key]; ok && ns[i].Key != "" {
+				ns[i].Reachability = &b
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, ns)
+}
+
+func (s *Server) contactReachability(w http.ResponseWriter, r *http.Request) {
+	k, ok := keyParam(w, r)
+	if !ok {
+		return
+	}
+	out, err := diag.ContactReachability(r.Context(), s.store, s.radio.Resolver(r.Context()), k, s.cfg.Radio.RepeaterPoll, time.Now())
+	if err != nil {
+		s.radioError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) networkEchoes(w http.ResponseWriter, r *http.Request) {
@@ -1228,4 +1277,10 @@ func (s *Server) networkClocks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, cs)
+}
+
+// getRadioTx reports the transmit pacing a request made now would meet, so a
+// client can show the queue and a countdown before sending one.
+func (s *Server) getRadioTx(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.radio.TxState(r.Context()))
 }

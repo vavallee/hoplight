@@ -126,6 +126,9 @@ func (s *Store) UpsertRadioContact(ctx context.Context, c ContactFromRadio) (*Co
 	if err != nil {
 		return nil, err
 	}
+	if err := s.recordContactPath(ctx, c.PublicKey, c.OutPathLen, c.OutPath, nowMS()); err != nil {
+		return nil, err
+	}
 	return s.ContactByKey(ctx, c.PublicKey)
 }
 
@@ -172,6 +175,11 @@ func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, adver
 	if err != nil {
 		return nil, false, err
 	}
+	if hops >= 0 {
+		if err := s.notePacketHops(ctx, key, hops, ts*1000); err != nil {
+			return nil, false, err
+		}
+	}
 	c, err := s.ContactByKey(ctx, key)
 	return c, existed == 0, err
 }
@@ -181,7 +189,10 @@ func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, adver
 func (s *Store) TouchContactHeard(ctx context.Context, key string, snr *float64, rssi *int, hops *int) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE contacts SET last_seen = ?, last_snr = COALESCE(?, last_snr), last_rssi = COALESCE(?, last_rssi), last_hops = COALESCE(?, last_hops) WHERE public_key = ?`,
 		now().Unix(), nullFloat(snr), nullInt(rssi), nullInt(hops), strings.ToLower(key))
-	return err
+	if err != nil || hops == nil {
+		return err
+	}
+	return s.notePacketHops(ctx, key, *hops, nowMS())
 }
 
 // ContactByKey loads a contact by full key.
@@ -296,8 +307,14 @@ func (s *Store) UpdateContactMeta(ctx context.Context, key string, favorite, blo
 
 // SetContactPath updates the stored out path.
 func (s *Store) SetContactPath(ctx context.Context, key string, pathLen int, path string) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE contacts SET out_path_len = ?, out_path = ? WHERE public_key = ?`, pathLen, path, strings.ToLower(key))
-	return err
+	res, err := s.DB.ExecContext(ctx, `UPDATE contacts SET out_path_len = ?, out_path = ? WHERE public_key = ?`, pathLen, path, strings.ToLower(key))
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil
+	}
+	return s.recordContactPath(ctx, key, pathLen, path, nowMS())
 }
 
 // DeleteContact removes a contact.
@@ -1027,7 +1044,26 @@ type TraceRecord struct {
 	SNRs       []float64 `json:"snrs"`
 	DurationMS *int64    `json:"duration_ms"`
 	Error      string    `json:"error"`
+	// Target is the key or hash prefix of the node the trace was aimed at;
+	// "" when not known (traces stored before routes were recorded).
+	Target string `json:"target"`
+	// Route is RouteDirect, RouteRemote or RouteUnknown. Via lists the relays
+	// before the target, in order, as hashes of HashSize bytes.
+	Route string   `json:"route"`
+	Via   []string `json:"via"`
+	// SF is the radio's spreading factor when the trace was recorded; nil for
+	// rows written before it was stored.
+	SF *int `json:"sf"`
 }
+
+// How a trace reached its target.
+const (
+	RouteDirect  = "direct"  // no relay between the companion and the target
+	RouteRemote  = "remote"  // through the relays in Via
+	RouteUnknown = "unknown" // not recorded
+)
+
+const traceCols = `id, ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error, target, route, via, sf`
 
 // InsertTrace stores a trace attempt.
 func (s *Store) InsertTrace(ctx context.Context, t *TraceRecord) (int64, error) {
@@ -1035,8 +1071,15 @@ func (s *Store) InsertTrace(ctx context.Context, t *TraceRecord) (int64, error) 
 	if t.SNRs == nil {
 		snrs = []byte("[]")
 	}
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO traces(ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error) VALUES (?,?,?,?,?,?,?,?,?)`,
-		now().UnixMilli(), t.UserID, t.RunID, t.HashSize, strings.Join(t.Path, ","), t.OK, string(snrs), t.DurationMS, t.Error)
+	route := t.Route
+	switch route {
+	case RouteDirect, RouteRemote:
+	default:
+		route = RouteUnknown
+	}
+	res, err := s.DB.ExecContext(ctx, `INSERT INTO traces(ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error, target, route, via, sf) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		now().UnixMilli(), t.UserID, t.RunID, t.HashSize, strings.Join(t.Path, ","), t.OK, string(snrs), t.DurationMS, t.Error,
+		strings.ToLower(t.Target), route, strings.Join(t.Via, ","), nullInt(t.SF))
 	if err != nil {
 		return 0, err
 	}
@@ -1048,7 +1091,7 @@ func (s *Store) ListTraces(ctx context.Context, limit int, runID int64) ([]Trace
 	if limit <= 0 || limit > 1000 {
 		limit = 100
 	}
-	q := `SELECT id, ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error FROM traces`
+	q := `SELECT ` + traceCols + ` FROM traces`
 	args := []any{}
 	if runID > 0 {
 		q += ` WHERE run_id = ?`
@@ -1063,13 +1106,17 @@ func (s *Store) ListTraces(ctx context.Context, limit int, runID int64) ([]Trace
 	out := []TraceRecord{}
 	for rows.Next() {
 		var t TraceRecord
-		var path, snrs string
-		var uid, rid, dur sql.NullInt64
-		if err := rows.Scan(&t.ID, &t.TS, &uid, &rid, &t.HashSize, &path, &t.OK, &snrs, &dur, &t.Error); err != nil {
+		var path, snrs, via string
+		var uid, rid, dur, sf sql.NullInt64
+		if err := rows.Scan(&t.ID, &t.TS, &uid, &rid, &t.HashSize, &path, &t.OK, &snrs, &dur, &t.Error, &t.Target, &t.Route, &via, &sf); err != nil {
 			return nil, err
 		}
 		if path != "" {
 			t.Path = strings.Split(path, ",")
+		}
+		t.Via = []string{}
+		if via != "" {
+			t.Via = strings.Split(via, ",")
 		}
 		_ = json.Unmarshal([]byte(snrs), &t.SNRs)
 		if uid.Valid {
@@ -1080,6 +1127,10 @@ func (s *Store) ListTraces(ctx context.Context, limit int, runID int64) ([]Trace
 		}
 		if dur.Valid {
 			t.DurationMS = &dur.Int64
+		}
+		if sf.Valid {
+			v := int(sf.Int64)
+			t.SF = &v
 		}
 		out = append(out, t)
 	}
@@ -1093,6 +1144,9 @@ type Neighbor struct {
 	SNR          *float64 `json:"snr"`
 	HeardSecsAgo *int64   `json:"heard_secs_ago"`
 	TS           int64    `json:"ts"`
+	// SF is the radio's spreading factor when the snapshot was stored; nil for
+	// rows written before it was recorded.
+	SF *int `json:"sf"`
 }
 
 // ReplaceNeighbors stores a fresh neighbour snapshot for a repeater.
@@ -1108,8 +1162,8 @@ func (s *Store) ReplaceNeighbors(ctx context.Context, repeater string, ns []Neig
 		if n.HeardSecsAgo != nil {
 			ago = *n.HeardSecsAgo
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO neighbors(repeater_key, neighbor, snr, heard_secs_ago, ts) VALUES (?,?,?,?,?)`,
-			strings.ToLower(repeater), strings.ToLower(n.Neighbor), nullFloat(n.SNR), ago, ts); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO neighbors(repeater_key, neighbor, snr, heard_secs_ago, ts, sf) VALUES (?,?,?,?,?,?)`,
+			strings.ToLower(repeater), strings.ToLower(n.Neighbor), nullFloat(n.SNR), ago, ts, nullInt(n.SF)); err != nil {
 			return err
 		}
 	}
@@ -1118,7 +1172,7 @@ func (s *Store) ReplaceNeighbors(ctx context.Context, repeater string, ns []Neig
 
 // LatestNeighbors returns, per repeater, its most recent neighbour snapshot.
 func (s *Store) LatestNeighbors(ctx context.Context, repeater string) ([]Neighbor, error) {
-	q := `SELECT n.repeater_key, n.neighbor, n.snr, n.heard_secs_ago, n.ts FROM neighbors n
+	q := `SELECT n.repeater_key, n.neighbor, n.snr, n.heard_secs_ago, n.ts, n.sf FROM neighbors n
 		JOIN (SELECT repeater_key, MAX(ts) AS ts FROM neighbors GROUP BY repeater_key) l ON l.repeater_key = n.repeater_key AND l.ts = n.ts`
 	args := []any{}
 	if repeater != "" {
@@ -1134,9 +1188,13 @@ func (s *Store) LatestNeighbors(ctx context.Context, repeater string) ([]Neighbo
 	for rows.Next() {
 		var n Neighbor
 		var snr sql.NullFloat64
-		var ago sql.NullInt64
-		if err := rows.Scan(&n.RepeaterKey, &n.Neighbor, &snr, &ago, &n.TS); err != nil {
+		var ago, sf sql.NullInt64
+		if err := rows.Scan(&n.RepeaterKey, &n.Neighbor, &snr, &ago, &n.TS, &sf); err != nil {
 			return nil, err
+		}
+		if sf.Valid {
+			v := int(sf.Int64)
+			n.SF = &v
 		}
 		if snr.Valid {
 			n.SNR = &snr.Float64
@@ -1159,6 +1217,7 @@ func (s *Store) Purge(ctx context.Context, before time.Time) error {
 		`DELETE FROM radio_samples WHERE ts < ?`,
 		`DELETE FROM neighbors WHERE ts < ?`,
 		`DELETE FROM traces WHERE ts < ?`,
+		`DELETE FROM node_requests WHERE at < ?`,
 	} {
 		if _, err := s.DB.ExecContext(ctx, q, ms); err != nil {
 			return err
@@ -1224,7 +1283,7 @@ func (s *Store) CountContactsSeen(ctx context.Context, since int64) (map[int]int
 // NeighborHistory returns every neighbour row a repeater reported since
 // sinceMS, oldest first.
 func (s *Store) NeighborHistory(ctx context.Context, repeater string, sinceMS int64) ([]Neighbor, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT repeater_key, neighbor, snr, heard_secs_ago, ts FROM neighbors
+	rows, err := s.DB.QueryContext(ctx, `SELECT repeater_key, neighbor, snr, heard_secs_ago, ts, sf FROM neighbors
 		WHERE repeater_key = ? AND ts >= ? ORDER BY ts, id LIMIT 20000`, strings.ToLower(repeater), sinceMS)
 	if err != nil {
 		return nil, err
@@ -1234,9 +1293,13 @@ func (s *Store) NeighborHistory(ctx context.Context, repeater string, sinceMS in
 	for rows.Next() {
 		var n Neighbor
 		var snr sql.NullFloat64
-		var ago sql.NullInt64
-		if err := rows.Scan(&n.RepeaterKey, &n.Neighbor, &snr, &ago, &n.TS); err != nil {
+		var ago, sf sql.NullInt64
+		if err := rows.Scan(&n.RepeaterKey, &n.Neighbor, &snr, &ago, &n.TS, &sf); err != nil {
 			return nil, err
+		}
+		if sf.Valid {
+			v := int(sf.Int64)
+			n.SF = &v
 		}
 		if snr.Valid {
 			n.SNR = &snr.Float64
@@ -1254,7 +1317,7 @@ func (s *Store) TracesSince(ctx context.Context, sinceMS int64, limit int) ([]Tr
 	if limit <= 0 || limit > 20000 {
 		limit = 20000
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error FROM traces
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+traceCols+` FROM traces
 		WHERE ts >= ? ORDER BY ts, id LIMIT ?`, sinceMS, limit)
 	if err != nil {
 		return nil, err
@@ -1263,13 +1326,17 @@ func (s *Store) TracesSince(ctx context.Context, sinceMS int64, limit int) ([]Tr
 	out := []TraceRecord{}
 	for rows.Next() {
 		var t TraceRecord
-		var path, snrs string
-		var uid, rid, dur sql.NullInt64
-		if err := rows.Scan(&t.ID, &t.TS, &uid, &rid, &t.HashSize, &path, &t.OK, &snrs, &dur, &t.Error); err != nil {
+		var path, snrs, via string
+		var uid, rid, dur, sf sql.NullInt64
+		if err := rows.Scan(&t.ID, &t.TS, &uid, &rid, &t.HashSize, &path, &t.OK, &snrs, &dur, &t.Error, &t.Target, &t.Route, &via, &sf); err != nil {
 			return nil, err
 		}
 		if path != "" {
 			t.Path = strings.Split(path, ",")
+		}
+		t.Via = []string{}
+		if via != "" {
+			t.Via = strings.Split(via, ",")
 		}
 		_ = json.Unmarshal([]byte(snrs), &t.SNRs)
 		if uid.Valid {
@@ -1281,7 +1348,125 @@ func (s *Store) TracesSince(ctx context.Context, sinceMS int64, limit int) ([]Tr
 		if dur.Valid {
 			t.DurationMS = &dur.Int64
 		}
+		if sf.Valid {
+			v := int(sf.Int64)
+			t.SF = &v
+		}
 		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// Kinds of request and reply. A request of a kind that was answered is a reply
+// of that kind. status, telemetry and neighbours are also inferred from the
+// stored answers (the telemetry and neighbors tables), so replies stored before
+// requests were recorded still count.
+const (
+	ReplyStatus     = "status"     // a repeater status request
+	ReplyTelemetry  = "telemetry"  // a telemetry (LPP) request
+	ReplyNeighbours = "neighbours" // a neighbour-table request
+	ReplyLogin      = "login"      // a login (success or refusal both answer)
+	ReplyCLI        = "cli"        // a remote CLI command
+	ReplyTrace      = "trace"      // a trace aimed at the node
+	ReplyOwner      = "owner"      // an owner-info request
+	ReplyACL        = "acl"        // an access-list request
+	ReplyPath       = "path"       // a path discovery
+)
+
+// ReplyKinds lists every kind, in the order a tie between two replies at the
+// same millisecond is resolved.
+var ReplyKinds = []string{ReplyStatus, ReplyTelemetry, ReplyNeighbours, ReplyLogin, ReplyCLI, ReplyTrace, ReplyOwner, ReplyACL, ReplyPath}
+
+// LastReplies returns, per node, the time (ms) of the latest answer to a
+// request of each kind (ReplyKinds): answered rows of node_requests, and for
+// status, telemetry and neighbours also the stored answers themselves. An empty
+// key returns every node; otherwise only that one. Retention purges old rows,
+// so an absent kind can mean "older than the retention window".
+func (s *Store) LastReplies(ctx context.Context, key string) (map[string]map[string]int64, error) {
+	out := map[string]map[string]int64{}
+	add := func(k, kind string, ts int64) {
+		if out[k] == nil {
+			out[k] = map[string]int64{}
+		}
+		out[k][kind] = ts
+	}
+	key = strings.ToLower(key)
+	where, args := "", []any(nil)
+	if key != "" {
+		where, args = " AND public_key = ?", []any{key}
+	}
+	if err := func() error {
+		rows, err := s.DB.QueryContext(ctx, `SELECT public_key, kind, MAX(ts) FROM telemetry WHERE kind IN ('status','lpp')`+where+` GROUP BY public_key, kind`, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var k, kind string
+			var ts int64
+			if err := rows.Scan(&k, &kind, &ts); err != nil {
+				return err
+			}
+			if kind == "lpp" {
+				kind = ReplyTelemetry
+			}
+			add(k, kind, ts)
+		}
+		return rows.Err()
+	}(); err != nil {
+		return nil, err
+	}
+	where = strings.Replace(where, "public_key", "repeater_key", 1)
+	rows, err := s.DB.QueryContext(ctx, `SELECT repeater_key, MAX(ts) FROM neighbors WHERE 1=1`+where+` GROUP BY repeater_key`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k string
+		var ts int64
+		if err := rows.Scan(&k, &ts); err != nil {
+			return nil, err
+		}
+		add(k, ReplyNeighbours, ts)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	reqs, err := s.RequestSummaries(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	for k, r := range reqs {
+		for kind, ts := range r.LastAnswered {
+			if ts > out[k][kind] {
+				add(k, kind, ts)
+			}
+		}
+	}
+	return out, nil
+}
+
+// LastAdvertHeard returns, per node, the time (ms) its latest advert was
+// heard. An empty key returns every node.
+func (s *Store) LastAdvertHeard(ctx context.Context, key string) (map[string]int64, error) {
+	q, args := `SELECT public_key, MAX(heard_at) FROM advert_observations`, []any(nil)
+	if key != "" {
+		q, args = q+` WHERE public_key = ?`, []any{strings.ToLower(key)}
+	}
+	rows, err := s.DB.QueryContext(ctx, q+` GROUP BY public_key`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var k string
+		var ts int64
+		if err := rows.Scan(&k, &ts); err != nil {
+			return nil, err
+		}
+		out[k] = ts
 	}
 	return out, rows.Err()
 }

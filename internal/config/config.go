@@ -71,6 +71,9 @@ type Config struct {
 	MaxCoverageKM float64
 	// SimSeed seeds the simulated radio (transport "sim").
 	SimSeed uint64
+	// SimSeedHistory is how much generated history the simulator stores when
+	// the database is empty (transport "sim" only). Zero is off.
+	SimSeedHistory time.Duration
 }
 
 // MapConfig describes the raster basemap the UI draws.
@@ -228,6 +231,18 @@ func Load() (*Config, error) {
 		c.SimSeed = seed
 	}
 
+	if v := get("SIM_SEED_HISTORY", "0"); v != "0" {
+		d, err := parseSpan(v)
+		switch {
+		case err != nil:
+			errs = append(errs, fmt.Errorf("HOPLIGHT_SIM_SEED_HISTORY: %w", err))
+		case d > maxSimHistory:
+			errs = append(errs, fmt.Errorf("HOPLIGHT_SIM_SEED_HISTORY is at most 60d, got %q", v))
+		default:
+			c.SimSeedHistory = d
+		}
+	}
+
 	base := get("BASE_URL", "http://localhost:8080")
 	u, err := url.Parse(base)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -254,6 +269,9 @@ func Load() (*Config, error) {
 	}
 	if p := c.Radio.RepeaterPoll; p != 0 && p < 15*time.Minute {
 		errs = append(errs, fmt.Errorf("HOPLIGHT_REPEATER_POLL must be 0 (off) or at least 15m, got %s", p))
+	}
+	if c.SimSeedHistory != 0 && c.Radio.Transport != "sim" {
+		errs = append(errs, fmt.Errorf("HOPLIGHT_SIM_SEED_HISTORY needs HOPLIGHT_RADIO_TRANSPORT=sim (it is set with transport %q); generated history is never stored for a real radio", c.Radio.Transport))
 	}
 	switch c.Radio.Transport {
 	case "tcp":
@@ -395,3 +413,31 @@ func (a AuthConfig) OIDCEnabled() bool { return a.Mode == AuthOIDC || a.Mode == 
 
 // LocalEnabled reports whether local password login is configured.
 func (a AuthConfig) LocalEnabled() bool { return a.Mode == AuthLocal || a.Mode == AuthOIDCLocal }
+
+const maxSimHistory = 60 * 24 * time.Hour
+
+// parseSpan reads a positive duration written as "14d", "1d12h" or any
+// time.ParseDuration form. A bare number is refused: it has no unit.
+func parseSpan(s string) (time.Duration, error) {
+	var days int
+	rest := s
+	if i := strings.IndexByte(s, 'd'); i > 0 {
+		n, err := strconv.Atoi(s[:i])
+		if err != nil || n < 0 {
+			return 0, fmt.Errorf("%q is not a duration such as 14d or 336h", s)
+		}
+		days, rest = n, s[i+1:]
+	}
+	var d time.Duration
+	if rest != "" {
+		var err error
+		if d, err = time.ParseDuration(rest); err != nil {
+			return 0, fmt.Errorf("%q is not a duration such as 14d or 336h", s)
+		}
+	}
+	d += time.Duration(days) * 24 * time.Hour
+	if d <= 0 {
+		return 0, fmt.Errorf("%q must be above zero (use 0 to turn it off)", s)
+	}
+	return d, nil
+}

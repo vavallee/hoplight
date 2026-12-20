@@ -16,21 +16,17 @@ import { Segmented } from '../../../components/Field'
 import { absoluteTime, lppInUnits } from '../../../lib/format'
 import { useUnits } from '../../../lib/units'
 import { lppRows, statusRows, type Row } from './historySeries'
-import { NeighbourLinks } from './perf/NeighbourLinks'
+import { useMarkers } from '../workbench/markerHooks'
+import { syncIdFor } from '../workbench/page/crosshair'
+import { PRESETS } from '../workbench/page/range'
+import { useTimeline } from '../workbench/page/useTimeline'
+import { markersIn } from '../workbench/markers'
+import { MarkerLegend } from '../workbench/MarkerLines'
 import { fmtValue, PerfChart, SERIES_COLORS, type PerfChartDef } from './perf/PerfChart'
 import { autoBucket, between, bucketRows, linkRows, medianOf, peersHeard, reboots, topPeers, traceReplyRate, type Agg } from './perf/series'
 
 const H = 3_600_000
-
-type Range = '6h' | '24h' | '168h' | '720h' | '2160h' | 'all'
-const RANGES: { value: Range; label: string; hours: number }[] = [
-  { value: '6h', label: '6 h', hours: 6 },
-  { value: '24h', label: '24 h', hours: 24 },
-  { value: '168h', label: '7 d', hours: 168 },
-  { value: '720h', label: '30 d', hours: 720 },
-  { value: '2160h', label: '90 d', hours: 2160 },
-  { value: 'all', label: 'All', hours: 0 },
-]
+const PRESET_LABEL = Object.fromEntries(PRESETS.map((p) => [p.id, p.label])) as Record<string, string>
 
 type Res = 'auto' | 'raw' | '1h' | '6h' | '1d'
 const RES: { value: Res; label: string; ms: number; title: string }[] = [
@@ -159,7 +155,7 @@ function Tile({ t, prevLabel }: { t: TileDef; prevLabel: string | null }) {
       <p className="font-mono text-lg font-semibold text-zinc-100 tabular-nums">{fmtValue(t.value, t.digits, t.unit)}</p>
       {prevLabel && (
         <p className="flex items-center gap-1 text-[11px] text-zinc-400">
-          <Icon className={clsx('h-3.5 w-3.5 shrink-0', good ? 'text-emerald-400' : bad ? 'text-red-400' : 'text-zinc-500')} aria-hidden="true" />
+          <Icon className={clsx('h-3.5 w-3.5 shrink-0', good ? 'text-emerald-400' : bad ? 'text-red-400' : 'text-zinc-400')} aria-hidden="true" />
           <span className="truncate">
             {d === null ? `no data ${prevLabel}` : `${d > 0 ? '+' : ''}${fmtValue(d, t.digits, t.unit)} vs ${fmtValue(t.prev, t.digits, t.unit)} ${prevLabel}`}
           </span>
@@ -176,7 +172,7 @@ function Section({ title, blurb, children }: { title: string; blurb: string; chi
     <section className="space-y-2" aria-label={title}>
       <div>
         <h3 className="text-sm font-medium text-zinc-200">{title}</h3>
-        <p className="text-xs text-zinc-500">{blurb}</p>
+        <p className="text-xs text-zinc-400">{blurb}</p>
       </div>
       <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{children}</div>
     </section>
@@ -196,12 +192,12 @@ function mean(rows: Row[], key: string): number | null {
 export function RepeaterPerformance({ contact }: { contact: Contact }) {
   const key = contact.public_key
   const idx = useContactIndex()
-  const [range, setRange] = useState<Range>('168h')
   const [res, setRes] = useState<Res>('auto')
-  const [zoom, setZoom] = useState<[number, number] | null>(null)
-  const hours = RANGES.find((r) => r.value === range)?.hours ?? 168
-  // Fetch twice the range so the figures can be compared with the period before.
-  const since = hours ? `${hours * 2}h` : '87600h'
+  // The page's one range (URL: range, from, to); a drag across any chart sets it.
+  const tl = useTimeline(key)
+  const pageRange = tl.range
+  // Fetch back to one span before the range starts, so the figures can be compared with the period before.
+  const since = `${Math.min(87_600, Math.ceil((tl.now - (2 * pageRange.from - pageRange.to)) / H))}h`
   const status = useQuery({
     queryKey: [...qk.contactHistory(key, 'status'), since, LIMIT],
     queryFn: () => api.contactHistory<RepeaterStatus>(key, 'status', since, LIMIT),
@@ -212,6 +208,7 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
     queryFn: () => api.contactHistory<LPPValue[]>(key, 'lpp', since, LIMIT),
     refetchInterval: 5 * 60_000,
   })
+  const markersQ = useMarkers(key)
   const links = useQuery({ queryKey: qk.contactLinks(key, since), queryFn: () => api.contactLinks(key, since), refetchInterval: 5 * 60_000 })
 
   const allRows = useMemo(() => statusRows(status.data ?? []), [status.data])
@@ -222,12 +219,9 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
   const boots = useMemo(() => reboots(allRows), [allRows])
   const peers = useMemo(() => topPeers(allLinks, SERIES_COLORS.length), [allLinks])
 
-  const now = status.dataUpdatedAt || Date.now()
-  const firstTs = Math.min(allRows[0]?.ts ?? now, allLinkRows[0]?.ts ?? now, sensors.rows[0]?.ts ?? now)
-  const window: [number, number] = hours ? [now - hours * H, now] : [firstTs, now]
-  const domain: [number, number] = zoom ?? window
+  const domain: [number, number] = useMemo(() => [pageRange.from, pageRange.to], [pageRange.from, pageRange.to])
   const span = domain[1] - domain[0]
-  const prev: [number, number] | null = hours || zoom ? [domain[0] - span, domain[0]] : null
+  const prev: [number, number] = [domain[0] - span, domain[0]]
   const resMs = RES.find((r) => r.value === res)?.ms ?? -1
   const bucket = resMs < 0 ? autoBucket(span) : resMs
 
@@ -293,7 +287,7 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
       prev: prev ? peersHeard(allLinks, prev[0], prev[1]) : null,
       unit: '',
       digits: 0,
-      better: 'up',
+      better: null,
       threshold: 1,
       hint: 'Distinct neighbours with a trace reply or a neighbour-table reading',
     },
@@ -319,36 +313,25 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
       hint: 'Uptime drops between two status replies',
     },
   ]
-  const prevLabel = prev ? `the ${zoom ? 'span' : RANGES.find((r) => r.value === range)?.label} before` : null
+  const prevLabel = `the ${pageRange.preset ? PRESET_LABEL[pageRange.preset] : 'span'} before`
 
   const sensorCharts: PerfChartDef[] = sensors.sensors
     .filter((s) => !(allRows.some((r) => typeof r.battery === 'number') && s.label === 'voltage' && s.unit === 'V'))
     .map((s) => ({ id: s.id, title: s.label.charAt(0).toUpperCase() + s.label.slice(1), hint: 'Telemetry sensor reading', unit: s.unit, digits: s.unit === 'V' ? 2 : 1, series: [{ key: s.id, label: s.label }] }))
   const loading = status.isLoading || links.isLoading
-  const chartProps = { domain, reboots: boots, syncId: `rep-${key}`, onZoom: (a: number, b: number) => setZoom([a, b]) }
+  const markers = markersQ.data
+  const chartProps = { domain, reboots: boots, markers, syncId: syncIdFor(key), onZoom: tl.brush, playhead: tl.asOf }
   const bucketLabel = bucket === 0 ? 'one point per reply' : bucket === H ? 'hourly points' : bucket < 24 * H ? `${bucket / H}-hourly points` : 'daily points'
 
   return (
     <Card
       title="Performance"
-      subtitle={`${absoluteTime(domain[0])} to ${absoluteTime(domain[1])} · ${bucketLabel} · drag across a chart to zoom`}
+      subtitle={`${absoluteTime(domain[0])} to ${absoluteTime(domain[1])} · ${bucketLabel} · follows the page's time range; drag across a chart to set it`}
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          {zoom && (
-            <Button size="sm" icon={<ZoomOut className="h-3.5 w-3.5" />} onClick={() => setZoom(null)}>
-              Reset zoom
-            </Button>
-          )}
-          <Segmented
-            label="Range"
-            size="xs"
-            value={range}
-            onChange={(v) => {
-              setRange(v)
-              setZoom(null)
-            }}
-            options={RANGES.map(({ value, label }) => ({ value, label }))}
-          />
+          <Button size="sm" icon={<ZoomOut className="h-3.5 w-3.5" />} disabled={tl.isDefault} onClick={tl.reset} title={tl.isDefault ? 'Already showing the last 7 days' : 'Back to the last 7 days'}>
+            Reset range
+          </Button>
           <Segmented label="Resolution" size="xs" value={res} onChange={setRes} options={RES.map(({ value, label, title }) => ({ value, label, title }))} />
         </div>
       }
@@ -358,7 +341,7 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
         <ErrorBox error={links.error} title="Could not load link history" />
         <ErrorBox error={lpp.error} title="Could not load telemetry history" />
         {loading ? (
-          <p className="text-xs text-zinc-500">Loading history…</p>
+          <p className="text-xs text-zinc-400">Loading history…</p>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -366,8 +349,8 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
                 <Tile key={t.label} t={t} prevLabel={prevLabel} />
               ))}
             </div>
-            <Section title="Links and reach" blurb="Which neighbours the repeater reaches and how strongly, in both directions. The five neighbours with the most measurements are shown; run link tests to add more.">
-              <NeighbourLinks links={allLinks} span={domain} prev={prev} prevLabel={prevLabel} />
+            {markersIn(markers ?? [], domain).length > 0 && <MarkerLegend markers={markers ?? []} domain={domain} />}
+            <Section title="Links and reach" blurb="Charts of the five neighbours with the most measurements, in both directions. Every neighbour, with its margin, is in Direct links above; run link tests to add more.">
               {linkCharts.map((d) => (
                 <PerfChart key={d.id} def={d} rows={lRows} {...chartProps} />
               ))}
@@ -380,7 +363,7 @@ export function RepeaterPerformance({ contact }: { contact: Contact }) {
                 {s.title === 'Power and uptime' && sensorCharts.map((d) => <PerfChart key={d.id} def={d} rows={sensorRows} {...chartProps} />)}
               </Section>
             ))}
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-[11px] text-zinc-400">
               Status figures come from status replies (a request on this page, or HOPLIGHT_REPEATER_POLL for favourites). Counters become rates between two replies; an interval with a reboot has no rate.
             </p>
           </>

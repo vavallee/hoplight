@@ -8,6 +8,9 @@ import (
 	"encoding/hex"
 	"strings"
 	"time"
+
+	"github.com/vavallee/hoplight/internal/radio"
+	"github.com/vavallee/hoplight/internal/store"
 )
 
 // LinkTestParams configures a repeater link test.
@@ -137,7 +140,7 @@ func linkTest(ctx context.Context, r *run, p LinkTestParams) error {
 		var batch []TraceAttempt
 		for i := 0; i < p.TracesA && r.traces < MaxTraces-p.TracesB; i++ {
 			r.logf("trace A (%dB) %d/%d", hb, i+1, p.TracesA)
-			a, err := r.trace(ctx, []string{R[:hb*2]}, hb)
+			a, err := r.trace(ctx, []string{R[:hb*2]}, hb, radio.TraceMeta{Target: R, Route: store.RouteDirect})
 			if err != nil {
 				return err
 			}
@@ -160,7 +163,7 @@ func linkTest(ctx context.Context, r *run, p LinkTestParams) error {
 		hops := []string{R[:hb*2], T[:hb*2], R[:hb*2]}
 		for i := 0; i < p.TracesB; i++ {
 			r.logf("trace B %d/%d", i+1, p.TracesB)
-			a, err := r.trace(ctx, hops, hb)
+			a, err := r.trace(ctx, hops, hb, radio.TraceMeta{Target: T, Route: store.RouteDirect})
 			if err != nil {
 				return err
 			}
@@ -231,6 +234,11 @@ type RepeatTraceParams struct {
 	HashSize    int      `json:"hash_size"`
 	Count       int      `json:"count"`
 	SpacingSecs int      `json:"spacing_secs"`
+	// Target and Via are optional: the node the trace measures and the relays
+	// before it (the first hops of Hops). They are stored with each trace so
+	// link data knows how the target was reached.
+	Target string   `json:"target"`
+	Via    []string `json:"via"`
 }
 
 // StartRepeatTrace runs Count traces along Hops and summarises per-hop SNR.
@@ -265,11 +273,15 @@ func (m *Manager) StartRepeatTrace(p RepeatTraceParams, userID *int64) (int64, e
 		}
 		p.Hops[i] = p.Hops[i][:p.HashSize*2]
 	}
+	meta, err := MetaFor(p.Target, p.Hops, p.Via)
+	if err != nil {
+		return 0, err
+	}
 	return m.start("repeat_trace", p, userID, time.Duration(p.SpacingSecs)*time.Second, func(ctx context.Context, r *run) error {
 		var attempts []TraceAttempt
 		for i := 0; i < p.Count; i++ {
 			r.logf("trace %d/%d", i+1, p.Count)
-			a, err := r.trace(ctx, p.Hops, p.HashSize)
+			a, err := r.trace(ctx, p.Hops, p.HashSize, meta)
 			if err != nil {
 				return err
 			}

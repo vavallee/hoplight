@@ -140,7 +140,7 @@ func (r *Radio) randInt64(n int64) int64 {
 func (r *Radio) randomNode(filter func(*node) bool) *node {
 	var cand []*node
 	for _, nd := range r.w.nodes[1:] {
-		if nd.reachable && (filter == nil || filter(nd)) {
+		if nd.reachable && !nd.silent && (filter == nil || filter(nd)) {
 			cand = append(cand, nd)
 		}
 	}
@@ -173,13 +173,21 @@ func (r *Radio) trafficAdvert(c *conn) {
 	if nd == nil {
 		return
 	}
-	now := uint32(time.Now().Unix()) //nolint:gosec
+	r.advertFrom(c, nd)
+}
+
+// advertFrom has nd advertise now: the companion hears the advert flooded
+// along nd's path.
+func (r *Radio) advertFrom(c *conn, nd *node) {
+	now := uint32(r.now().Unix()) //nolint:gosec
 	nd.advertAt = now
-	raw := r.advertPacket(nd.id, nd.typ, nd.name, nd.lat, nd.lon, nd.shareLoc, now, r.w.pathHashes(reversed(nd.path)))
+	// The advert is stamped with the node's own clock, which may be wrong.
+	stamp := uint32(int64(now) + nd.skew) //nolint:gosec
+	raw := r.advertPacket(nd.id, nd.typ, nd.name, nd.lat, nd.lon, nd.shareLoc, stamp, r.w.pathHashes(reversed(nd.path)))
 	r.logRx(c, raw, r.w.rxSNR(nd), true)
 	r.heard[nd.id.pub] = r.deviceNow()
 	if ct := r.findContact(nd.id.pub[:]); ct != nil {
-		ct.lastAdvert, ct.lastMod = now, r.deviceNow()
+		ct.lastAdvert, ct.lastMod = stamp, r.deviceNow()
 		c.send(append([]byte{protocol.PushAdvert}, nd.id.pub[:]...))
 		return
 	}

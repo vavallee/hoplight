@@ -130,7 +130,7 @@ export default function NodesPage() {
       <Card flush>
         <div className="flex flex-wrap items-center gap-3 border-b border-zinc-800 px-3 py-2">
           <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute top-2 left-2 h-4 w-4 text-zinc-500" aria-hidden="true" />
+            <Search className="pointer-events-none absolute top-2 left-2 h-4 w-4 text-zinc-400" aria-hidden="true" />
             <Input value={q} onChange={(e) => setParam('q', e.target.value)} placeholder="Search name or key prefix" aria-label="Search nodes" className="pl-8" />
           </div>
           <Segmented
@@ -207,7 +207,7 @@ export default function NodesPage() {
                     </Td>
                     <Td className="max-w-64">
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <span className={clsx('truncate font-medium', c.blocked ? 'text-zinc-500 line-through' : 'text-zinc-100')}>{c.name || '(unnamed)'}</span>
+                        <span className={clsx('truncate font-medium', c.blocked ? 'text-zinc-400 line-through' : 'text-zinc-100')}>{c.name || '(unnamed)'}</span>
                         {c.blocked && <Badge tone="red">blocked</Badge>}
                       </span>
                     </Td>
@@ -228,7 +228,7 @@ export default function NodesPage() {
                       <RssiPill rssi={c.last_rssi} />
                     </Td>
                     <Td className="hidden sm:table-cell">
-                      {c.on_radio ? <Badge tone="emerald">on radio</Badge> : <span className="text-xs text-zinc-500">db only</span>}
+                      {c.on_radio ? <Badge tone="emerald">on radio</Badge> : <span className="text-xs text-zinc-400">db only</span>}
                     </Td>
                   </Tr>
                 ))}

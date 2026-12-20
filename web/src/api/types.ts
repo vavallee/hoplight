@@ -190,9 +190,18 @@ export interface RadioStats {
   packets?: PacketStatsBlock
 }
 
+/** One row of the demodulator SNR limit table (see lib/loraLimits.ts). */
+export interface DecodeLimit {
+  sf: number
+  snr_limit_db: number
+}
+
 export interface RadioResponse {
   state: RadioState
   stats: RadioStats
+  /** SNR limit at the radio's current spreading factor; null while it is not connected. Absent in cache entries built from WebSocket events: use decodeLimit(state.self.sf) in the UI. */
+  decode_limit_db?: number | null
+  decode_limits?: DecodeLimit[]
 }
 
 export interface RadioSample {
@@ -323,6 +332,8 @@ export interface Neighbor {
   snr: number | null
   heard_secs_ago: number | null
   ts: number // ms
+  /** Radio spreading factor when the snapshot was stored; null on older rows. */
+  sf: number | null
 }
 
 export interface RepeaterStatus {
@@ -522,6 +533,10 @@ export interface PacketDetail {
 export interface TraceRequest {
   hops: string[]
   hash_size: number
+  /** Key or hash prefix of the node being measured; a target with no `via` is recorded as a direct trace. */
+  target?: string
+  /** Relays before the target: the first hops of `hops`. */
+  via?: string[]
 }
 
 export interface TraceResult {
@@ -533,6 +548,9 @@ export interface TraceResult {
   duration_ms: number
   error?: string
   resolved?: PathHop[]
+  /** Radio spreading factor when the trace was sent; null when unknown. */
+  sf: number | null
+  route: TraceRoute
 }
 
 export interface TraceRecord {
@@ -546,6 +564,13 @@ export interface TraceRecord {
   snrs: number[] | null
   duration_ms: number | null
   error: string
+  /** Key or hash prefix of the node the trace was aimed at; "" when unknown. */
+  target: string
+  route: TraceRoute
+  /** Relays before the target, in order, as hashes of hash_size bytes. */
+  via: string[]
+  /** Radio spreading factor when the trace was recorded; null on older rows. */
+  sf: number | null
 }
 
 export interface DiscoverRequest {
@@ -563,11 +588,54 @@ export interface DiscoverEntry {
   public_key?: string
 }
 
+/** GET /radio/tx: the transmit pacing a request made now would meet. */
+export interface TxState {
+  /** Least time between two transmissions. */
+  min_gap_ms: number
+  /** When the next transmission may start (Unix ms); null when one could start now. */
+  next_allowed_at: number | null
+  /** Requests waiting for a slot. */
+  queued: number
+  /** How long a request made now would wait: time to the next slot plus min_gap_ms per queued request. */
+  estimated_wait_ms: number
+  /** Longest an interactive request waits; busy is true when estimated_wait_ms exceeds it, so a new request is refused. */
+  queue_limit_ms: number
+  busy: boolean
+  /** The caller's allowance of transmissions per minute and how many they started in the last minute. */
+  user_limit_per_minute: number
+  user_used: number
+}
+
+/** Data of the node.request WebSocket event: a request was sent to a node. */
+export interface NodeRequestEventData {
+  public_key: string
+  kind: ReplyKind
+  answered: boolean
+  at: number // ms
+}
+
 export interface DiagPolicy {
   min_spacing_secs: number
   max_traces: number
   allowed_cli: string[]
   running_id: number
+}
+
+/** What the pace meter draws, derived from TxState (GET /radio/tx). */
+export interface TxPacing {
+  next_slot_in_ms: number
+  queued: number
+  user_remaining_this_minute: number
+  min_spacing_secs: number
+}
+
+export function txPacing(t: TxState): TxPacing {
+  return {
+    next_slot_in_ms: t.estimated_wait_ms,
+    queued: t.queued,
+    user_remaining_this_minute: Math.max(0, t.user_limit_per_minute - t.user_used),
+    min_spacing_secs: t.min_gap_ms / 1000,
+  }
 }
 
 export interface LinkTestParams {
@@ -931,6 +999,54 @@ export interface NodeActivity {
   /** Packets by hop distance of this node from the radio; 1 = heard it itself. */
   hops_away: Record<string, number>
   direct?: DirectSignal
+  /** Set for nodes that are known contacts. */
+  reachability?: ReachabilityBrief
+}
+
+export type ReachabilityState = 'answering' | 'heard_not_answering' | 'silent' | 'never_replied'
+export type ReplyKind = 'status' | 'telemetry' | 'neighbours' | 'login' | 'cli' | 'trace' | 'owner' | 'acl' | 'path'
+
+/** The part of the reachability summary a list row needs. Times are Unix ms. */
+export interface ReachabilityBrief {
+  state: ReachabilityState
+  /** When the state began (the moment the better state's window ran out); null when not derivable. */
+  since: number | null
+  last_reply_at: number | null
+  last_reply_kind?: ReplyKind
+  /** Any packet or advert heard from the node, or a reply. */
+  last_heard_at: number | null
+  /** The repeater poll interval; null when HopLight does not poll this node. */
+  expected_interval_secs: number | null
+  /** A reply counts as current within this many seconds (2x the interval, or 3600). */
+  reply_window_secs: number
+  /** Requests HopLight sent that nobody answered since the latest reply (all of them when there has been none). 0 when it has not asked. With state never_replied: > 0 means asked and unanswered, 0 means not asked. */
+  attempts_since_reply: number
+  /** When HopLight last sent the node a request of any kind, answered or not; null when never. Unix ms. */
+  last_attempt_at: number | null
+}
+
+/** GET /contacts/{key}/reachability */
+export interface Reachability extends ReachabilityBrief {
+  public_key: string
+  last_advert_at: number | null
+  route: 'direct' | 'remote' | 'unknown'
+  /** Relay count behind route; null when unknown. */
+  hops: number | null
+  /** out_path = the stored route; last_hops = hop count of the last packet heard; '' = unknown. */
+  route_source: 'out_path' | 'last_hops' | ''
+  /** As the radio stores it: hop count in the low 6 bits, hash size - 1 in the top 2; -1 unknown. */
+  out_path_len: number
+  out_path: string
+  hash_size: number
+  /** Stored out path, first relay out of this radio first, names where resolvable. */
+  path: PathHop[]
+  last_hops: number | null
+  /** The stored out path and last_hops give different hop counts. */
+  path_disagrees: boolean
+  has_saved_password: boolean
+  /** Positive: the node's clock is ahead of the server's. */
+  clock_skew_secs: number | null
+  clock_status?: NodeClock['status']
 }
 
 export interface NodeClock {
@@ -1024,9 +1140,16 @@ export interface Collisions {
 
 /** One measurement of a repeater's link to another node (GET /contacts/{key}/links).
  * source "neighbours": the repeater's neighbour table; rx_snr is how the repeater
- * heard the peer, ts when it heard it. source "trace": a trace from the companion
- * through the repeater; tx_snr is how the peer heard the repeater, rx_snr how the
- * repeater heard the peer. peer "" is the companion radio. */
+ * heard the peer, ts when it heard it. source "trace": a trace from the companion;
+ * tx_snr is how the peer heard the repeater, rx_snr how the repeater heard the
+ * peer, either absent when that direction was not measured. peer "" is the
+ * companion radio.
+ * route "direct": no relay before the repeater (always so for neighbours).
+ * route "remote": the trace reached the repeater through the relays in via (in
+ * path order; a key when known, else a hash), so this is a link of a repeater
+ * reached through relays. from and to are the segment's ends: "companion", a key
+ * or a hash; path order for traces, neighbour then repeater for neighbours. */
+export type LinkRoute = 'direct' | 'remote'
 export interface LinkSample {
   ts: number
   peer: string
@@ -1034,4 +1157,39 @@ export interface LinkSample {
   ok: boolean
   tx_snr?: number
   rx_snr?: number
+  route: LinkRoute
+  via: string[]
+  from: string
+  to: string
+  /** Radio spreading factor in force when the sample was recorded; null on older rows. Margin = snr - decodeLimit(sf). */
+  sf: number | null
 }
+
+/** How a stored trace reached its target; "unknown" for traces stored before
+ * routes were recorded. */
+export type TraceRoute = 'unknown' | LinkRoute
+export type MarkerKind = 'antenna' | 'power' | 'firmware' | 'config' | 'note'
+
+/** An operator-recorded event on a node's timeline (GET /contacts/{key}/markers). Times are RFC 3339. */
+export interface Marker {
+  id: number
+  public_key: string
+  at: string
+  kind: MarkerKind
+  label: string // at most 80 characters
+  note: string // at most 1000 bytes
+  /** Snapshot taken when the marker was made, e.g. {snr_db, rssi_dbm} for an aiming position. At most 2048 bytes of JSON. */
+  readings?: Record<string, unknown>
+  created_by: number | null
+  created_at: string
+}
+
+export interface MarkerCreate {
+  at?: string // default: now
+  kind: MarkerKind
+  label: string
+  note?: string
+  readings?: Record<string, unknown>
+}
+
+export type MarkerPatch = Partial<Pick<MarkerCreate, 'at' | 'kind' | 'label' | 'note'>>

@@ -208,7 +208,7 @@ func (r *Radio) handle(c *conn, f []byte) {
 			c.send(errFrame(protocol.ErrNotFound))
 			return
 		}
-		raw := r.advertPacket(nd.id, nd.typ, nd.name, nd.lat, nd.lon, nd.shareLoc, nd.advertAt, nil)
+		raw := r.advertPacket(nd.id, nd.typ, nd.name, nd.lat, nd.lon, nd.shareLoc, uint32(int64(nd.advertAt)+nd.skew), nil) //nolint:gosec
 		c.send(append([]byte{protocol.RespExportContact}, raw...))
 		return
 	case protocol.CmdImportContact:
@@ -623,7 +623,11 @@ func (r *Radio) handle(c *conn, f []byte) {
 		ct := r.findContact(f[1:33])
 		flood := ct == nil || ct.outPathLen == protocol.OutPathUnknown
 		r.countTx(flood)
-		c.send(sentFrame(flood, r.rng.Uint32(), estTimeout(flood, 2)))
+		tag := r.rng.Uint32()
+		c.send(sentFrame(flood, tag, estTimeout(flood, 2)))
+		if r.opts.Scenarios && ct != nil {
+			r.anonReply(c, ct, tag, f[33:])
+		}
 		return
 	case protocol.CmdSendPathDiscoveryReq:
 		if n < 34 || f[1] != 0 {

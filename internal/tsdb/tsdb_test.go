@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vavallee/hoplight/internal/diag"
 	"github.com/vavallee/hoplight/internal/events"
 	"github.com/vavallee/hoplight/internal/meshcore/protocol"
 	"github.com/vavallee/hoplight/internal/radio"
@@ -158,5 +159,129 @@ func TestOnlyFinalOutgoingDMsCount(t *testing.T) {
 		if got := len(FromEvent(context.Background(), events.Event{Type: events.MessageUpdated, Data: &m}, noName)); got != tc.want {
 			t.Errorf("%+v: %d points, want %d", tc.m, got, tc.want)
 		}
+	}
+}
+
+func TestMarkerPoint(t *testing.T) {
+	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	m := store.Marker{ID: 3, PublicKey: "c0ffee01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", At: at, Kind: "antenna", Label: `Moved "east"`}
+	for _, typ := range []string{events.MarkerCreated, events.MarkerUpdated} {
+		pts := FromEvent(context.Background(), events.Event{Type: typ, TS: at.Add(time.Hour), Data: m}, noName)
+		if len(pts) != 1 || pts[0].Measurement != MMarker || !pts[0].Time.Equal(at) {
+			t.Fatalf("%s: %+v", typ, pts)
+		}
+		p := pts[0]
+		if p.Tags["node"] != "c0ffee01aaaa" || p.Tags["kind"] != "antenna" || len(p.Tags) != 2 || p.Strings["label"] != `Moved "east"` {
+			t.Fatalf("%s: %+v", typ, p)
+		}
+	}
+	if pts := FromEvent(context.Background(), events.Event{Type: events.MarkerDeleted, Data: m}, noName); pts != nil {
+		t.Errorf("a deleted marker exports nothing: %+v", pts)
+	}
+	if pts := FromEvent(context.Background(), events.Event{Type: events.MarkerCreated, Data: "x"}, noName); pts != nil {
+		t.Errorf("wrong payload: %+v", pts)
+	}
+	found := false
+	for _, n := range Measurements {
+		found = found || n == MMarker
+	}
+	if !found || MMarker != "marker" {
+		t.Errorf("measurement %q not listed in Measurements", MMarker)
+	}
+}
+
+func TestLineProtocolStringField(t *testing.T) {
+	p := Point{Measurement: "marker", Tags: map[string]string{"node": "c0ffee01aaaa", "kind": "antenna"},
+		Fields:  map[string]float64{"marker": 1},
+		Strings: map[string]string{"label": "Moved \"east\" \\ now\nline 2"},
+		Time:    time.UnixMilli(1765360000123)}
+	got := string(AppendLine(nil, "hoplight_", p))
+	want := "hoplight_marker,kind=antenna,node=c0ffee01aaaa marker=1,label=\"Moved \\\"east\\\" \\\\ now line 2\" 1765360000123\n"
+	if got != want {
+		t.Fatalf("got  %q\nwant %q", got, want)
+	}
+	only := Point{Measurement: "m", Strings: map[string]string{"label": "x"}, Time: time.UnixMilli(1)}
+	if got := string(AppendLine(nil, "", only)); got != "m label=\"x\" 1\n" {
+		t.Errorf("string-only point: %q", got)
+	}
+}
+
+func TestTraceCarriesRouteAndMargin(t *testing.T) {
+	sf := 10 // decode limit -15 dB
+	tr := &radio.TraceResult{OK: true, Path: []string{"6d", "ab", "6d"}, SNRs: []float64{12, 9, -3, 11}, Route: "remote", SF: &sf}
+	pts := FromEvent(context.Background(), events.Event{Type: events.TraceResult, Data: tr}, noName)
+	if len(pts) != 5 {
+		t.Fatalf("points: %+v", pts)
+	}
+	for i, p := range pts {
+		if p.Tags["route"] != "remote" {
+			t.Errorf("point %d route tag %q", i, p.Tags["route"])
+		}
+	}
+	for i, snr := range tr.SNRs {
+		if got := pts[i+1].Fields["margin_db"]; got != snr+15 {
+			t.Errorf("hop %d margin_db %v, want %v", i+1, got, snr+15)
+		}
+	}
+	// Without a spreading factor there is no margin, and an unset route is unknown.
+	tr = &radio.TraceResult{OK: true, Path: []string{"aa"}, SNRs: []float64{5, 4}}
+	pts = FromEvent(context.Background(), events.Event{Type: events.TraceResult, Data: tr}, noName)
+	if _, ok := pts[1].Fields["margin_db"]; ok || pts[0].Tags["route"] != "unknown" || pts[1].Tags["route"] != "unknown" {
+		t.Errorf("unknown route and sf: %+v", pts)
+	}
+	// An SF outside SF5-SF12 gives no margin either.
+	bad := 4
+	tr.SF = &bad
+	if pts = FromEvent(context.Background(), events.Event{Type: events.TraceResult, Data: tr}, noName); len(pts[1].Fields) != 1 {
+		t.Errorf("sf 4: %+v", pts[1].Fields)
+	}
+}
+
+func TestNeighbourPointCarriesRouteAndMargin(t *testing.T) {
+	snr, ago, sf := 5.0, int64(90), 7 // limit -7.5 dB
+	d := map[string]any{"public_key": "c0ffee0123456789", "neighbours": []store.Neighbor{
+		{Neighbor: "b0b0cafe", SNR: &snr, HeardSecsAgo: &ago, SF: &sf},
+		{Neighbor: "aa11", SNR: &snr, HeardSecsAgo: &ago},
+	}}
+	pts := FromEvent(context.Background(), events.Event{Type: events.NeighboursResult, TS: time.Now(), Data: d}, noName)
+	if len(pts) != 2 {
+		t.Fatalf("points: %+v", pts)
+	}
+	if pts[0].Tags["route"] != "direct" || pts[0].Fields["margin_db"] != 12.5 {
+		t.Errorf("with sf: %+v", pts[0])
+	}
+	if _, ok := pts[1].Fields["margin_db"]; ok || pts[1].Tags["route"] != "direct" {
+		t.Errorf("without sf: %+v", pts[1])
+	}
+}
+
+func TestReachabilityTrackerEmitsOnChangeOnly(t *testing.T) {
+	var tr ReachabilityTracker
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	key := "c0ffee01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	brief := func(state string, attempts int) diag.ReachabilityBrief {
+		return diag.ReachabilityBrief{State: state, AttemptsSinceReply: attempts}
+	}
+	p := tr.Observe(key, "Pine Hill RPT", brief(diag.StateAnswering, 0), now)
+	if p == nil || p.Measurement != MReachability || p.Tags["state"] != "answering" || p.Tags["node"] != "c0ffee01aaaa" || p.Tags["name"] != "Pine Hill RPT" || p.Tags["from"] != "" || !p.Time.Equal(now) {
+		t.Fatalf("first observation: %+v", p)
+	}
+	if p := tr.Observe(key, "Pine Hill RPT", brief(diag.StateAnswering, 0), now.Add(time.Minute)); p != nil {
+		t.Fatalf("no change, got %+v", p)
+	}
+	p = tr.Observe(key, "Pine Hill RPT", brief(diag.StateSilent, 3), now.Add(2*time.Minute))
+	if p == nil || p.Tags["state"] != "silent" || p.Tags["from"] != "answering" || p.Fields["attempts_since_reply"] != 3 {
+		t.Fatalf("change: %+v", p)
+	}
+	// Another attempt with the same state is not a change.
+	if p := tr.Observe(key, "Pine Hill RPT", brief(diag.StateSilent, 4), now.Add(3*time.Minute)); p != nil {
+		t.Fatalf("same state: %+v", p)
+	}
+	found := false
+	for _, n := range Measurements {
+		found = found || n == MReachability
+	}
+	if !found || MReachability != "reachability" {
+		t.Errorf("measurement %q not listed", MReachability)
 	}
 }

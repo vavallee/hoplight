@@ -1,6 +1,7 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { ReachedThrough, RouteHistory, RouteRange, RouteSegments } from './remoteTypes'
 import type {
   AddContactRequest,
   ApiErrorBody,
@@ -36,9 +37,14 @@ import type {
   Message,
   MessageFilter,
   LinkSample,
+  Marker,
+  MarkerCreate,
+  MarkerPatch,
   Neighbor,
   NodeActivity,
   NodeClock,
+  Reachability,
+  TxState,
   OwnerInfo,
   Packet,
   PacketDetail,
@@ -210,6 +216,7 @@ export const api = {
 
   // radio
   radio: () => request<RadioResponse>(`${V1}/radio`),
+  radioTx: () => request<TxState>(`${V1}/radio/tx`),
   patchRadioConfig: (patch: RadioConfigPatch) => request<RadioState>(`${V1}/radio/config`, { method: 'PATCH', body: patch }),
   radioAdvanced: () => request<RadioAdvanced>(`${V1}/radio/advanced`),
   radioSamples: (since = '24h') => request<RadioSample[]>(`${V1}/radio/samples`, { query: { since } }),
@@ -237,7 +244,17 @@ export const api = {
   contactHistory: <T = unknown>(key: string, kind: 'status' | 'lpp', since = '168h', limit = 1000) =>
     request<TelemetryPoint<T>[]>(`${V1}/contacts/${enc(key)}/history`, { query: { kind, since, limit } }),
   storedNeighbours: (key: string) => request<Neighbor[]>(`${V1}/contacts/${enc(key)}/neighbours`),
+  contactReachability: (key: string) => request<Reachability>(`${V1}/contacts/${enc(key)}/reachability`),
   contactLinks: (key: string, since = '168h') => request<LinkSample[]>(`${V1}/contacts/${enc(key)}/links`, { query: { since } }),
+  contactRouteHistory: (key: string, range: RouteRange = {}) => request<RouteHistory>(`${V1}/contacts/${enc(key)}/route-history`, { query: { ...range } }),
+  contactRouteSegments: (key: string, range: RouteRange = {}) => request<RouteSegments>(`${V1}/contacts/${enc(key)}/route-segments`, { query: { ...range } }),
+  contactReachedThrough: (key: string, range: RouteRange = {}) => request<ReachedThrough>(`${V1}/contacts/${enc(key)}/reached-through`, { query: { ...range } }),
+  contactMarkers: (key: string, range: { from?: string; to?: string } = {}) =>
+    request<Marker[]>(`${V1}/contacts/${enc(key)}/markers`, { query: range }),
+  createMarker: (key: string, m: MarkerCreate) => request<Marker>(`${V1}/contacts/${enc(key)}/markers`, { method: 'POST', body: m }),
+  patchMarker: (key: string, id: number, patch: MarkerPatch) =>
+    request<Marker>(`${V1}/contacts/${enc(key)}/markers/${id}`, { method: 'PATCH', body: patch }),
+  deleteMarker: (key: string, id: number) => request<void>(`${V1}/contacts/${enc(key)}/markers/${id}`, { method: 'DELETE' }),
   resetPath: (key: string) => request<void>(`${V1}/contacts/${enc(key)}/reset-path`, { method: 'POST' }),
   setPath: (key: string, hops: string[]) => request<void>(`${V1}/contacts/${enc(key)}/path`, { method: 'PUT', body: { hops } }),
   discoverPath: (key: string) => request<PathResult>(`${V1}/contacts/${enc(key)}/discover-path`, { method: 'POST' }),
@@ -284,6 +301,8 @@ export const api = {
   startRepeatTrace: (p: Partial<RepeatTraceParams> & { hops: string[] }) =>
     request<{ id: number }>(`${V1}/diag/repeat-trace`, { method: 'POST', body: p }),
   diagRuns: (limit = 50) => request<DiagRun[]>(`${V1}/diag/runs`, { query: { limit } }),
+  /** Link tests of this repeater and repeat traces that target it, newest first. */
+  diagRunsFor: (repeater: string, limit = 50) => request<DiagRun[]>(`${V1}/diag/runs`, { query: { repeater, limit } }),
   diagRun: (id: number) => request<DiagRun>(`${V1}/diag/runs/${id}`),
   cancelDiagRun: (id: number) => request<void>(`${V1}/diag/runs/${id}/cancel`, { method: 'POST' }),
   diagPolicy: () => request<DiagPolicy>(`${V1}/diag/policy`),

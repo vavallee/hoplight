@@ -68,7 +68,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <p className="text-sm font-medium text-zinc-100">{t.title}</p>
                 {t.detail && <p className="mt-0.5 text-xs break-words text-zinc-400">{t.detail}</p>}
               </div>
-              <button type="button" onClick={() => dismiss(t.id)} aria-label="Dismiss" className="rounded p-0.5 text-zinc-500 hover:text-zinc-200">
+              <button type="button" onClick={() => dismiss(t.id)} aria-label="Dismiss" className="rounded p-0.5 text-zinc-400 hover:text-zinc-200">
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>

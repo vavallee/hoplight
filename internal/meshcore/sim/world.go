@@ -9,6 +9,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"sort"
+	"time"
 
 	"filippo.io/edwards25519"
 
@@ -78,22 +79,37 @@ type node struct {
 	path      []int
 	hops      int
 	reachable bool
-	owner     string
-	uptime0   uint32 // uptime at sim start
-	battMV    int
-	tempC     float64
-	advertAt  uint32 // last advert timestamp
+	// Scenario nodes (Options.Scenarios): silent nodes are offline and never
+	// answer or forward; skew is the node clock's error in seconds; rebootEvery
+	// is the reboot period in seconds.
+	scen        bool
+	silent      bool
+	skew        int64
+	rebootEvery int64
+	owner       string
+	uptime0     uint32 // uptime at sim start
+	battMV      int
+	tempC       float64
+	advertAt    uint32        // last advert timestamp
+	cfg         *nodeSettings // remote CLI settings, created on first use
 }
 
 type world struct {
 	nodes []*node
 	// snr[a][b] is the SNR in dB at which b hears a (only for linked pairs).
 	snr map[[2]int]float64
+	// Set only with Options.Scenarios: seed and clock for time-varying links.
+	seed  uint64
+	nowFn func() time.Time
+	scen  *scenario
 }
 
 func (w *world) linkSNR(from, to int) (float64, bool) {
-	v, ok := w.snr[[2]int{from, to}]
-	return v, ok
+	if w.scen == nil {
+		v, ok := w.snr[[2]int{from, to}]
+		return v, ok
+	}
+	return w.linkAt(from, to, w.nowFn())
 }
 
 func (w *world) linked(a, b int) bool {
@@ -236,6 +252,10 @@ func buildWorld(rng *rand.Rand, o Options, selfName string) *world {
 		nd.path, nd.reachable = w.route(nd.idx)
 		nd.hops = len(nd.path)
 		nd.direct = w.linked(0, nd.idx)
+	}
+	if o.Scenarios {
+		w.seed = o.Seed
+		w.addScenario(rng, o, newID)
 	}
 	return w
 }

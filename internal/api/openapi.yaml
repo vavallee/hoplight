@@ -138,10 +138,18 @@ paths:
   /radio:
     get:
       tags: [radio]
-      summary: "Connection state, device/self info and last stats sample"
+      summary: "Connection state, device/self info, last stats sample, and the demodulator SNR limit (decode_limit_db for the current spreading factor, null when not connected; decode_limits for SF5-SF12)"
       x-permission: "read"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/tx:
+    get:
+      tags: [radio]
+      summary: "Transmit pacing a request made now would meet: min_gap_ms, next_allowed_at (Unix ms, null when one could go now), queued, estimated_wait_ms, queue_limit_ms, busy (a new interactive request is refused), and the caller's user_limit_per_minute and user_used. Read-only, sends nothing."
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {$ref: "#/components/schemas/TxState"}}}}
         default: {$ref: "#/components/responses/Error"}
   /radio/config:
     patch:
@@ -355,10 +363,105 @@ paths:
       - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
     get:
       tags: [contacts]
-      summary: "Link samples for a repeater: neighbour-table SNRs and traces through it (since=7d)"
+      summary: "Link samples for a repeater: neighbour-table SNRs and traces through it, including traces routed through relays (since=7d)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/LinkSample"}}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/markers:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Event markers on a node's timeline, oldest first (from and to are RFC 3339, inclusive, both optional; at most 1000)"
+      x-permission: "read"
+      parameters:
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Marker"}}}}}
+        default: {$ref: "#/components/responses/Error"}
+    post:
+      tags: [contacts]
+      summary: "Mark an event (antenna moved, power changed) on a node's timeline; 201 with the marker"
+      x-permission: "network:diagnose"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/MarkerCreate"}}}
+      responses:
+        "2XX": {description: Created, content: {application/json: {schema: {$ref: "#/components/schemas/Marker"}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/markers/{id}:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    patch:
+      tags: [contacts]
+      summary: "Change a marker's time, kind, label or note"
+      x-permission: "network:diagnose"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/MarkerPatch"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {$ref: "#/components/schemas/Marker"}}}}
+        default: {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [contacts]
+      summary: "Delete a marker"
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Deleted}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/reachability:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Reachability summary: answering, heard_not_answering, silent or never_replied, with last reply and its kind, last heard, expected interval, attempts_since_reply and last_attempt_at (requests HopLight sent that nobody answered), and how the node is reached (route, hops, out path with relay names). Times are Unix ms. Rules in docs/api.md."
       x-permission: "read"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/route-history:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+      - {name: from, in: query, required: false, description: "Start of the range, RFC 3339 or Unix ms; default the first record", schema: {type: string}}
+      - {name: to, in: query, required: false, description: "End of the range, RFC 3339 or Unix ms; default now", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "The stored route HopLight uses to reach the node over time: each stretch with its relays (names where the hashes resolve), hash size, first_seen, last_seen, until (when the next route replaced it), heard_hops and heard_count (hop count of packets heard while it was stored), and changes (route changes inside the range). Times are Unix ms. Routes older than migration 0007 are not recorded."
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/route-segments:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+      - {name: from, in: query, required: false, description: "Start of the range, RFC 3339 or Unix ms", schema: {type: string}}
+      - {name: to, in: query, required: false, description: "End of the range, RFC 3339 or Unix ms", schema: {type: string}}
+      - {name: since, in: query, required: false, description: "Duration or Unix ms, used when from is absent; default 168h", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Every hop of the route from this radio to the node (nodes: companion, relays, repeater; segments with from and to resolved to nodes) with the readings of traces that covered it: fwd_snr (towards the node), rev_snr, ts, sf. route is direct, remote or unknown; source says whether the relays come from the stored out path, the newest trace through relays, or nothing. A relay whose hash fits several nodes is marked ambiguous with its candidates."
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/reached-through:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+      - {name: from, in: query, required: false, description: "Start of the range, RFC 3339 or Unix ms", schema: {type: string}}
+      - {name: to, in: query, required: false, description: "End of the range, RFC 3339 or Unix ms", schema: {type: string}}
+      - {name: since, in: query, required: false, description: "Duration or Unix ms, used when from is absent; default 168h", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Nodes whose stored route, or whose adverts heard in the range, pass through this repeater: per node key, name, last_seen, count and via (evidence out_path or advert, position of this repeater among the relays, of, count, last_seen, ambiguous when the hop hash also fits another repeater)."
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        "404": {$ref: "#/components/responses/Error"}
         default: {$ref: "#/components/responses/Error"}
   /contacts/{key}/reset-path:
     parameters:
@@ -574,17 +677,17 @@ paths:
   /diag/trace:
     post:
       tags: [diagnostics]
-      summary: "Trace a path ({hops, hash_size})"
+      summary: "Trace a path ({hops, hash_size, target?, via?}); target and via are stored with the trace"
       x-permission: "network:diagnose"
       requestBody:
-        content: {application/json: {schema: {type: object}}}
+        content: {application/json: {schema: {$ref: "#/components/schemas/TraceRequest"}}}
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
         default: {$ref: "#/components/responses/Error"}
   /diag/traces:
     get:
       tags: [diagnostics]
-      summary: "Trace history (run_id=, limit=)"
+      summary: "Trace history (run_id=, limit=); each trace carries target, route (direct, remote or unknown) and via"
       x-permission: "read"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
@@ -613,7 +716,7 @@ paths:
   /diag/repeat-trace:
     post:
       tags: [diagnostics]
-      summary: "Start a repeated trace"
+      summary: "Start a repeated trace ({hops, hash_size, count, spacing_secs, target?, via?})"
       x-permission: "network:diagnose"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
@@ -621,7 +724,7 @@ paths:
   /diag/runs:
     get:
       tags: [diagnostics]
-      summary: "Diagnostic runs"
+      summary: "Diagnostic runs (limit=50; repeater=<64 hex> keeps the link tests of that repeater and the repeat traces that target it)"
       x-permission: "read"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
@@ -681,7 +784,7 @@ paths:
   /network/repeaters:
     get:
       tags: [network]
-      summary: "Relay activity and last-hop signal per node"
+      summary: "Relay activity and last-hop signal per node; nodes that are known contacts also carry a compact reachability object (state, since, last_reply_at, last_reply_kind, last_heard_at, expected_interval_secs, reply_window_secs, attempts_since_reply, last_attempt_at)"
       x-permission: "read"
       parameters:
         - {name: since, in: query, schema: {type: string}, description: "Window, e.g. 24h"}
@@ -823,6 +926,36 @@ components:
             type: object
             properties: {error: {type: string}, code: {type: string}}
   schemas:
+    Marker:
+      type: object
+      properties:
+        id: {type: integer}
+        public_key: {type: string}
+        at: {type: string, format: date-time, description: "When the event happened"}
+        kind: {type: string, enum: [antenna, power, firmware, config, note]}
+        label: {type: string, maxLength: 80}
+        note: {type: string, maxLength: 1000}
+        readings: {type: object, description: "Optional snapshot of readings when the marker was made (at most 2048 bytes of JSON)"}
+        created_by: {type: integer, nullable: true}
+        created_at: {type: string, format: date-time}
+    MarkerCreate:
+      type: object
+      additionalProperties: false
+      required: [kind, label]
+      properties:
+        at: {type: string, format: date-time, description: "Default: now"}
+        kind: {type: string, enum: [antenna, power, firmware, config, note]}
+        label: {type: string, maxLength: 80}
+        note: {type: string, maxLength: 1000}
+        readings: {type: object}
+    MarkerPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        at: {type: string, format: date-time}
+        kind: {type: string, enum: [antenna, power, firmware, config, note]}
+        label: {type: string, maxLength: 80}
+        note: {type: string, maxLength: 1000}
     LoginRequest:
       type: object
       additionalProperties: false
@@ -901,6 +1034,41 @@ components:
         favorite: {type: boolean}
         blocked: {type: boolean}
         notes: {type: string}
+    TraceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        hops: {type: array, items: {type: string}, description: "hex hashes, hash_size bytes each"}
+        hash_size: {type: integer, description: "1, 2, 4 or 8; default 1"}
+        target: {type: string, description: "hex key or prefix of the node the trace measures; optional"}
+        via: {type: array, items: {type: string}, description: "relays before the target; must be the first hops. With a target and no via the route is stored as direct, with via as remote, otherwise unknown"}
+    LinkSample:
+      type: object
+      required: [ts, peer, source, ok, route, via, from, to]
+      properties:
+        ts: {type: integer, description: "ms since epoch"}
+        peer: {type: string, description: "the other end of the segment: full key when one known node matches, else the hash or prefix; empty for the companion radio"}
+        source: {type: string, enum: [neighbours, trace]}
+        ok: {type: boolean}
+        tx_snr: {type: number, description: "SNR at which the peer heard the repeater; absent when not measured"}
+        rx_snr: {type: number, description: "SNR at which the repeater heard the peer; absent when not measured"}
+        route: {type: string, enum: [direct, remote], description: "direct: no relay before the repeater (always so for neighbours); remote: the trace went through the relays in via"}
+        via: {type: array, items: {type: string}, description: "relays before the repeater in path order (key when known, else hash); empty when direct"}
+        from: {type: string, description: "segment end: 'companion', a key or a hash. Path order for traces; for neighbours the neighbour"}
+        to: {type: string, description: "the other segment end, as from"}
+        sf: {type: [integer, "null"], description: "spreading factor of the radio when the sample was recorded; null on samples recorded before it was stored. Margin = SNR - decode limit at this sf"}
+    TxState:
+      type: object
+      required: [min_gap_ms, next_allowed_at, queued, estimated_wait_ms, queue_limit_ms, busy, user_limit_per_minute, user_used]
+      properties:
+        min_gap_ms: {type: integer, description: "least time between two transmissions"}
+        next_allowed_at: {type: [integer, "null"], description: "when the next transmission may start, ms since epoch; null when one could start now"}
+        queued: {type: integer, description: "requests waiting for a slot"}
+        estimated_wait_ms: {type: integer, description: "time to the next slot plus min_gap_ms for each queued request"}
+        queue_limit_ms: {type: integer, description: "longest an interactive request waits; diagnostic runs and the poller wait however long it takes"}
+        busy: {type: boolean, description: "estimated_wait_ms exceeds queue_limit_ms, so a new interactive request is refused"}
+        user_limit_per_minute: {type: integer, description: "transmissions one user may start per minute; 0 when the caller is not a signed-in user"}
+        user_used: {type: integer, description: "transmissions the caller started in the last minute"}
     LinkTest:
       type: object
       additionalProperties: false

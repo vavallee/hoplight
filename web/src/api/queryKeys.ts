@@ -12,6 +12,7 @@ export const qk = {
 
   radio: ['radio'] as const,
   radioAdvanced: ['radio', 'advanced'] as const,
+  radioTx: ['radio', 'tx'] as const,
   samplesAll: ['radio', 'samples'] as const,
   samples: (since: string) => ['radio', 'samples', since] as const,
   selfTelemetry: ['radio', 'self-telemetry'] as const,
@@ -23,7 +24,12 @@ export const qk = {
   contactAdverts: (key: string) => ['contacts', 'adverts', key] as const,
   contactHistory: (key: string, kind: 'status' | 'lpp') => ['contacts', 'history', key, kind] as const,
   storedNeighbours: (key: string) => ['contacts', 'neighbours', key] as const,
+  contactReachability: (key: string) => ['contacts', 'reachability', key] as const,
   contactLinks: (key: string, since: string) => ['contacts', 'links', key, since] as const,
+  contactRouteHistory: (key: string, range: string) => ['contacts', 'route-history', key, range] as const,
+  contactRouteSegments: (key: string, range: string) => ['contacts', 'route-segments', key, range] as const,
+  contactReachedThrough: (key: string, range: string) => ['contacts', 'reached-through', key, range] as const,
+  contactMarkers: (key: string) => ['contacts', 'markers', key] as const,
   contactExport: (key: string) => ['contacts', 'export', key] as const,
 
   channels: ['channels'] as const,
@@ -38,6 +44,7 @@ export const qk = {
 
   traces: ['diag', 'traces'] as const,
   diagRuns: ['diag', 'runs'] as const,
+  diagRunsFor: (key: string) => ['diag', 'runs', 'repeater', key] as const,
   diagRun: (id: number) => ['diag', 'run', id] as const,
   diagPolicy: ['diag', 'policy'] as const,
 

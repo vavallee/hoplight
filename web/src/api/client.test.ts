@@ -93,3 +93,40 @@ describe('api client', () => {
     expect(loginUrl('/')).toBe('/login')
   })
 })
+
+describe('event marker calls', () => {
+  beforeEach(() => setCsrfToken('tok-123'))
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    setCsrfToken(undefined)
+  })
+  const key = 'ab'.repeat(32)
+
+  it('lists markers with an optional time range', async () => {
+    const f = mockFetch(200, [])
+    await api.contactMarkers(key, { from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z' })
+    expect(f.mock.calls[0][0]).toBe(`/api/v1/contacts/${key}/markers?from=2026-12-01T00%3A00%3A00Z&to=2026-12-02T00%3A00%3A00Z`)
+    await api.contactMarkers(key)
+    expect(f.mock.calls[1][0]).toBe(`/api/v1/contacts/${key}/markers`)
+  })
+  it('reads route history, route segments and reached-through with a time range', async () => {
+    const f = mockFetch(200, {})
+    await api.contactRouteHistory(key, { from: 1_800_000_000_000, to: 1_800_000_600_000 })
+    expect(f.mock.calls[0][0]).toBe(`/api/v1/contacts/${key}/route-history?from=1800000000000&to=1800000600000`)
+    await api.contactRouteSegments(key, { since: '168h' })
+    expect(f.mock.calls[1][0]).toBe(`/api/v1/contacts/${key}/route-segments?since=168h`)
+    await api.contactReachedThrough(key, {})
+    expect(f.mock.calls[2][0]).toBe(`/api/v1/contacts/${key}/reached-through`)
+  })
+  it('creates, patches and deletes', async () => {
+    const f = mockFetch(200, {})
+    await api.createMarker(key, { kind: 'antenna', label: 'Moved', readings: { snr_db: 4 } })
+    expect(f.mock.calls[0][1].method).toBe('POST')
+    expect(JSON.parse(f.mock.calls[0][1].body as string)).toEqual({ kind: 'antenna', label: 'Moved', readings: { snr_db: 4 } })
+    await api.patchMarker(key, 5, { label: 'Moved again' })
+    expect(f.mock.calls[1][0]).toBe(`/api/v1/contacts/${key}/markers/5`)
+    expect(f.mock.calls[1][1].method).toBe('PATCH')
+    await api.deleteMarker(key, 5)
+    expect(f.mock.calls[2][1].method).toBe('DELETE')
+  })
+})

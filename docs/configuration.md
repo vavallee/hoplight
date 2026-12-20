@@ -36,6 +36,30 @@ HopLight reads its configuration from environment variables only. Any variable c
 | `HOPLIGHT_RADIO_TX_MIN_GAP` | `2s` | Minimum gap between transmissions caused by requests (adverts, logins, status, traces and so on). Requests queue for up to 20 s, and one user can start at most 20 a minute; diagnostic runs wait their turn. Messages are not delayed. |
 | `HOPLIGHT_REPEATER_POLL` | `0` (off) | Request status and telemetry from every **favourite** repeater and room server this often, at least `15m`, and each favourite repeater's neighbour table at most hourly, so their figures reach the metrics exporters. Each request is a transmission and waits its turn; when a status request goes unanswered and a password is saved, HopLight logs in and asks again. |
 | `HOPLIGHT_SIM_SEED` | `1` | Seed for the simulated mesh |
+| `HOPLIGHT_SIM_SEED_HISTORY` | `0` (off) | With `HOPLIGHT_RADIO_TRANSPORT=sim` only: store this much generated history (`14d`, `336h`, `1d12h`; at most `60d`) of repeater status, neighbour tables, traces, adverts and radio samples at startup, when the database has no telemetry, neighbour or trace rows and has not been seeded before. Setting it with any other transport is a startup error. See [Simulator](#simulator). |
+
+### Simulator
+
+`HOPLIGHT_RADIO_TRANSPORT=sim` runs a built-in simulated mesh (25 nodes from `HOPLIGHT_SIM_SEED`) for demos and development. On top of the random nodes it always contains these repeaters, placed on invented coordinates around the simulated radio, whose names are fixed and whose keys follow from the seed (list them with `GET /api/contacts`):
+
+| Name | What it is |
+|---|---|
+| Maple Bluff RPT | Heard at zero hops. Six zero-hop neighbours: Quarry Gate (strong), Mill Creek, Hawk Point, Stone Bridge (asymmetric: about 12 dB apart between the two directions), Elm Crossing (near the SF7 decode limit, about -7 dB) and Fox Run (marginal). |
+| Low Pass RPT, Tall Pine RPT | Relays: the first is heard at zero hops, the second behind it. |
+| Cedar Gap RPT | Remote repeater behind both relays (stored out path of two hops), with its own neighbours Dune Top, Salt Flat and Wind Gap. Its clock is 90 minutes slow. |
+| Fern Hollow RPT | Silent: a known contact whose last advert is 19 days old and which never answers (requests time out, traces through it die). |
+| Aspen Flat RPT | Answers, but has never been contacted: no saved password, no history, no stored path. |
+
+The simulated repeaters report what real firmware reports: noise floor with a day and night pattern and an afternoon rise, counters that only increase until an occasional reboot, receive errors, last SNR and RSSI, neighbour tables with SNR and seconds since heard, traces with an SNR per hop (and occasional losses on weak links), and anonymous requests answered without a login. Links fade slowly through the day. Two of Maple Bluff's neighbours (Mill Creek and Hawk Point) gain 5 to 6 dB at 14:00 UTC, six days before the day the simulator started, as if its antenna had been moved.
+
+`HOPLIGHT_SIM_SEED_HISTORY` stores history for Maple Bluff, Cedar Gap and the two relays, all ending at the time of startup and following the same model as the live replies, so a new development instance has weeks of charts at once:
+
+```sh
+HOPLIGHT_RADIO_TRANSPORT=sim HOPLIGHT_SIM_SEED_HISTORY=14d \
+HOPLIGHT_BOOTSTRAP_ADMIN_PASSWORD=change-me HOPLIGHT_DATA_DIR=./dev-data hoplight
+```
+
+It runs once per database: a restart does not add more, and a database that already holds history is left alone. To start again, delete the data directory. Default admin password for logging in to the simulated repeaters is `password` (read-only: `guest`).
 
 ## Authentication
 
@@ -143,12 +167,13 @@ The `influxdb` and `postgres` integrations store time series. Add them under Adm
 | `packet` | `type`, `route`, `relay` (last hop) | `count`, `hops`, `bytes`, `snr_db`, `rssi_dbm`, `duplicate`, `decrypted` | every packet heard |
 | `message` | `kind`, `direction` | `count`, `heard`, `snr_db`, `rssi_dbm`, `hops` | every message |
 | `dm_delivery` | `status` | `count`, `attempts` | an outgoing direct message is delivered or fails |
-| `trace` | `ok`, `path` (hops joined by `>`), `target` (far node of an out-and-back path such as `6d>ab>6d`) | `count`, `hops`, `duration_ms` | every trace |
-| `trace_hop` | `hop`, `node` (receiver: hash, or `self` for the return), `from` (sender), `path`, `target` | `snr_db` | every trace |
+| `trace` | `ok`, `path` (hops joined by `>`), `target` (far node of an out-and-back path such as `6d>ab>6d`), `route` (`direct`, `remote` or `unknown`: how the trace reached its target) | `count`, `hops`, `duration_ms` | every trace |
+| `trace_hop` | `hop`, `node` (receiver: hash, or `self` for the return), `from` (sender), `path`, `target`, `route` | `snr_db`, `margin_db` (SNR above the decode limit at the radio's spreading factor when the trace was sent; left out when that is unknown) | every trace |
 | `repeater_status` | `node` (12-digit key prefix), `name` | `battery_v`, `noise_floor_dbm`, `last_rssi_dbm`, `last_snr_db`, `tx_queue`, `uptime_s`, `tx_air_s`, `tx_air_pct`, `rx_air_s`, `packets_recv`, `packets_sent`, flood/direct counters, `err_events`, `recv_errors` | each status request |
 | `telemetry` | `node`, `name`, `channel`, `sensor`, `unit` | `value`, or one field per component (`lat`, `lon`, …) | each telemetry request |
+| `reachability` | `node`, `name`, `state` (`answering`, `heard_not_answering`, `silent`, `never_replied`), `from` (the previous state; absent on the first point after HopLight starts) | `changed` (1), `attempts_since_reply` | a repeater's or room server's state changed, checked every minute; the first check after start writes one point per node as a starting state. Rules in [api.md](api.md#repeater-reachability). |
 | `nodes_heard` | `type`, `window` (`1h`, `24h`, `7d`) | `count` | every minute |
-| `repeater_neighbour` | `node`, `name` (the repeater), `neighbour` (12-digit key prefix, or the hash when the contact is unknown), `neighbour_name` | `snr_db` (how well the repeater hears that neighbour) | each neighbour-table request; stamped with the minute the repeater last heard the neighbour, so re-reading an unchanged entry overwrites it. Entries older than 30 days are skipped. |
+| `repeater_neighbour` | `node`, `name` (the repeater), `neighbour` (12-digit key prefix, or the hash when the contact is unknown), `neighbour_name`, `route` (always `direct`: a neighbour is one radio hop away) | `snr_db` (how well the repeater hears that neighbour), `margin_db` (as above, at the spreading factor in force when the table was fetched; left out when unknown) | each neighbour-table request; stamped with the minute the repeater last heard the neighbour, so re-reading an unchanged entry overwrites it. Entries older than 30 days are skipped. |
 
 Every field is a float. Points are written every 10 seconds, or at 1000. While a destination is down, up to 50,000 points are kept and retried with a growing delay (at most 5 minutes); older points are dropped first.
 
