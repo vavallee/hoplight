@@ -78,3 +78,37 @@ func TestRepeaterLinks(t *testing.T) {
 		t.Errorf("failed trace sample %+v", f)
 	}
 }
+
+func TestLinkSamplesCarrySpreadingFactor(t *testing.T) {
+	ctx := context.Background()
+	box, _ := secretbox.New(make([]byte, 32))
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "t.db"), box)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	rep := "c0ffee01aa11bb22cc33dd44ee55ff66778899aabbccddeeff00112233445566"
+	snr, ago := 5.5, int64(10)
+	sf10, sf7 := 10, 7
+	if err := st.ReplaceNeighbors(ctx, rep, []store.Neighbor{{Neighbor: "b0b0cafe", SNR: &snr, HeardSecsAgo: &ago, SF: &sf10}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tr := range []store.TraceRecord{
+		{HashSize: 4, Path: []string{"c0ffee01"}, OK: true, SNRs: []float64{12, 11.5}, SF: &sf7},
+		{HashSize: 4, Path: []string{"c0ffee01"}, OK: true, SNRs: []float64{12, 11.5}}, // recorded before sf was stored
+	} {
+		if _, err := st.InsertTrace(ctx, &tr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := repeaterLinks(ctx, st, rep, time.Now().Add(-time.Hour).UnixMilli())
+	if err != nil || len(got) != 3 {
+		t.Fatalf("%v %+v", err, got)
+	}
+	if got[0].Source != "neighbours" || got[0].SF == nil || *got[0].SF != 10 {
+		t.Errorf("neighbour sample sf: %+v", got[0])
+	}
+	if got[1].SF == nil || *got[1].SF != 7 || got[2].SF != nil {
+		t.Errorf("trace samples sf: %v %v", got[1].SF, got[2].SF)
+	}
+}

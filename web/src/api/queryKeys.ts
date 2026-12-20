@@ -12,6 +12,7 @@ export const qk = {
 
   radio: ['radio'] as const,
   radioAdvanced: ['radio', 'advanced'] as const,
+  radioTx: ['radio', 'tx'] as const,
   samplesAll: ['radio', 'samples'] as const,
   samples: (since: string) => ['radio', 'samples', since] as const,
   selfTelemetry: ['radio', 'self-telemetry'] as const,

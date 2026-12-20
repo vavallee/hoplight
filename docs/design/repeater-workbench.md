@@ -1,8 +1,8 @@
 # Repeater workbench: design
 
-Status: proposal, written against `workbench` at `f9ec15c`. No product code is changed by this document.
+Status: reconciled with the backend as merged into `workbench` at `07bf83b`, plus the changes of the `wb-backend2` branch (request attempts, transmit pacing, per-sample spreading factor, export, event stream). Sections 1 to 3 and 5 to 8 are still a proposal for the UI; section 4 describes what exists and marks what does not.
 
-Five backend branches are being built in parallel while this is written: `wb-route`, `wb-reach`, `wb-markers`, `wb-decode`, `wb-sim`. Section 4 proposes shapes for what they build. **This document will be reconciled with what those branches ship**; where a shipped name differs, the shipped name wins and this document is edited, not the code.
+Five backend branches were built in parallel with the first draft of this document: `wb-route`, `wb-reach`, `wb-markers`, `wb-decode`, `wb-sim` (the last is still in progress). Where their names differed from the first draft, the shipped name won and this document was edited, not the code. Where the draft's proposal was better and cheap (a spreading factor stored with each sample, attempts counted for every kind of request, transmit pacing in the API), it was built instead and section 4 says so.
 
 Wireframes are SVG files in [`workbench/`](workbench/). They are wireframes: they fix structure, content and states, not final spacing or colour values. All names in them (Pine Hill RPT, Old Mill RPT, Lighthouse RPT, Ridge RPT, Silo RPT) are invented.
 
@@ -79,7 +79,7 @@ Input: `Contact.out_path_len` (-1 = unknown, flood) and `Contact.last_hops` (hop
 
 ### 2.3 Margin
 
-`margin_db = snr_db - decode_limit_db(sf)`, where `sf` is the spreading factor of *my radio* when the sample was taken, and `decode_limit_db` is the table in section 4.4 (SF8: -10 dB).
+`margin_db = snr_db - decode_limit_db(sf)`, where `sf` is the spreading factor of *my radio* when the sample was taken, and `decode_limit_db` is the table in section 4.4 (SF8: -10 dB). `sf` is stored with each trace and neighbour snapshot and returned as `LinkSample.sf`; when it is null (a row from before it was stored) the radio's current factor is used and the row says so.
 
 Margin bands, one function `marginLevel(m)` in `web/src/lib/signal.ts` returning the existing `SignalLevel` type, so `LEVEL_COLOR`, `LEVEL_PILL` and `LEVEL_TEXT` keep working:
 
@@ -100,28 +100,27 @@ Two properties of the data the UI must respect:
 
 ### 2.4 Reachability states
 
-Computed server-side (section 4.2) so that the Repeaters list, the API and the exporter agree.
+Computed server-side (section 4.2) so that the Repeaters list, the API and the exporter agree. The rules are implemented by `ClassifyReachability` in `internal/diag/reachability.go`, and are the same in `docs/api.md`.
 
-Inputs, all in Unix milliseconds, for one repeater key:
+Inputs, all in Unix milliseconds, for one node:
 
-- `R = last_reply_at`: the newest time the repeater answered a request HopLight sent to it. A reply is any of: status, telemetry, neighbours, ACL, owner-info, login, remote CLI, or a trace that came back with `ok = true` and that repeater as its target.
-- `H = last_heard_at`: the newest time any packet from it was received (adverts, replies, relayed floods originating at it). This is `contacts.last_seen` (seconds in the store, multiplied by 1000). `H >= R` always, since a reply is a packet from it.
-- `W = reply_window`: `max(6 h, 3 x HOPLIGHT_REPEATER_POLL)` when polling is on, else 6 h.
-- `HW = heard_window`: 24 h.
+- `R = last_reply_at`: the newest time the node answered a request HopLight sent to it. A reply is any answered request: status, telemetry, neighbours, access list, owner info, login (a refusal is an answer), remote CLI, path discovery, or a trace aimed at that node that came back.
+- `H = last_heard_at`: the newest time anything from the node was heard (an advert or any packet, as `contacts.last_seen`, and adverts observed).
+- `W = reply_window_secs`: twice `HOPLIGHT_REPEATER_POLL` for a favourite, unblocked repeater or room server HopLight polls, else one hour.
 
 Rules, evaluated top to bottom, first match wins:
 
 | # | State (`state`) | Label | Rule |
 |---|---|---|---|
-| 1 | `never_replied` | Never replied | `R` is null. Sub-text: "heard 14 min ago" if `H` is set, plus the count of attempts if any. |
+| 1 | `never_replied` | Never replied | `R` is null. |
 | 2 | `answering` | Answering | `now - R <= W` |
-| 3 | `heard_not_answering` | Heard but not answering | `now - R > W` and `now - H <= HW` |
-| 4 | `silent` | Silent since `<time>` | otherwise (`now - R > W` and `now - H > HW`). `<time>` is `max(R, H)`, formatted relative ("2 d 4 h") with the absolute time on hover. |
+| 3 | `heard_not_answering` | Heard but not answering | `now - R > W` and `now - H <= W` |
+| 4 | `silent` | Silent since `<time>` | otherwise. `since = max(R, H) + W`, shown relative with the absolute time on hover. |
 
 Notes:
 
-- The state describes what has been *observed*. It does not claim the repeater is off. Rule 3 can also mean "nobody asked recently" when polling is off. The response therefore carries `attempts_since_reply` (requests sent after `R` that got no reply) and the UI always prints "last reply `<age>`, last asked `<age>`" under the chip, so the operator can tell "3 requests unanswered" from "not asked since".
-- A repeater polled every 15 min that misses one reply stays `answering` for up to `W` (6 h at the minimum). That is deliberate: a single lost packet over relays must not flip the chip. The window is returned in the response and shown in the chip's tooltip.
+- The state describes what has been *observed*. It does not claim the repeater is off. Rule 3 can also mean "nobody asked recently" when polling is off. Every response therefore carries `attempts_since_reply` (unanswered requests sent after `R`; all of them when there is no `R`) and `last_attempt_at`, and the UI prints under the chip either "3 requests unanswered since `<time>`" or "not asked since `<time>`" (and "not asked yet" when `last_attempt_at` is null). A `never_replied` node with attempts above 0 reads "asked, never answered"; with 0 it reads "not asked".
+- A repeater polled every 15 minutes that misses one reply stays `answering` for up to `W` (30 minutes). A single lost packet over relays can therefore flip the chip to `heard_not_answering` after two missed polls; the UI shows `attempts_since_reply` so that one miss is distinguishable from a dead link. The window is returned in the response and shown in the chip's tooltip.
 - States are text first: the chip always shows the label, the colour (green, amber, red, grey) and an icon are redundant.
 
 ---
@@ -147,7 +146,7 @@ NodeDetailPage (existing)
 
 Component `ConnectionHeader` containing `ReachChip`, `RouteStrip`, `ActionBar`, `PaceMeter`.
 
-- **ReachChip**: one of the four states of 2.4, with the sentence next to it: "last reply 2 min ago (status). Expected every 15 min." (the expectation shown only when polling is on).
+- **ReachChip**: one of the four states of 2.4, with the sentence next to it: "last reply 2 min ago (status). Expected every 15 min." (the expectation shown only when polling is on), and a second line from `attempts_since_reply` and `last_attempt_at`: "3 requests unanswered since 14:02" or "not asked since 09:10".
 - **Badge**: `DIRECT` or `REMOTE (N relays)` or `ROUTE UNKNOWN` from 2.2. The mismatch flag, when set, is a full-width amber bar under the strip with the sentence of 2.2.
 - **RouteStrip**: nodes left to right: *my radio -> relay 1 -> ... -> the repeater*. Each node is a box with its name and a second line (`SF8, limit -10`, `relay 1, hash 7a`, `repeater, 3 hops`). A relay whose hash resolves to several candidates is drawn dashed with "?" and opens the candidate list on activation (this reuses what `PathChain` already does, `web/src/components/PathChain.tsx`). Between boxes is a segment:
   - line colour = band of the *weaker* direction (2.3), thickness constant, dashed when below limit;
@@ -157,7 +156,7 @@ Component `ConnectionHeader` containing `ReachChip`, `RouteStrip`, `ActionBar`, 
   - **in-flight animation**: while a request to this repeater is in flight (trace, status, login, CLI), a dot travels along the strip from my radio at the pace of the real hops; on a reply it flashes the segment it came back over, on timeout it stops at the last segment that has an acknowledgement and turns amber. It listens to the existing WebSocket event stream (`web/src/api/ws.ts`) and uses SVG animation, no library. With `prefers-reduced-motion` the dot is replaced by the text "waiting for reply, 12 s".
   - Direct case: two boxes and one segment, plus the advert line "last advert 6 min ago, SNR +3.1 dB, source: advert".
 - **ActionBar**: primary **Request status** (one packet), then **Trace route**, **Link test** (opens `/diagnostics/link-test?repeater=<key>` as today), **Reset path**, and a **More** menu holding the items that exist today as links: Trace to it (`/diagnostics?hops=`), Neighbour discovery, Network links (`/health?tab=links`), Repeat trace. Nothing that exists today is removed (section 5.3 table).
-- **PaceMeter**: transmit pacing, visible next to the buttons. Source: the existing `GET /api/v1/diag/policy` (`min_spacing_secs`, `running_id`, `internal/api/diagapi.go:130`) plus a new field `tx` described in 4.5: `next_slot_in_ms`, `queued`, `user_remaining_this_minute`. It prints "Ready to transmit", or "Next transmit in 11 s, 1 ahead in the queue", and a bar that fills as the slot approaches. A button whose action needs a slot is not disabled while waiting; it queues and the meter shows the wait (the server already queues up to `maxTxQueue` = 20 s, `internal/radio/pace.go:16`).
+- **PaceMeter**: transmit pacing, visible next to the buttons. Source: `GET /api/v1/radio/tx` (4.5: `estimated_wait_ms`, `queued`, `busy`, `user_used` of `user_limit_per_minute`), refetched on the `node.request` event, with `GET /api/v1/diag/policy` (`min_spacing_secs`, `running_id`) for a run in progress. It prints "Ready to transmit", or "Next transmit in 11 s, 1 ahead in the queue" counted down from `estimated_wait_ms`, "Queue full, try in a moment" when `busy`, and a bar that fills as the slot approaches. A button whose action needs a slot is not disabled while waiting; it queues and the meter shows the wait (the server queues up to `queue_limit_ms` = 20 s, `maxTxQueue` in `internal/radio/pace.go`).
 - Phone (390 px): the strip turns vertical (three screens in [`workbench-links-phone.svg`](workbench/workbench-links-phone.svg)); the primary button and "Trace route" stay, the rest go under a **More** button; the header is not sticky but the state chip is repeated in the page top bar.
 
 ### 3.B Two lanes ([`workbench-links-desktop.svg`](workbench/workbench-links-desktop.svg), [`topology-polar.svg`](workbench/topology-polar.svg))
@@ -184,9 +183,9 @@ Row states: `never heard` (known neighbour, no reading in range: dotted gauge, r
 4. Actions: trace to this neighbour (`POST /diag/trace` with `[R, X, R]`), add a marker for it, open in Experiment.
 
 **Remote lane** (`RemoteLane`):
-1. *Route HopLight uses to reach this repeater*: the current stored route, and the route history (since, relays, kind) from `contact_paths` (4.1), each row with sent/delivered counts when the messages carry the path (assumed possible from `messages.path_len`; shown as "-" when not).
+1. *Route HopLight uses to reach this repeater*: the current stored route (`Reachability.path`, `route`, `hops`, 4.2) and the routes recorded on recent traces (`via` of each `TraceRecord`, 4.1). A history of out-path changes (`contact_paths`) is not built, so this list does not say when the stored route changed; the lane says "route history not recorded".
 2. *Per-hop SNR per segment of the last trace*: `HopSegmentList`, one line per segment with a mini two-sided gauge, same rules as the Direct gauge.
-3. *Reached only through this repeater*: nodes that, in every advert or message observed in range, arrived with this repeater's hash in their path; each row says how many hops beyond, and the evidence ("path of a heard advert", "path of a heard message", "trace"). These are claims with evidence and age, and are not drawn as links in the topology view unless a trace proved a link.
+3. *Reached only through this repeater*: nodes that, in every advert or message observed in range, arrived with this repeater's hash in their path; each row says how many hops beyond, and the evidence ("path of a heard advert", "path of a heard message", "trace"). These are claims with evidence and age, and are not drawn as links in the topology view unless a trace proved a link. **Needs a backend step that is not built** (4.1): until then the lane leaves this section out and says "not available yet".
 
 **TopologyPanel**: ringed view centred on this repeater, built with Cytoscape (`cytoscape` is already a dependency, with its built-in `concentric` layout; `web/src/features/topology/graph.ts` already builds elements from `/network/topology`). Ring 1 is the zero-hop neighbours, ring 2 one relay beyond, ring 3 two. Solid edges are measured links (width and colour from the weaker margin, label with the number); dotted edges are seen only in a path. A node with no reading is a dashed grey ring. Selection is shared with the lane (3.E).
 
@@ -198,7 +197,7 @@ On desktop the two panels are side by side below the lanes; on a phone they are 
 
 Purpose: find the best antenna position by comparing before and after. Nothing in this view transmits, except the aiming view (which says so).
 
-- **MarkerBar**: operator markers (4.3) as chips with kind, label and time; "+ Mark now" opens a form (label, optional note, kind, optional time, default now). Markers are drawn on **every** time chart on the page (flag at the time, label on hover and focus) and in the brush strip.
+- **MarkerBar**: operator markers (4.3, `GET /contacts/{key}/markers`) as chips with kind, label and time; "+ Mark now" opens a form (label, optional note, kind, optional time, default now). Markers are drawn on **every** time chart on the page (flag at the time, label on hover and focus) and in the brush strip.
 - **CompareBar**: choose windows A and B: "Use two markers" (A is from the previous marker to marker M, B from M to the next marker or now), or "Custom windows" (two range pickers), "Swap A/B".
 - **Same-hours warning**: shown when the windows differ by more than 25 percentage points in the share of samples taken between 06:00 and 18:00 local time, or differ in weekday/weekend mix by more than one day. Text names the difference ("A includes 4 nights, B includes 3 nights and a weekend day"). Buttons: "Match hours of day" (restrict both windows to hours both have) and "Dismiss".
 - **Chart with difference shading** (`CompareChart`): both windows plotted on one axis, offset so A and B overlay by time-within-window, with real dates in the tooltip. Dashed median lines; the area between the medians is shaded and labelled ("median +4.2 dB better"). Marker flags remain.
@@ -208,8 +207,8 @@ Purpose: find the best antenna position by comparing before and after. Nothing i
   - If a neighbour has fewer than 8 samples in either window, the verdict is `too few samples` (not `within scatter`, which would claim a measurement).
   Aggregate tiles from today's Performance card are kept but no longer say "more neighbours heard is better"; they show the number with no verdict word, and the neighbour-count tile has a "gained / lost" list (names) instead.
 - **Heatmaps** (`HourDayHeatmap`): hour of day (24 columns) by day (rows), cell = median of samples in that hour, colour = margin band for SNR heatmaps and a sequential scale for noise floor. Blank cell = no sample (dotted). Marker flag drawn across the rows at its time. Every cell is a focusable button with a tooltip (value, n, window); the heatmap has a table view like every chart. Heatmaps shown: SNR repeater hears the selected neighbour, SNR neighbour hears repeater, noise floor.
-- **RunList** (`RunList`): link-test and repeat-trace runs for this repeater from `GET /diag/runs` filtered client-side by `params.repeater` (the endpoint exists, `internal/api/diagapi.go:24`; a server-side `?repeater=` filter is added in 4.6). Each run shows time, kind, trace counts, median SNRs both ways and a gained/lost summary, and "Use as window A/B". This absorbs what `/diagnostics/runs` shows for this repeater.
-- **AimingView** (`AimingView`): full-screen on a phone, entered from the Experiment tab or from a trace row. Large numerals (84 px) for *I hear it* and *it hears me* (SNR in dB, with margin and band word below), peak hold per direction (tap resets), a 60-second trend strip for both directions, the word "rising / steady / falling" from the slope of the last six replies with a 1 dB dead band, an optional tone, and a **paced repeat-trace loop**: it sends a trace along the repeater's current route (`[R]` when direct, `[a, b, R, b, a]` behind relays) at the radio's paced interval (30 s default), shows the countdown and the queue, and a "Stop traces" button. It never sends faster than the pace; it uses the repeat-trace endpoint (`POST /diag/repeat-trace`, `PermDiagnose`) so the run is recorded and appears in the run list. **Mark position** (one tap, 64 px high) creates a marker of kind `position`, labelled "position N", whose note carries the median of the replies since the previous mark; the screen then shows the list of marked positions with a gauge each and "best so far". Sound: off by default, pitch follows margin, one short beep per reply, needs a tap to start (browser autoplay rule), Web Audio API only. Vibration is not used. The screen stays awake with the Screen Wake Lock API where it exists; otherwise a one-line note says it may sleep. This reads at arm's length: numerals, word and colour carry the same meaning.
+- **RunList** (`RunList`): link-test and repeat-trace runs for this repeater from `GET /diag/runs` filtered client-side by `params.repeater` (the endpoint exists, `internal/api/diagapi.go:24`; a server-side `?repeater=` filter is not built, 4.6). Each run shows time, kind, trace counts, median SNRs both ways and a gained/lost summary, and "Use as window A/B". This absorbs what `/diagnostics/runs` shows for this repeater.
+- **AimingView** (`AimingView`): full-screen on a phone, entered from the Experiment tab or from a trace row. Large numerals (84 px) for *I hear it* and *it hears me* (SNR in dB, with margin and band word below), peak hold per direction (tap resets), a 60-second trend strip for both directions, the word "rising / steady / falling" from the slope of the last six replies with a 1 dB dead band, an optional tone, and a **paced repeat-trace loop**: it sends a trace along the repeater's current route (`[R]` when direct, `[a, b, R, b, a]` behind relays) at the radio's paced interval (30 s default), shows the countdown and the queue, and a "Stop traces" button. It never sends faster than the pace; it uses the repeat-trace endpoint (`POST /diag/repeat-trace`, `PermDiagnose`) so the run is recorded and appears in the run list. **Mark position** (one tap, 64 px high) creates a marker of kind `antenna` (the shipped kinds are `antenna`, `power`, `firmware`, `config`, `note`; there is no `position`), labelled "position N", whose `readings` carry the position number and the median SNR both ways of the replies since the previous mark; the screen then shows the list of marked positions with a gauge each and "best so far". Sound: off by default, pitch follows margin, one short beep per reply, needs a tap to start (browser autoplay rule), Web Audio API only. Vibration is not used. The screen stays awake with the Screen Wake Lock API where it exists; otherwise a one-line note says it may sleep. This reads at arm's length: numerals, word and colour carry the same meaning.
 
 ### 3.D Manage ([`manage.svg`](workbench/manage.svg))
 
@@ -232,194 +231,128 @@ Phone order: SessionPanel, StatusPanel, ClockCard, SettingsForm, Console, Teleme
 
 ## 4. Data model and API
 
-Style notes read from the code: handlers live in `internal/api/*.go`, routes are mounted in `mountMesh` (`internal/api/mesh.go:76`) with `auth.Require(<permission>, handler)`; the permissions are `read`, `messages:send`, `network:diagnose`, `repeater:admin`, `radio:config`, `radio:secrets`, `admin` (`internal/auth/roles.go`); writes call `s.audit(r, "<action>", target, details, outcome)`; times are Unix milliseconds on server-side records and Unix seconds on `contacts.last_seen` and `first_seen`; `since=` takes a Go duration or Unix milliseconds (`sinceParam`, `internal/api/mesh.go:198`); JSON bodies are decoded strictly; errors are `{"error", "code"}`; every operation is in `internal/api/openapi.yaml` with `x-permission`; the store has numbered migrations in `internal/store/migrations/` (`0001_init.sql` to `0003_advert_seen.sql`). New migrations are `0004_...` and up; if two branches claim the same number, the later merge renumbers.
+This section describes what is built and merged into `workbench` (steps 1 to 4 of section 7, plus per-sample spreading factor, request attempts, transmit pacing, export and event-stream changes). Where the first draft of this document proposed a different name or shape, the shipped one is used here. What is still only proposed is marked **Not built**.
 
-### 4.1 Route and target on every measurement (`wb-route`)
+Conventions read from the code: handlers live in `internal/api/*.go`; routes are mounted in `mountMesh` (`internal/api/mesh.go`) with `auth.Require(<permission>, handler)`; the permissions are `read`, `messages:send`, `network:diagnose`, `repeater:admin`, `radio:config`, `radio:secrets`, `admin` (`internal/auth/roles.go`); writes call `s.audit(r, "<action>", target, details, outcome)`; server-side times are Unix milliseconds (`contacts.last_seen` and `first_seen` are Unix seconds; markers use RFC 3339 on the wire); `since=` takes a Go duration or Unix milliseconds (`sinceParam`); JSON bodies are decoded strictly; errors are `{"error", "code"}`; every operation is in `internal/api/openapi.yaml` with `x-permission`; migrations are numbered files in `internal/store/migrations/`.
 
-Today (read in `internal/store/migrations/0001_init.sql:200-222`, `internal/store/mesh.go:1018-1087`, `internal/api/links.go`):
-- `traces(id, ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error)`; `TraceRecord` has the same fields; no target, no route.
-- `neighbors(id, repeater_key, neighbor, snr, heard_secs_ago, ts)`; one batch of rows per fetch, so history is kept (`NeighborHistory`).
-- `repeaterLinks` recognises a trace only when `len(path) == 1 && is(path[0])` or `len(path) == 3 && is(path[0]) && is(path[2]) && !is(path[1])`.
-- `LinkSample` has `ts, peer, source, ok, tx_snr, rx_snr`; the companion is `peer == ""`.
-- Out path changes are not logged: `contacts.out_path` is overwritten (`SetContactPath`, `internal/store/mesh.go:298`).
+| Migration | Adds |
+|---|---|
+| `0004_trace_route.sql` | `traces.target`, `traces.route`, `traces.via` |
+| `0005_markers.sql` | table `node_markers` |
+| `0006_requests_sf.sql` | table `node_requests`; `traces.sf`, `neighbors.sf` |
 
-Proposed schema, `internal/store/migrations/0004_route.sql`:
+### 4.1 Route and target on every measurement
 
-```sql
--- NULL means "not recorded" (rows from before this migration); '' means "no relays" (direct).
-ALTER TABLE traces    ADD COLUMN target TEXT;   -- hex key or prefix of the node the trace is about
-ALTER TABLE traces    ADD COLUMN route  TEXT;   -- relays between my radio and the target, comma-separated hex
-ALTER TABLE neighbors ADD COLUMN route  TEXT;   -- relays between my radio and the repeater when the snapshot was fetched
-CREATE TABLE contact_paths (                    -- log of every change of a contact's out path
-    id         INTEGER PRIMARY KEY,
-    public_key TEXT    NOT NULL,
-    ts         INTEGER NOT NULL,                -- ms
-    path_len   INTEGER NOT NULL,                -- -1 = flood
-    path       TEXT    NOT NULL DEFAULT '',
-    source     TEXT    NOT NULL                 -- 'radio' | 'manual' | 'discover' | 'reset'
-);
-CREATE INDEX contact_paths_key ON contact_paths(public_key, ts);
-```
+Built: `internal/store/migrations/0004_trace_route.sql`, `internal/store/mesh.go` (`TraceRecord`, `InsertTrace`), `internal/radio/remote.go` (`Trace`, `TraceMeta`), `internal/diag/diag.go` (`MetaFor`), `internal/api/links.go` (`LinkSample`, `repeaterLinks`, `traceLinks`).
 
-Old rows stay `NULL`: the code never guesses a route for them. The UI shows "route not recorded" for samples older than the migration and the Direct lane then treats a sample as direct only when it came from the neighbour table of a repeater whose out path (from `contact_paths`, else the current one, marked "assumed") was zero hops.
+- A stored trace records `target` (key or hash prefix of the node measured, "" when not known), `route` (`direct`: no relay before the target; `remote`: through the relays in `via`; `unknown`) and `via` (the relays before the target, in order, as hashes of the trace's hash size). Rows from before the migration have `route = "unknown"` and `target = ""`; **the code never guesses a route for them**. `POST /api/v1/diag/trace` and `POST /api/v1/diag/repeat-trace` accept optional `target` and `via` (`via` must be the first hops of `hops`); a target with no `via` is recorded as `direct`, `via` makes it `remote`, neither leaves it `unknown`. Link tests record their targets as `direct`. `GET /api/v1/diag/traces` returns the fields.
+- `GET /api/v1/contacts/{key}/links?since=` (`read`) returns `LinkSample[]`: `{ts, peer, source, ok, tx_snr?, rx_snr?, route, via, from, to, sf}`. `source` is `neighbours` (the repeater's neighbour table; always `route: "direct"`, `via: []`, `from` the neighbour, `to` the repeater, `ts` the time the repeater heard it) or `trace`. A trace gives one sample per segment that has the repeater at one end. **A sample's `route` is derived from where the repeater sits in the trace path, not from the stored `traces.route`**: `direct` when the repeater is the first hop, `remote` when relays come before it, and then `via` names them (a key when one known node matches the hash, else the hash). A path `[R]` or `[R, X, R]` is direct, as before the migration; any other path containing the repeater is handled by position (a path `[a, b, R, b, a]` gives a remote sample `R<->b` with `via: [a, b]`). `from`/`to` are `"companion"`, the repeater's key, or a node's key or hash. A failed trace gives one sample for the segment into the repeater, with `ok: false` and no SNR. `tx_snr` is the SNR at which the peer heard the repeater, `rx_snr` the SNR at which the repeater heard the peer; either can be absent.
+- Out path changes are still not logged: `contacts.out_path` is overwritten. **Not built**: a `contact_paths` history table. The Remote lane therefore shows the current stored route only (from the reachability response, 4.2) and the routes recorded on traces (`via`); "route history" and sent/delivered counts per route are a later step with their own migration.
+- **Not built**: `GET /api/v1/contacts/{key}/route` with `segments` and `reached_through`. Per-segment readings for the route strip come from `GET /contacts/{key}/links` and the latest trace; "reached only through this repeater" needs a query over `advert_observations.path` and message paths and is a later step.
 
-Go changes:
-- `store.TraceRecord` gains `Target string \`json:"target"\`` and `Route []string \`json:"route"\``; `nil` is "unknown" (JSON `null`), empty non-nil slice is direct. `InsertTrace` writes both.
-- `store.Neighbor` gains `Route []string \`json:"route"\``; `ReplaceNeighbors(ctx, repeater, ns, route []string)` takes the route of the fetch.
-- `store.SetContactPath` also appends to `contact_paths`.
-- `radio.Service.Trace(...)` fills `Target` and `Route` from the trace path: for an odd-length path that reads the same both ways (the `traceTarget` rule in `internal/tsdb/tsdb.go:88`), `target = path[k]`, `route = path[:k]` where `k = len(path)/2`; for any other path `target = ""`, `route = nil`.
-- `radio.Service.Neighbours` / `Status` / `Telemetry` / `Login` record the route from the contact's `out_path` at request time (decoded as `decodeOutPath` does in `web/src/features/nodes/nodeUtils.ts`; the Go decoder to reuse is in `internal/hops` or `internal/radio/paths.go`, which I did not read, so the branch picks it).
-- A shared function `diag.Segments(path []string, snrs []float64) []Segment`, where `Segment{From, To string; Fwd, Rev *float64}` and `From` is `"self"` for the companion, implements: for a trace of `n` hops, `snrs` has `n + 1` entries (the existing code depends on that: `[R]` uses `SNRs[0]` and `SNRs[1]`); `snrs[i]` for `i < n` is the SNR at which `path[i]` heard its predecessor (the companion for `i = 0`), and `snrs[n]` is the SNR at which the companion heard `path[n-1]`. For a palindromic path the segment between `path[i-1]` and `path[i]` has `Fwd = snrs[i]` and `Rev = snrs[n-i]`. This reproduces both cases the code handles today (`[R]` and `[R, X, R]`) and extends to `[a, b, R, b, a]`.
-- `repeaterLinks` uses `diag.Segments` and emits a `LinkSample` for each segment with the repeater at one end (`peer` = the other end; `peer = ""` stays for the companion). `LinkSample` gains `route: string[] | null` and `seg: "direct" | "relayed"` (`relayed` when the route of the sample is non-empty, so that the "Link to my radio" chart can draw remote repeaters and say so).
+TypeScript (`web/src/api/types.ts`, `client.ts`): `LinkSample`, `LinkRoute`, `TraceRoute`, `TraceRecord` (with `target`, `route`, `via`, `sf`); `api.contactLinks(key, since)`; query key `qk.contactLinks(key, since)`.
 
-New endpoint `GET /api/v1/contacts/{key}/route?since=` (`read`), registered next to `links` in `mountMesh`:
+### 4.2 Reachability
+
+Built: `internal/diag/reachability.go` (rules and builders), `internal/store/mesh.go` (`LastReplies`, `ReplyKinds`), `internal/store/requests.go` (`RecordRequest`, `RequestSummaries`), `internal/radio/remote.go` (`noteRequest`), `internal/api/mesh.go` (`contactReachability`, `networkRepeaters`).
+
+`GET /api/v1/contacts/{key}/reachability` (`read`; 404 for an unknown contact, 400 for a malformed key). `GET /api/v1/network/repeaters` carries the brief part as a `reachability` object on each node that is a known contact. All times are Unix milliseconds.
 
 ```json
 {
-  "kind": "remote",
-  "relays": [{"hash": "7a", "key": "<64 hex or null>", "name": "Lighthouse RPT", "by": "unique"},
-             {"hash": "c3", "key": null, "name": null, "by": "unknown"}],
-  "out_path_len": 2, "last_hops": 3, "mismatch": true,
-  "history": [{"since": 1766000000000, "until": null, "relays": ["7a","c3"], "kind": "remote", "sent": 9, "delivered": 7}],
-  "segments": [
-    {"from": "self", "to": "7a", "fwd": {"snr": -1.5, "ts": 1766584000000, "source": "trace"},
-                                 "rev": {"snr": 0.2,  "ts": 1766584000000, "source": "trace"}},
-    {"from": "7a", "to": "c3", "fwd": null, "rev": null}
-  ],
-  "reached_through": [{"key": "<64 hex>", "name": "Hill Top RPT", "hops_beyond": 2, "evidence": "advert_path", "last_at": 1766580000000}]
-}
-```
-
-`by` takes the `PathHop.by` values already in `web/src/api/types.ts:894` (`unique | link | distance | recent | unknown`). `evidence` is `advert_path | message_path | trace`. `reached_through` is computed from `advert_observations.path` (comma-separated hop hex, `internal/store/migrations/0001_init.sql:163`) and message paths: a node qualifies when every observation of it in range has the repeater's hash in its path, `hops_beyond` is the number of hashes after the repeater's. `sent`/`delivered` are null when the messages do not record the path. Segments are the *latest* reading per direction in `since`.
-
-TypeScript: `RouteReport`, `RouteSegment`, `RouteReading` in `web/src/api/types.ts`; `LinkSample` gains `route?: string[] | null`; `TraceRecord` gains `target?: string` and `route?: string[] | null`. Hook `useRoute(key, since)` in `web/src/api/hooks.ts`, key `qk.route(key, since)` in `queryKeys.ts`.
-
-### 4.2 Reachability summary (`wb-reach`)
-
-New columns, `0005_reach.sql` (the name may change; see the note above):
-
-```sql
-ALTER TABLE contacts ADD COLUMN last_reply_at   INTEGER;   -- ms
-ALTER TABLE contacts ADD COLUMN last_reply_kind TEXT;      -- 'status'|'telemetry'|'neighbours'|'acl'|'owner'|'login'|'cli'|'trace'
-ALTER TABLE contacts ADD COLUMN last_attempt_at INTEGER;   -- ms, last request transmitted that expects a reply
-ALTER TABLE contacts ADD COLUMN attempts_since_reply INTEGER NOT NULL DEFAULT 0;
-```
-
-`radio.Service` updates them in one place, where a reply or a timeout for a contact-scoped request is observed (`Login`, `Status`, `Telemetry`, `Neighbours`, `ACL`, `OwnerInfo`, `RemoteCLI`, `Trace`). They are cheap to maintain and cannot be derived afterwards, because logins and CLI replies are not stored today.
-
-`GET /api/v1/contacts/{key}/reach` (`read`):
-
-```json
-{
-  "state": "heard_not_answering",
-  "since": null,
+  "public_key": "<64 hex>",
+  "state": "answering", "since": null,
   "last_reply_at": 1766570000000, "last_reply_kind": "status",
-  "last_heard_at": 1766583000000,
-  "last_attempt_at": 1766583600000, "attempts_since_reply": 3,
-  "reply_window_secs": 21600, "heard_window_secs": 86400,
-  "expected_interval_secs": 900,
-  "route": { "kind": "remote", "hops": 2, "out_path_len": 2, "last_hops": 3, "mismatch": true },
-  "sf": 8, "decode_limit_db": -10
+  "last_heard_at": 1766583000000, "last_advert_at": 1766580000000,
+  "expected_interval_secs": 900, "reply_window_secs": 1800,
+  "attempts_since_reply": 3, "last_attempt_at": 1766583600000,
+  "route": "remote", "hops": 2, "route_source": "out_path",
+  "out_path_len": 2, "out_path": "7ac3", "hash_size": 1,
+  "path": [{"hash": "7a", "by": "unique", "...": "..."}, {"hash": "c3", "by": "unknown"}],
+  "last_hops": 3, "path_disagrees": true,
+  "has_saved_password": true,
+  "clock_skew_secs": -2, "clock_status": "ok"
 }
 ```
 
-`state` is one of `answering`, `heard_not_answering`, `silent`, `never_replied` by the rules in 2.4. `since` is set only for `silent` (`max(last_reply_at, last_heard_at)`). `expected_interval_secs` is `HOPLIGHT_REPEATER_POLL` (null when polling is off). The full route (relays, segments) stays in `/route`; `route` here is the summary. Implementation: pure function `diag.Reach(in ReachInput, now time.Time) ReachState` in `internal/diag/reach.go`, table-tested over the rule order.
+States are decided by `ClassifyReachability` (documented in the file and in `docs/api.md`) from three inputs: the latest reply, the node's last-heard time and a reply window W, which is **twice the poll interval** (`HOPLIGHT_REPEATER_POLL`) for a favourite, unblocked repeater or room server, else **one hour**. Checked in this order: `never_replied` (no reply recorded); `answering` (latest reply at most W old); `heard_not_answering` (reply older than W, but something heard from the node at most W ago); `silent`. `since` is when the better state's window ran out (null for `answering` and `never_replied`). The first draft proposed `max(6 h, 3 x poll)` and a separate 24 h heard window; the shipped single window is shorter, so a repeater polled every 15 minutes shows `heard_not_answering` after 30 minutes without a reply.
 
-Batch form for the Repeaters list (problem 14): `GET /api/v1/network/reach?type=2` (`read`; `type` is the node type, 2 = repeater) returns `{"items": [{"key": "...", "state": "...", "since": ..., "last_reply_at": ..., "route_kind": "..."}]}`.
+A **reply** is any answered request HopLight sent: `last_reply_kind` is one of `status`, `telemetry`, `neighbours`, `login` (a refusal is an answer), `cli`, `trace` (a trace whose target is this node), `owner`, `acl`, `path` (path discovery). Each request is logged in `node_requests` (`public_key, kind, at, answered, user_id`) when it reaches the air and is either answered or times out; a request refused before transmitting (rate limit, bad argument) or cancelled is not logged. Status, telemetry and neighbour answers stored before the log existed still count as replies.
 
-TypeScript: `ReachState`, `Reach`; hook `useReach(key)` (refetch 30 s, invalidated by the WebSocket events `status.result` and `trace.result`, which `web/src/api/wsCache.ts` already handles, and `neighbours.result`, which exists on the bus, `internal/events/bus.go:34`, but has no case in `wsCache.ts` yet and gets one in this step). A `ReachChip` is exported for reuse in `RepeatersPage.tsx`.
+**Attempts** are reported beside the state and never change it: `attempts_since_reply` is the number of unanswered requests after the latest reply (all of them when there has been none), `last_attempt_at` the latest request of any kind or null. `never_replied` with `attempts_since_reply > 0` is "asked N times, not answered, last asked at ..."; `never_replied` with 0 is "not asked yet". The UI prints both under the chip.
 
-### 4.3 Event markers (`wb-markers`)
+`route` is `direct` (zero relays), `remote` (at least one) or `unknown`. `hops` and `route_source` come from the stored out path (`out_path`) or else the last packet's hop count (`last_hops`). `path` is the stored out path with the relay nearest this radio first and relay names where the hashes resolve (`by` as `PathHop.by`: `unique | link | distance | recent | unknown`). `path_disagrees` is the mismatch flag of 2.2. `clock_skew_secs` and `clock_status` come from the node's adverts over 7 days.
 
-`0006_markers.sql`:
+The event stream sends `node.request` (`{public_key, kind, answered, at}`) for every logged request, so a page can refresh the node's reachability and the transmit state when one finishes. TypeScript: `Reachability`, `ReachabilityBrief`, `ReachabilityState`, `ReplyKind`, `NodeRequestEventData`; `api.contactReachability(key)`; `qk.contactReachability(key)`. `wsCache.ts` invalidates that query on `status.result`, `telemetry.result`, `neighbours.result`, `node.request` and a stored `trace.result`.
 
-```sql
-CREATE TABLE markers (
-    id         INTEGER PRIMARY KEY,
-    ts         INTEGER NOT NULL,              -- ms, when it happened
-    public_key TEXT,                          -- NULL = applies to the whole mesh / my radio
-    kind       TEXT    NOT NULL,              -- 'antenna'|'position'|'config'|'power'|'other'
-    label      TEXT    NOT NULL,              -- <= 80 chars
-    note       TEXT    NOT NULL DEFAULT '',   -- <= 1000 chars
-    user_id    INTEGER,
-    created_at INTEGER NOT NULL
-);
-CREATE INDEX markers_key ON markers(public_key, ts);
-```
+**Not built**: `GET /network/reach`. The Repeaters list uses the `reachability` object on `GET /network/repeaters`.
+
+### 4.3 Event markers
+
+Built: `internal/store/migrations/0005_markers.sql`, `internal/store/markers.go`, `internal/api/markers.go`. Markers belong to one node; there are no mesh-wide markers (`public_key` is required and the contact must exist).
 
 | Operation | Permission | Audit action |
 |---|---|---|
-| `GET /api/v1/markers?key=&since=&until=&kind=` | `read` | none |
-| `POST /api/v1/markers` body `{ts?, key?, kind, label, note?}` -> 201 `Marker` | `network:diagnose` | `marker.create`, target = key or "", details `{kind, label}` |
-| `DELETE /api/v1/markers/{id}` -> 204 | `network:diagnose`, and only the creator or an `admin` | `marker.delete` |
+| `GET /api/v1/contacts/{key}/markers?from=&to=` | `read` | none |
+| `POST /api/v1/contacts/{key}/markers` -> 201 | `network:diagnose` | `marker.create` |
+| `PATCH /api/v1/contacts/{key}/markers/{id}` | `network:diagnose` | `marker.update` |
+| `DELETE /api/v1/contacts/{key}/markers/{id}` -> 204 | `network:diagnose` | `marker.delete` |
 
-Why `network:diagnose`: it is the permission of the operator role for everything that annotates or probes the network (`rolePerms`, `internal/auth/roles.go:52`); viewers can read markers, not write them. There is no PATCH in the first version (a wrong marker is deleted and re-created; open question 8). `ts` defaults to now and may not be more than 60 s in the future. Markers are published on the event bus as `marker.created` and `marker.deleted` so open pages update (`internal/events`, `web/src/api/wsCache.ts`).
+`from` and `to` are RFC 3339, inclusive; the list is oldest first, at most 1000. A marker is `{id, public_key, at, kind, label, note, readings, created_by, created_at}` with RFC 3339 times. Create takes `at` (default now), `kind` (`antenna`, `power`, `firmware`, `config` or `note`), `label` (required, at most 80 characters), `note` (at most 1000 bytes) and `readings` (a JSON object of at most 2048 bytes, a snapshot such as `{"snr_db": 4.5, "rssi_dbm": -92}` taken when the marker is made). Patch changes `at`, `kind`, `label` or `note`; `readings` are not editable. Any user holding `network:diagnose` may change or delete any marker (the first draft limited deletes to the creator or an `admin`). Events: `marker.created`, `marker.updated`, `marker.deleted`, each carrying the marker. Exported to InfluxDB as `marker` (4.8).
 
-Response shape:
+The first draft's kind `position` does not exist. The aiming view's "Mark position" creates kind `antenna` with `readings` holding the median SNR both ways and the position number (`{"position": 3, "snr_in_db": ..., "snr_out_db": ...}`) and a label such as "position 3".
 
-```json
-{"id": 12, "ts": 1766000000000, "key": "<64 hex or null>", "kind": "antenna",
- "label": "Antenna moved 3 m higher", "note": "", "user_id": 1, "created_at": 1766000100000}
-```
+TypeScript: `Marker`, `MarkerKind`, `MarkerCreate`, `MarkerPatch`; `api.contactMarkers(key, {from,to})`, `api.createMarker`, `api.patchMarker`, `api.deleteMarker`; `qk.contactMarkers(key)`, invalidated by the three `marker.*` events.
 
-TypeScript: `Marker`, `MarkerKind`; hooks `useMarkers(key, since)`, `useCreateMarker()`, `useDeleteMarker()`.
+### 4.4 Decode limits
 
-### 4.4 Decode-limit table (`wb-decode`)
+Built: `internal/lora/limits.go`, `internal/api/mesh.go` (`getRadio`), `web/src/lib/loraLimits.ts`.
 
-Constant table in `internal/radio` (or `internal/meshcore/protocol`; the branch picks the package), with the datasheet reference in the comment:
+`GET /api/v1/radio` returns `decode_limit_db` (the limit at the connected radio's spreading factor, `null` when it is not connected or the factor is outside SF5 to SF12) and `decode_limits` (`[{sf, snr_limit_db}]`, SF5 to SF12). The values are from the LoRa receiver table of the Semtech SX1261/SX1262 datasheet (DS.SX1261-2): SF5 -2.5 dB, SF6 -5, SF7 -7.5, then 2.5 dB lower per step to SF12 at -20 dB. `lora.DecodeLimitDB(sf)` returns `(limit, true)` or `(0, false)`; `lora.MarginDB(snr, sf)` is the margin. The first draft's table covered SF7 to SF12 and cited SX127x datasheets from memory; the shipped table is SF5 to SF12 and cites the SX126x datasheet. The limit is bandwidth-independent in the datasheet table and real receivers vary, which is why the UI calls it a decode limit and the margin a guide (open question 3).
 
-| SF | Demodulator SNR limit (dB) |
-|---|---|
-| 7 | -7.5 |
-| 8 | -10 |
-| 9 | -12.5 |
-| 10 | -15 |
-| 11 | -17.5 |
-| 12 | -20 |
+**Per-sample spreading factor (built, replaces the first draft's "current SF for history")**: the radio's spreading factor is stored with each trace (`traces.sf`) and each neighbour snapshot (`neighbors.sf`) when it is recorded, null for older rows or when the radio's settings were unknown. `LinkSample.sf`, `TraceRecord.sf`, `Neighbor.sf` and `TraceResult.sf` return it. A historical margin is `snr - decodeLimit(sample.sf)`; when `sf` is null the UI uses the radio's current factor and says so. Neighbour-table samples carry the factor in force when HopLight fetched the table, which is a close but not exact stand-in for when the repeater heard the neighbour.
 
-```go
-// DecodeLimitDB returns the lowest SNR at which a LoRa receiver with the given
-// spreading factor still demodulates, from the Semtech SX126x / SX127x datasheets.
-func DecodeLimitDB(sf int) (float64, bool)
-```
-
-Citation and its status: the values are the "LoRa demodulator SNR" column of the spreading-factor table in the Semtech SX1276/77/78/79 datasheet (section 4.1.1, "LoRa Modem") and the same figures in the SX1261/2 datasheet; they step 2.5 dB per spreading factor. **I wrote these from memory of those tables and the figures given in the task; I did not open the datasheets in this session.** The `wb-decode` branch must open both datasheets, copy the document number, revision and table number into the Go comment and into `docs/`, and fail the task if any figure differs. The limit does not depend on bandwidth or coding rate in the datasheet table; in practice the real limit moves with bandwidth and implementation, which is why the UI calls it "decode limit" and the margin a guide, not a guarantee (open question 3). SF5 and SF6 (which the firmware may allow) are not in the table: `DecodeLimitDB` returns `(0, false)` and the UI shows raw SNR with "no decode limit for SF6".
-
-API: the radio state served by `GET /api/v1/radio` gains `decode_limit_db` (number or null) inside `self`, next to `sf` (`SelfInfo`, `web/src/api/types.ts:124`), and the whole table is served once as `decode_limits` on the same response: `{"7": -7.5, "8": -10, ...}`. The Antenna, Links and workbench views read it from `useRadio()`. `RadioConfigPatch` is unchanged. For history, each sample's margin uses the SF *at that time*; since the SF is not stored per sample today, the workbench uses the current SF and shows "SF changed on `<date>`" when a `config` marker for the radio records an SF change (open question 4). `?sf=` in the URL overrides it for what-if reading.
-
-TypeScript helper `decodeLimit(sf, table)` and `marginDb(snr, limit)` in `web/src/lib/signal.ts` with tests.
+TypeScript: `RadioResponse.decode_limit_db`, `decode_limits`, `DecodeLimit`; helpers `decodeLimit(sf)` and `marginDb(snr, sf)` in `web/src/lib/loraLimits.ts`.
 
 ### 4.5 Transmit pacing in the API
 
-The header's PaceMeter needs the pacer state that `internal/radio/pace.go` holds (`next`, `waiting`, per-user history). `GET /api/v1/diag/policy` gains `tx`: `{"next_slot_in_ms": 11000, "queued": 1, "user_remaining_this_minute": 17, "min_spacing_secs": 30}`. Permission `read`, as today. (`wb-reach` or `wb-decode` may carry this small change; it is listed here so it is not forgotten.)
+Built: `internal/radio/pace.go` (`pacer.state`, `Service.TxState`), `internal/api/mesh.go` (`getRadioTx`). The first draft put a `tx` block on `GET /diag/policy`; a separate endpoint is used because `/diag/policy` is mounted only when the diagnostics manager exists and the pacer belongs to the radio service.
+
+`GET /api/v1/radio/tx` (`read`; sends nothing):
+
+```json
+{"min_gap_ms": 2000, "next_allowed_at": 1766583612000, "queued": 1, "estimated_wait_ms": 3400,
+ "queue_limit_ms": 20000, "busy": false, "user_limit_per_minute": 20, "user_used": 4}
+```
+
+`min_gap_ms` is `HOPLIGHT_RADIO_TX_MIN_GAP` (2 s). `next_allowed_at` is null when a transmission could start now. `estimated_wait_ms` is the time to the next slot plus `min_gap_ms` per queued request: count down from it rather than from `next_allowed_at` so a wrong client clock does not matter. An interactive request that would wait longer than `queue_limit_ms` (20 s) is refused with "too many transmissions are queued"; `busy` says that is the case now. Diagnostic runs and the poller wait however long it takes. `user_limit_per_minute` and `user_used` are the calling user's allowance (20) and use in the last minute. A diagnostic run additionally spaces its own traces by `min_spacing_secs` on `GET /diag/policy`. TypeScript: `TxState`, `api.radioTx()`, `qk.radioTx`; invalidated by `node.request`.
 
 ### 4.6 Smaller changes
 
-- `GET /api/v1/diag/runs?repeater=<key>`: server-side filter on `params.repeater`/`params.target`.
-- `GET /api/v1/contacts/{key}/history?kind=status&bucket=<duration>`: not required; the bucket/median computations for the heatmaps and the change table are done in the browser from `GET /contacts/{key}/links` (already returns every sample in range). If a 90-day range proves slow the endpoint grows a `bucket` parameter then.
+- **Not built**: `GET /api/v1/diag/runs?repeater=<key>`; the Run list filters client-side until a run list is large enough to need it.
+- Bucketing and medians for heatmaps and the change table are done in the browser from `GET /contacts/{key}/links`, which returns every sample in range. If a 90-day range proves slow the endpoint grows a `bucket` parameter then.
 
 ### 4.7 Stored login session (step 14)
 
-`0007_sessions.sql`: `repeater_sessions(public_key TEXT PRIMARY KEY, ts INTEGER NOT NULL, role TEXT, admin INTEGER, permissions INTEGER, firmware_level INTEGER, server_time INTEGER, expired INTEGER NOT NULL DEFAULT 0)`. `contactLogin` (`internal/api/mesh.go`) writes it on success; a failed admin request with a "not logged in" error sets `expired = 1`. `GET /api/v1/contacts/{key}/session` (`repeater:admin`, same as login) returns `LoginResult` plus `{ts, expired}` or 404. No secret is stored (the saved password stays in the existing `SetAdminSecret` path).
+**Not built.** Next free migration is `0007_sessions.sql`: `repeater_sessions(public_key TEXT PRIMARY KEY, ts INTEGER NOT NULL, role TEXT, admin INTEGER, permissions INTEGER, firmware_level INTEGER, server_time INTEGER, expired INTEGER NOT NULL DEFAULT 0)`. `contactLogin` writes it on success; a failed admin request with a "not logged in" error sets `expired = 1`. `GET /api/v1/contacts/{key}/session` (`repeater:admin`, the permission of login) returns `LoginResult` plus `{ts, expired}` or 404. No secret is stored (the saved password stays in the existing `SetAdminSecret` path). Since login is now a logged request, `node_requests` already records when the last login was answered; the session table adds the role and permissions.
 
-### 4.8 InfluxDB (and PostgreSQL) export of the new fields (`internal/tsdb/tsdb.go`)
+### 4.8 InfluxDB (and PostgreSQL) export
 
-The exporter turns events into `Point`s with string tags and float fields. Additions, all following that rule (fields numeric, tags bounded):
+Built: `internal/tsdb/tsdb.go`, `internal/fanout/exportworker.go`; table in `docs/configuration.md`. Fields stay floats, tags bounded.
 
-| Measurement | Change |
+| Measurement | Shipped |
 |---|---|
-| `trace` (`MTrace`) | new tags `route_kind` (`direct`/`remote`/`unknown`), `route` (relays joined by `>`, "" when direct), `target` already exists; new field `route_hops` |
-| `trace_hop` (`MTraceHop`) | new field `margin_db` (snr minus decode limit); new tag `sf` |
-| `repeater_neighbour` (`MNeighbour`) | new field `margin_db`; new tags `route_kind`, `sf` |
-| `repeater_status` (`MRepeaterStatus`) | new tag `route_kind`; new field `route_hops` |
-| `repeater_reach` (new `MReach`) | tags `node`, `name`, `state`; fields `state_code` (0 never_replied, 1 silent, 2 heard_not_answering, 3 answering), `since_secs`, `last_reply_age_secs`; written once per poll round and on every state change |
-| `marker` (new `MMarker`) | tags `kind`, `node` (12 hex, as `nodeTags`), `label`; field `count` = 1 |
+| `trace` | tag `route` (`direct`, `remote`, `unknown`) added to the existing `ok`, `path`, `target` |
+| `trace_hop` | tag `route`; field `margin_db` (SNR minus the decode limit at the trace's spreading factor; absent when it is unknown) |
+| `repeater_neighbour` | tag `route` (always `direct`); field `margin_db` (at the snapshot's spreading factor; absent when unknown) |
+| `marker` | tags `node` (12 hex), `kind`; field `marker` = 1; string field `label`; stamped with the marker's `at` |
+| `reachability` | tags `node`, `name`, `state`, `from` (previous state, absent on the first point after start); fields `changed` = 1, `attempts_since_reply`; written when a repeater's or room server's state changes, checked once a minute |
 
-`MReach` and `MMarker` are added to `Measurements` (used by configuration checks). Marker `label` is a tag because fields must be float; labels are operator-typed and low-rate, so cardinality is bounded. Existing series keep their names and tags: Grafana dashboards written against the current tags keep working (new tags are additive; a query that does not name them is unchanged, but a query that groups by every tag will gain series; noted in `CHANGELOG.md`).
+The first draft's `route_kind`/`route_hops` tags and fields, `sf` tag, `repeater_reach` with `state_code`, a `route` tag listing the relays, and `label` as a tag are **not** built: a relay list as a tag would make a new series for every route, `sf` is folded into `margin_db`, and `label` is a string field. `Measurements` lists `reachability` and `marker`. New tags are additive: a Grafana query that groups by every tag gains series, noted in `CHANGELOG.md`.
 
 ### 4.9 Documentation touched by the backend steps
 
-`internal/api/openapi.yaml` (each new operation with `x-permission`), `docs/api.md` (conventions unchanged; add a "Reachability and markers" subsection), `docs/configuration.md` (any new env var; none proposed), `CHANGELOG.md` under "Unreleased".
+`internal/api/openapi.yaml` (each operation with `x-permission`), `docs/api.md` (Repeater reachability, Event stream, Event markers, Transmit pacing, Spreading factor with each sample, Decode limits), `docs/configuration.md` (Metrics export table), `CHANGELOG.md` under "Unreleased". No new environment variable.
 
 ---
 
@@ -435,16 +368,16 @@ Test tooling that exists: `vitest` 5, `@testing-library/react`, `@testing-librar
 |---|---|---|---|---|
 | `Workbench` (`Workbench.tsx`) | Host: header, time bar, view switch by `?view=`; replaces `RepeaterTab` | `{contact: Contact}` | react-router | renders each view from the URL; default `links`; permission gating (login/CLI hidden without `repeater:admin`) |
 | `useWorkbenchState` (`useWorkbenchState.ts`) | Parse and write `view, from, to, sel, m, cursor, sf` | returns `{state, set, link}` | react-router | round trip of every param; invalid values fall back; `set` does not drop other params |
-| `ConnectionHeader` | Compose chip, badge, mismatch bar, strip, actions, pace | `{contact, reach, route, radio}` | none | each of the four states renders its label and colour class; mismatch text; phone variant by `matchMedia` mock |
-| `ReachChip` (`ReachChip.tsx`, also exported to `features/repeaters/`) | Four states of 2.4 | `{reach: Reach}` | lucide-react | label per state; `silent` shows relative time and absolute title |
-| `RouteStrip` | Strip of nodes and segments, in-flight dot | `{route: RouteReport, limitDb: number\|null, inFlight?: InFlight}` | SVG | unknown segment renders "unknown", never a number; weaker-direction colour; band word present; reduced-motion text |
+| `ConnectionHeader` | Compose chip, badge, mismatch bar, strip, actions, pace | `{contact, reach: Reachability, radio}` | none | each of the four states renders its label and colour class; mismatch text; phone variant by `matchMedia` mock |
+| `ReachChip` (`ReachChip.tsx`, also exported to `features/repeaters/`) | Four states of 2.4 and the attempts line | `{reach: Reachability}` | lucide-react | label per state; `silent` shows relative time and absolute title |
+| `RouteStrip` | Strip of nodes and segments, in-flight dot | `{reach: Reachability, samples: LinkSample[], limitDb: number\|null, inFlight?: InFlight}` | SVG | unknown segment renders "unknown", never a number; weaker-direction colour; band word present; reduced-motion text |
 | `routeMath.ts` | `marginDb`, `marginLevel`, `weakerSide`, `segmentLevel` | pure | none | band edges (-0.1, 0, 2.9, 3, 9.9, 10); null handling |
 | `MarginGauge` (`MarginGauge.tsx`) | Two-sided gauge | `{left: number\|null, right: number\|null, scale?: number, size: 'row'\|'large'}` | SVG | negative margin renders hatch and number; null renders "no reading"; `aria-label` reads both numbers and bands |
 | `SnrSparkline` | Tiny line with limit | `{points: {ts,snr}[], limitDb, from, to}` | SVG (generalises `features/health/Sparkline.tsx`) | empty and one-point input |
 | `DirectLane` | Table of neighbours with gauges, sorting, row selection, phone cards | `{key, samples: LinkSample[], limitDb, range, sel}` | none | sort by weaker side; keyboard arrows and Enter; row states (never heard, no data, stale); no horizontal scroll class on the phone variant |
 | `NeighbourDrawer` | Drawer/bottom sheet | `{peer, samples, markers, onClose}` | recharts + SVG | opens on `sel`; Esc closes and returns focus; box plot quartiles |
 | `SnrDistribution` | Box plots per direction | `{values: number[]}` | SVG | quartiles of a known set; n < 5 shows points |
-| `RemoteLane` | Route, route history, hop segments, reached-through | `{route: RouteReport}` | none | evidence text per source; empty state when `kind` is direct ("This repeater is heard directly") |
+| `RemoteLane` | Route, route history, hop segments, reached-through | `{reach: Reachability, traces: TraceRecord[]}` | none | evidence text per source; empty state when `route` is direct ("This repeater is heard directly") |
 | `TopologyPanel` | Ringed graph | `{topology, route, samples, sel}` | cytoscape (`concentric` layout) | element builder as a pure function `ringElements()`: ring by hop count, edge class by margin, dotted for path-only |
 | `PolarPanel` + `PolarPlot` (`web/src/components/PolarPlot.tsx`, moved from `AntennaTab.tsx`) | Polar view | `{nodes: HeardNode[], marks?: PolarMark[], units}` | SVG | existing Health behaviour unchanged (snapshot of sector wedges); marks positioned by bearing and distance |
 | `TimeBar` | Range chips, brush overview, markers, cursor | `{series, markers, state}` | recharts (`Brush`) or SVG | brush writes `from/to`; marker flag has accessible label |
@@ -455,7 +388,7 @@ Test tooling that exists: `vitest` 5, `@testing-library/react`, `@testing-librar
 | `compare.ts` | `medianBy`, `iqr`, `verdict`, `hoursShare`, `matchHours` | pure | none | the same-hours threshold (25 points) and edge cases |
 | `HourDayHeatmap` | Hour by day grid | `{cells: Cell[], markers, scale}` | SVG | cell median and count; empty cell dotted; focusable cells; table view |
 | `RunList` | Link-test and repeat-trace runs for this repeater | `{key}` | reuses `features/diagnostics/RunsList.tsx` rows | filter by repeater; "Use as window A/B" sets state |
-| `AimingView` | Full-screen phone aiming | `{contact, limitDb}` | Web Audio, Screen Wake Lock (platform) | peak hold and reset; trend word and dead band; pace countdown; Mark position calls `createMarker` with kind `position`; tone off by default; no tone before a user gesture |
+| `AimingView` | Full-screen phone aiming | `{contact, limitDb}` | Web Audio, Screen Wake Lock (platform) | peak hold and reset; trend word and dead band; pace countdown; Mark position calls `createMarker` with kind `antenna` and `readings`; tone off by default; no tone before a user gesture |
 | `aiming.ts` | `peakHold`, `trend`, `toneHz(margin)` | pure | none | slope sign with dead band; pitch monotone in margin |
 | `SessionPanel` | Persisted login | `{contact}` | none | shows stored session; expired state; login form otherwise |
 | `SettingsForm` | Read back, edit, diff, apply, verify | `{contact}` | none | diff lists only changed fields; radio fields need typed confirmation; apply sends one command per changed field then reads back; mismatch after read-back is shown |
@@ -465,7 +398,7 @@ Test tooling that exists: `vitest` 5, `@testing-library/react`, `@testing-librar
 | `StatusPanel`, `TelemetryPanel`, `OwnerAclPanel` | Compact stored-first panels | `{contact}` | none | stored value with age; Request button calls the existing mutation |
 | `CommandPalette` | Ctrl+K palette | `{items}` | none (listbox/combobox) | filter, Up/Down/Enter/Esc; transmitting commands labelled |
 | `ChartCard` (`workbench/ChartCard.tsx`, extracted from `perf/PerfChart.tsx`) | Chart/Table toggle, markers, brush | existing `PerfChart` props plus `markers` | recharts | table toggle keeps focus; markers drawn |
-| `PaceMeter` | Transmit pacing | `{policy}` | none | text per state; no disabled buttons while waiting |
+| `PaceMeter` | Transmit pacing | `{tx: TxState, policy: DiagPolicy}` | none | text per state; no disabled buttons while waiting |
 
 ### 5.2 What each existing component becomes (nothing is lost)
 
@@ -514,32 +447,32 @@ A named scenario, selected by a new `sim.Options.Scenario string` (and a config 
 
 **Mismatch**: a switch makes Old Mill's replies arrive with one more hop than its stored out path (`Options.ScenarioMismatch bool`), to exercise the mismatch flag.
 
-**Realistic SNR history with a step change ("antenna move")**: the live simulator cannot produce 14 days; a seeder writes them. `internal/demo/workbench.go` (new) exposes `SeedWorkbench(ctx, st *store.Store, now time.Time, seed uint64)` which inserts, for 14 days at 15-minute steps, the rows the real code would have written: `neighbors` (with `route`), `traces` (with `route` and `target`), `telemetry` status rows, and one `markers` row. Per sample SNR = base + diurnal term (about +/-1 dB, peak mid-afternoon) + Gaussian noise (sigma 1.2 dB) + a **step of +5.0 dB** on the links of one repeater from day 8 at 14:10 (the marker "Antenna moved 3 m higher"); noise floor gets the same diurnal term and a bump at 18:00 on weekdays (to show as a heatmap column). The seed is fixed, so screenshots and tests are repeatable. It is invoked by `hoplight sim --seed-workbench` / the demo flag in `cmd/hoplight/main.go` (naming is the branch's choice). Tests: `TestWorkbenchScenarioStates` (the four reachability states come out as expected at `now` and `now+2d`), `TestSeedWorkbenchStep` (median of the 7 days after the marker minus the 7 days before is within 0.5 dB of +5.0), `TestSeedWorkbenchDeterministic`.
+**Realistic SNR history with a step change ("antenna move")**: the live simulator cannot produce 14 days; a seeder writes them. `internal/demo/workbench.go` (new) exposes `SeedWorkbench(ctx, st *store.Store, now time.Time, seed uint64)` which inserts, for 14 days at 15-minute steps, the rows the real code would have written: `neighbors` (with `sf`), `traces` (with `target`, `route`, `via` and `sf`), `telemetry` status rows, `node_requests` rows (answered and unanswered, so attempts and reply kinds show), and one `node_markers` row (kind `antenna`). Per sample SNR = base + diurnal term (about +/-1 dB, peak mid-afternoon) + Gaussian noise (sigma 1.2 dB) + a **step of +5.0 dB** on the links of one repeater from day 8 at 14:10 (the marker "Antenna moved 3 m higher"); noise floor gets the same diurnal term and a bump at 18:00 on weekdays (to show as a heatmap column). The seed is fixed, so screenshots and tests are repeatable. It is invoked by `hoplight sim --seed-workbench` / the demo flag in `cmd/hoplight/main.go` (naming is the branch's choice). Tests: `TestWorkbenchScenarioStates` (the four reachability states come out as expected at `now` and `now+2d`), `TestSeedWorkbenchStep` (median of the 7 days after the marker minus the 7 days before is within 0.5 dB of +5.0), `TestSeedWorkbenchDeterministic`.
 
-The wb-sim branch is independent of the UI but should land after the migration of 4.1 so that seeded rows can carry `route`. If it lands first it seeds `route = NULL` and the Direct lane shows "route not recorded".
+The migrations it seeds (`0004` to `0006`) are merged, so seeded rows carry `route`, `via`, `sf` and request attempts. A scenario node that ignores requests (Quarry RPT, Silo RPT) also produces unanswered `node_requests` rows when polled, which is what `attempts_since_reply` is tested against.
 
 ---
 
 ## 7. Build order
 
-Fifteen steps. "Depends on" lists steps that must be merged first. Steps 1 to 5 are being built now as `wb-route` (1), `wb-reach` (2), `wb-markers` (3), `wb-decode` (4), `wb-sim` (5).
+Fifteen steps. "Depends on" lists steps that must be merged first. Steps 1 to 4 are merged into `workbench` (`wb-route`, `wb-reach`, `wb-markers`, `wb-decode`), step 6 is merged with `wb-backend2`, step 5 (`wb-sim`) is in progress.
 
 | # | Step | Depends on | Delivers | Done when |
 |---|---|---|---|---|
-| 1 | Route on every measurement | none | migration 0004, `TraceRecord.Target/Route`, `Neighbor.Route`, `contact_paths`, `diag.Segments`, `repeaterLinks` through relays, `GET /contacts/{key}/route` | a trace `[a, b, R, b, a]` yields link samples for `R<->b`; old rows have null route; `go test -race ./...` |
-| 2 | Reachability | 1 (route summary) | columns on `contacts`, `diag.Reach`, `GET /contacts/{key}/reach`, `GET /network/reach` | the four states by table test; `attempts_since_reply` counted |
-| 3 | Markers | none | `markers` table, three endpoints, audit, events | permission and audit tests like neighbouring endpoints |
-| 4 | Decode limits | none | `DecodeLimitDB`, fields on `GET /radio`, datasheet citation, `diag/policy.tx` | table equals the datasheet; unknown SF returns false |
-| 5 | Simulator scenarios | 1 (for route in seeded rows) | `Scenario`, `SeedWorkbench` | the scenario tests of section 6 |
-| 6 | Influx export | 1, 2, 3, 4 | new tags, fields and measurements of 4.8 | `tsdb` tests (`internal/tsdb/tsdb_test.go`) for each new point; `Measurements` updated |
-| 7 | Connection header | 1, 2, 4 | `Workbench`, `useWorkbenchState` (view, from, to, sel only), `ConnectionHeader`, `ReachChip`, `RouteStrip`, `ActionBar`, `PaceMeter`, `routeMath.ts`; `RepeaterTab` replaced, old cards temporarily kept below the header so nothing is lost mid-migration | header shows all three wireframe states against the simulator; screenshots at 1440 and 390 |
+| 1 | Route on every measurement | none | **Merged.** Migration `0004_trace_route.sql`, `TraceRecord.Target/Route/Via`, `diag.MetaFor`, `repeaterLinks` through relays with `LinkSample.route/via/from/to`. Not built: `contact_paths`, `GET /contacts/{key}/route` | a trace `[a, b, R, b, a]` yields a remote link sample `R<->b`; old rows have route `unknown` |
+| 2 | Reachability | 1 | **Merged**, extended by `wb-backend2`. `diag.ClassifyReachability`, `GET /contacts/{key}/reachability`, `reachability` on `GET /network/repeaters`, `node_requests` log (`0006`), `attempts_since_reply`, `last_attempt_at`, all reply kinds. Not built: `GET /network/reach` | the four states by table test with a fixed clock; attempts counted; every answered request kind counts |
+| 3 | Markers | none | **Merged.** `node_markers` (`0005`), `GET/POST /contacts/{key}/markers`, `PATCH/DELETE .../{id}`, audit, `marker.*` events | permission and audit tests like neighbouring endpoints |
+| 4 | Decode limits | none | **Merged.** `lora.DecodeLimitDB`, `decode_limit_db` and `decode_limits` on `GET /radio`; `wb-backend2` adds `sf` stored with each trace and neighbour snapshot and `GET /radio/tx` | table equals the datasheet; unknown SF returns false |
+| 5 | Simulator scenarios | 1 | `Scenario`, `SeedWorkbench` (in progress, `wb-sim`) | the scenario tests of section 6 |
+| 6 | Influx export | 1, 2, 3, 4 | **Merged** with `wb-backend2`: `route` tags, `margin_db`, `marker`, `reachability` (4.8) | `tsdb` tests for each new point; `Measurements` updated |
+| 7 | Connection header | 1, 2, 4 | `Workbench`, `useWorkbenchState` (view, from, to, sel only), `ConnectionHeader`, `ReachChip`, `RouteStrip`, `ActionBar`, `PaceMeter` (reads `GET /radio/tx`), `routeMath.ts`; `RepeaterTab` replaced, old cards temporarily kept below the header so nothing is lost mid-migration | header shows all three wireframe states against the simulator; screenshots at 1440 and 390 |
 | 8 | Direct lane | 1, 4, 7 | `DirectLane`, `MarginGauge`, `SnrSparkline`, `NeighbourDrawer`, `SnrDistribution`; absorbs `NeighbourLinks` and `NeighboursCard` | gauge, sort and drawer tests; no horizontal scroll at 390 |
-| 9 | Remote lane | 1, 7 | `RemoteLane`, `HopSegmentList`, reached-through list | works for Old Mill scenario; empty state for a direct repeater |
+| 9 | Remote lane | 1, 7 | `RemoteLane`, `HopSegmentList`; reached-through list needs a new backend query (4.1) | works for Old Mill scenario; empty state for a direct repeater |
 | 10 | Topology and polar | 8, 9 | `TopologyPanel`, `PolarPanel`, `components/PolarPlot.tsx` extracted from `AntennaTab.tsx` | Health antenna tab unchanged; selection shared with lanes |
 | 11 | Markers and A/B | 3, 8 | `MarkerBar`, `CompareBar`, `CompareChart`, `ChangeTable`, `compare.ts`, `ChartCard` with markers on all charts | verdict table tests; same-hours warning; seeded step change reads about +5 dB "improved" |
 | 12 | Heatmaps and run list | 1, 3 | `HourDayHeatmap`, `RunList`, `GET /diag/runs?repeater=` | heatmap shows the 18:00 noise column in the seeded data |
 | 13 | Aiming view | 4, 11 | `AimingView`, `aiming.ts`, tone, wake lock, mark position | works on 390 px; no traces faster than the pace; tone off by default |
-| 14 | Manage | 7 (host), 3 (config markers) | `SessionPanel`, `SettingsForm`, `settingsCli.ts`, `Console`, `ClockCard`, status/telemetry/owner-ACL panels, `repeater_sessions` + `GET /contacts/{key}/session` | read back, diff, apply, verify against the simulator; old cards removed |
+| 14 | Manage | 7 (host), 3 (config markers) | `SessionPanel`, `SettingsForm`, `settingsCli.ts`, `Console`, `ClockCard`, status/telemetry/owner-ACL panels, migration `0007` `repeater_sessions` + `GET /contacts/{key}/session` | read back, diff, apply, verify against the simulator; old cards removed |
 | 15 | Page-wide | 7 to 14 | `TimelineScrubber`, `CommandPalette`, shared table view, `cursor` and `m` params, URL sharing, replay | opening a URL reproduces range, selection, markers, cursor |
 
 Notes:
@@ -556,15 +489,16 @@ Defaults are what the build uses unless the owner says otherwise.
 1. **Sound in the aiming view.** Default: optional and off by default; one tap to turn on; pitch follows margin. Vibration is not used (not in iOS Safari, as far as I know; unverified here).
 2. **Margin bands** (10 dB and 3 dB). Default as in 2.3. 10 dB is the usual fade margin for a link meant to be reliable; 3 dB is where measurement noise of about 1 dB (sigma) begins to matter. Not tied to a source; make them constants in `signal.ts` so they can be tuned.
 3. **Is the datasheet limit the right line?** The datasheet figure is where the demodulator works in the test condition; real receivers fail a little above it and the reported SNR has a resolution of 0.25 dB. Default: draw the datasheet limit and call it "decode limit". Owner may want "limit + 2 dB" as the line instead.
-4. **SF per sample.** Not stored today, so history uses the current SF. Default: show "SF changed on `<date>`" only when a `config` marker says so. A per-sample SF column on `traces`/`neighbors` is a cheap addition to step 1 if the owner wants it (recommended: yes; it is one integer).
+4. **SF per sample.** Resolved: stored with each trace and neighbour snapshot (`sf`, migration `0006`) and returned on `LinkSample`. Rows from before it was stored have null; the UI uses the current SF for them and says so. A neighbour-table sample carries the SF in force when HopLight fetched the table, not when the repeater heard the neighbour, so a change of SF between the two is not seen.
 5. **Terrain and line-of-sight profile: out of scope.** It needs outside elevation data (a service or a tile set), which the "no external service needed" rule rules out for a default install. The design leaves a place for it (a "Profile" tab next to Polar) but builds nothing.
 6. **Settings `set` syntax.** Assumed from the console suggestions; the build step must verify each `get`/`set` pair against the firmware documentation and the simulator before the form is enabled, and disable any field it cannot verify.
-7. **Reachability windows.** `W = max(6 h, 3 x poll)`, `HW = 24 h`. Chosen so one lost packet does not flip the chip, and so a repeater that adverts every 12 h is not called silent after 13 h. Both are returned in the API so they can become settings.
-8. **Marker editing.** First version: create and delete only. Edit when someone asks.
-9. **Marker scope.** A marker may be for one repeater (`key`) or the whole mesh (`key = null`). The Workbench shows both. Default permission `network:diagnose`.
+7. **Reachability windows.** As shipped, `W = 2 x poll` (one hour when not polled) for both the reply and the heard window. With polling at its 15-minute minimum, one lost poll leaves a node `answering`, two make it `heard_not_answering`; `attempts_since_reply` tells the UI which. A repeater that adverts every 12 h with polling off is `silent` after two hours without a reply. The window is returned (`reply_window_secs`) so a wider one can become a setting.
+8. **Marker editing.** Resolved: `PATCH` exists for `at`, `kind`, `label` and `note`.
+9. **Marker scope.** Resolved: a marker belongs to one node; there are no mesh-wide markers. Permission `network:diagnose` for writes.
 10. **Auto marker on settings apply.** Default: yes, kind `config`.
 11. **Replay granularity.** The cursor steps by sample, not by clock tick; a hot spot of samples is skipped quickly. Default fine.
 12. **Rooms.** Room servers share the Workbench tab but have no neighbour lane. Assumed; check `repeaterNeighbours` use for room type.
 13. **Names.** "Workbench" as the tab label; "Links / Experiment / Manage" as views; "Direct" and "Remote" as lane names (the owner's definitions).
-14. **Cardinality in Influx.** `label` as a tag on `marker`; `route` as a tag on `trace`. Both bounded by operator and topology size; if that proves wrong `route` moves to a field-less measurement or is dropped.
-15. **Datasheet figures.** Section 4.4: not re-read in this session.
+14. **Cardinality in Influx.** Resolved: `label` is a string field on `marker`, and `route` a three-valued tag (`direct`, `remote`, `unknown`) on `trace`, `trace_hop` and `repeater_neighbour`, so neither adds series per route or label.
+15. **Datasheet figures.** Section 4.4: the shipped table (`internal/lora/limits.go`) cites DS.SX1261-2 and covers SF5 to SF12; this document did not re-read the datasheet.
+16. **Route history and reached-through.** Not built (4.1): a `contact_paths` log and a query over advert and message paths. The Remote lane works without them (current route plus the routes on recent traces) and shows "not recorded" / "not available yet" where it needs them. Decide whether to build them before step 9.
