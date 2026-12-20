@@ -724,7 +724,7 @@ paths:
   /diag/runs:
     get:
       tags: [diagnostics]
-      summary: "Diagnostic runs"
+      summary: "Diagnostic runs (limit=50; repeater=<64 hex> keeps the link tests of that repeater and the repeat traces that target it)"
       x-permission: "read"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}

@@ -44,6 +44,7 @@ export const qk = {
 
   traces: ['diag', 'traces'] as const,
   diagRuns: ['diag', 'runs'] as const,
+  diagRunsFor: (key: string) => ['diag', 'runs', 'repeater', key] as const,
   diagRun: (id: number) => ['diag', 'run', id] as const,
   diagPolicy: ['diag', 'policy'] as const,
 

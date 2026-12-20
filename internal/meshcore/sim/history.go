@@ -278,3 +278,11 @@ func (r *Radio) routeHistory(h *History, now time.Time, span time.Duration) {
 		PathPoint{Key: rm.id.pub, From: start, To: changeAt, Path: old, Heard: heard(start, changeAt), HeardHops: len(old)},
 		PathPoint{Key: rm.id.pub, From: changeAt, To: now, Path: cur, Heard: heard(changeAt, now.Add(time.Second)), HeardHops: len(cur)})
 }
+
+// SpreadingFactor is the radio's LoRa spreading factor, the one the generated
+// history was "recorded" at.
+func (r *Radio) SpreadingFactor() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return int(r.prefs.sf)
+}

@@ -39,6 +39,7 @@ function fixture(url: string): unknown {
   if (p === `/contacts/${KEY}/route-history`) return { public_key: KEY, from: 0, to: 0, changes: 0, routes: [{ route: 'remote', hops: 1, hash_size: 1, path: [{ hash: 'cc', key: KEY2, name: 'Ridge RPT', by: 'unique' }], first_seen: 1765000000000, last_seen: 1765360000000, until: null, heard_hops: 1, heard_count: 3 }] }
   if (p === `/contacts/${KEY}/reached-through`) return { public_key: KEY, nodes: [] }
   if (p.startsWith('/contacts/') && p.endsWith('/links')) return [{ ts: 1765360000000, peer: 'cc', source: 'trace', ok: true, tx_snr: 9.5, rx_snr: 4 }, { ts: 1765360001000, peer: '', source: 'trace', ok: true, tx_snr: 12, rx_snr: 11 }]
+  if (p.startsWith('/contacts/') && p.endsWith('/markers')) return [{ id: 3, public_key: KEY, at: '2025-12-10T09:00:00Z', kind: 'antenna', label: 'Antenna moved 3 m higher', note: '', created_by: null, created_at: '2025-12-10T09:01:00Z' }]
   if (p.endsWith('/neighbours')) return [{ repeater_key: KEY, neighbor: 'cc', snr: 4, heard_secs_ago: 30, ts: 1 }]
   if (p === '/channels') return [{ id: 1, name: 'Public', hash: 17, radio_index: 0, muted: false, flood_scope: '', created_at: 1, secret: '8b33', public: true }]
   if (p === '/conversations') return [{ kind: 'dm', conversation: KEY, last_id: 3, last_at: 1765360000000, last_text: 'hello', last_sender: 'Hilltop', count: 1, unread: 1 }]

@@ -212,3 +212,36 @@ func TestContactLocalMetadata(t *testing.T) {
 		t.Errorf("deleted contact: %v", err)
 	}
 }
+
+func TestListDiagRunsFor(t *testing.T) {
+	ctx := context.Background()
+	s := testStore(t)
+	a, b := strings.Repeat("ab", 32), strings.Repeat("cd", 32)
+	mk := func(kind string, params any) int64 {
+		id, err := s.CreateDiagRun(ctx, kind, params, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	lt := mk("link_test", map[string]any{"repeater": a, "target": "cd"})
+	other := mk("link_test", map[string]any{"repeater": b})
+	rt := mk("repeat_trace", map[string]any{"hops": []string{"ab"}, "target": strings.ToUpper(a)})
+	mk("repeat_trace", map[string]any{"hops": []string{"cd"}, "target": b})
+	mk("trace", nil)
+	_ = other
+
+	got, err := s.ListDiagRunsFor(ctx, strings.ToUpper(a), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].ID != rt || got[1].ID != lt {
+		t.Fatalf("runs for the repeater: %+v", got)
+	}
+	if none, err := s.ListDiagRunsFor(ctx, strings.Repeat("ef", 32), 10); err != nil || len(none) != 0 || none == nil {
+		t.Fatalf("no runs: %v %v", none, err)
+	}
+	if one, _ := s.ListDiagRunsFor(ctx, a, 1); len(one) != 1 || one[0].ID != rt {
+		t.Fatalf("limit: %+v", one)
+	}
+}
