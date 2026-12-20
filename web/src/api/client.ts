@@ -1,6 +1,7 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { ReachedThrough, RouteHistory, RouteRange, RouteSegments } from './remoteTypes'
 import type {
   AddContactRequest,
   ApiErrorBody,
@@ -245,6 +246,9 @@ export const api = {
   storedNeighbours: (key: string) => request<Neighbor[]>(`${V1}/contacts/${enc(key)}/neighbours`),
   contactReachability: (key: string) => request<Reachability>(`${V1}/contacts/${enc(key)}/reachability`),
   contactLinks: (key: string, since = '168h') => request<LinkSample[]>(`${V1}/contacts/${enc(key)}/links`, { query: { since } }),
+  contactRouteHistory: (key: string, range: RouteRange = {}) => request<RouteHistory>(`${V1}/contacts/${enc(key)}/route-history`, { query: { ...range } }),
+  contactRouteSegments: (key: string, range: RouteRange = {}) => request<RouteSegments>(`${V1}/contacts/${enc(key)}/route-segments`, { query: { ...range } }),
+  contactReachedThrough: (key: string, range: RouteRange = {}) => request<ReachedThrough>(`${V1}/contacts/${enc(key)}/reached-through`, { query: { ...range } }),
   contactMarkers: (key: string, range: { from?: string; to?: string } = {}) =>
     request<Marker[]>(`${V1}/contacts/${enc(key)}/markers`, { query: range }),
   createMarker: (key: string, m: MarkerCreate) => request<Marker>(`${V1}/contacts/${enc(key)}/markers`, { method: 'POST', body: m }),

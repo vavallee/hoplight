@@ -181,11 +181,13 @@ func (r *Radio) trafficAdvert(c *conn) {
 func (r *Radio) advertFrom(c *conn, nd *node) {
 	now := uint32(r.now().Unix()) //nolint:gosec
 	nd.advertAt = now
-	raw := r.advertPacket(nd.id, nd.typ, nd.name, nd.lat, nd.lon, nd.shareLoc, now, r.w.pathHashes(reversed(nd.path)))
+	// The advert is stamped with the node's own clock, which may be wrong.
+	stamp := uint32(int64(now) + nd.skew) //nolint:gosec
+	raw := r.advertPacket(nd.id, nd.typ, nd.name, nd.lat, nd.lon, nd.shareLoc, stamp, r.w.pathHashes(reversed(nd.path)))
 	r.logRx(c, raw, r.w.rxSNR(nd), true)
 	r.heard[nd.id.pub] = r.deviceNow()
 	if ct := r.findContact(nd.id.pub[:]); ct != nil {
-		ct.lastAdvert, ct.lastMod = now, r.deviceNow()
+		ct.lastAdvert, ct.lastMod = stamp, r.deviceNow()
 		c.send(append([]byte{protocol.PushAdvert}, nd.id.pub[:]...))
 		return
 	}

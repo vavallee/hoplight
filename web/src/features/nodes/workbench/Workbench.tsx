@@ -12,6 +12,7 @@ import { StatusCard } from '../repeater/StatusCard'
 import { TelemetryCard } from '../repeater/TelemetryCard'
 import { ConnectionHeader } from './ConnectionHeader'
 import { DirectView } from './direct/DirectView'
+import { RemoteLane } from './RemoteLane'
 import { useWorkbenchState, type WorkbenchView } from './useWorkbenchState'
 
 const VIEW_TABS: TabDef<WorkbenchView>[] = [
@@ -35,7 +36,12 @@ export function Workbench({ contact }: { contact: Contact }) {
       <ConnectionHeader contact={contact} loggedIn={login?.ok === true} />
       <Tabs tabs={VIEW_TABS} value={view} onChange={(v) => set({ view: v })} label="Workbench views" idPrefix="wb" />
       <div role="tabpanel" id={`wb-panel-${view}`} aria-labelledby={`wb-${view}`} className="space-y-4">
-        {view === 'links' && <DirectView contact={contact} />}
+        {view === 'links' && (
+          <>
+            <DirectView contact={contact} />
+            <RemoteLane contact={contact} />
+          </>
+        )}
         {view === 'experiment' && (
           <>
             <Card title="Experiment" subtitle="Change something, then compare. Markers, comparison and aiming tools are added here.">

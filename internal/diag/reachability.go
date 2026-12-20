@@ -240,6 +240,12 @@ func BuildReachability(in ReachabilityInput) Reachability {
 	return r
 }
 
+// ResolveStoredPath names the relays of a stored out path (hex hops of hashSize
+// bytes, count of them) to the node target. res may be nil.
+func ResolveStoredPath(res *hops.Resolver, outPath string, hashSize, count int, target string) []store.PathHop {
+	return resolveOut(res, splitHops(outPath, hashSize, count), target)
+}
+
 func splitHops(hexPath string, size, count int) []string {
 	hexPath = strings.ToLower(hexPath)
 	w := size * 2

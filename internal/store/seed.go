@@ -19,6 +19,20 @@ type HistoryBatch struct {
 	Adverts   []HistoryAdvert
 	Radio     []RadioSample
 	Contacts  []HistoryContact
+	Paths     []HistoryPath
+}
+
+// HistoryPath is a stretch of time during which a contact's stored route stayed
+// the same, in ms. It replaces any route row of that contact that starts at or
+// after the earliest seeded one, which a radio sync before the seeding may
+// have recorded as starting just now.
+type HistoryPath struct {
+	Key                 string
+	PathLen             int
+	Path                string
+	FirstSeen, LastSeen int64
+	HeardHops           *int
+	HeardCount          int
 }
 
 // HistoryTelemetry is one telemetry row with its time in milliseconds.
@@ -42,6 +56,8 @@ type HistoryContact struct {
 	Key        string
 	Name       string
 	Type       int
+	OutPathLen int // as the radio stores it; 0 with an empty OutPath means no stored route
+	OutPath    string
 	LastAdvert int64
 	LastSeen   int64
 	Lat, Lon   *float64
@@ -132,9 +148,31 @@ func (s *Store) InsertHistory(ctx context.Context, b HistoryBatch) error {
 		}
 	}
 	for _, c := range b.Contacts {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO contacts(public_key, name, type, last_advert, lat, lon, first_seen, last_seen, advert_seen, last_snr, last_rssi, last_hops)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(public_key) DO NOTHING`,
-			strings.ToLower(c.Key), c.Name, c.Type, c.LastAdvert, nullFloat(c.Lat), nullFloat(c.Lon), c.LastSeen, c.LastSeen, c.LastSeen, nullFloat(c.SNR), nullInt(c.RSSI), c.Hops); err != nil {
+		pathLen := -1
+		if c.OutPath != "" {
+			pathLen = c.OutPathLen
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO contacts(public_key, name, type, out_path_len, out_path, last_advert, lat, lon, first_seen, last_seen, advert_seen, last_snr, last_rssi, last_hops)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(public_key) DO NOTHING`,
+			strings.ToLower(c.Key), c.Name, c.Type, pathLen, strings.ToLower(c.OutPath), c.LastAdvert, nullFloat(c.Lat), nullFloat(c.Lon), c.LastSeen, c.LastSeen, c.LastSeen, nullFloat(c.SNR), nullInt(c.RSSI), c.Hops); err != nil {
+			return err
+		}
+	}
+	earliest := map[string]int64{}
+	for _, p := range b.Paths {
+		k := strings.ToLower(p.Key)
+		if t, ok := earliest[k]; !ok || p.FirstSeen < t {
+			earliest[k] = p.FirstSeen
+		}
+	}
+	for k, t := range earliest {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM contact_paths WHERE public_key = ? AND first_seen >= ?`, k, t); err != nil {
+			return err
+		}
+	}
+	for _, p := range b.Paths {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO contact_paths(public_key, path_len, path, first_seen, last_seen, heard_hops, heard_count) VALUES (?,?,?,?,?,?,?)`,
+			strings.ToLower(p.Key), p.PathLen, strings.ToLower(p.Path), p.FirstSeen, p.LastSeen, nullInt(p.HeardHops), p.HeardCount); err != nil {
 			return err
 		}
 	}

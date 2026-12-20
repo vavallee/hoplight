@@ -1,6 +1,7 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { HopSample, RouteSegments } from '../../../api/remoteTypes'
 import type { LinkSample, PathHop, Reachability } from '../../../api/types'
 import type { MarginBand } from '../../../lib/signal'
 import { segmentBand } from './routeMath'
@@ -61,6 +62,12 @@ export interface RouteInput {
   sf: number | null | undefined
   /** Decode limit in dB at that spreading factor, null when none. */
   limitDb: number | null | undefined
+  /**
+   * Readings for every hop of a remote route (GET /contacts/{key}/route-segments).
+   * Without them only the hop into the repeater has readings. Ignored when its
+   * nodes do not number the strip's, which means it was fetched for another route.
+   */
+  segments?: RouteSegments
 }
 
 const lc = (s: string) => s.toLowerCase()
@@ -102,6 +109,11 @@ function segment(samples: LinkSample[], limitDb: number | null | undefined): Rou
     source: newest?.source ?? null,
     ts: newest?.ts ?? null,
   }
+}
+
+/** A route-segments reading as a link sample: rx is towards the repeater (forward), tx the way back. */
+function sampleOf(h: HopSample): LinkSample {
+  return { ts: h.ts, peer: '', source: 'trace', ok: true, ...(h.fwd_snr !== null && { rx_snr: h.fwd_snr }), ...(h.rev_snr !== null && { tx_snr: h.rev_snr }), route: 'remote', via: [], from: '', to: '', sf: h.sf }
 }
 
 const unknownSegment = (): RouteSegment => segment([], null)
@@ -151,8 +163,16 @@ export function buildRouteModel(input: RouteInput): RouteModel {
   }
   const nodes = [me, ...relays.map((r) => r.node), target(`repeater, ${n} ${n === 1 ? 'relay' : 'relays'}`)]
   const segments = nodes.slice(1).map(() => unknownSegment())
-  // Only the link into the repeater is measured: traces report segments that touch it.
+  // Link samples only describe the hop into the repeater: traces report segments that touch it.
   const last = relays[relays.length - 1]
-  if (last) segments[segments.length - 1] = segment(good.filter((l) => peerIs(l.peer, last.node, last.hop)), limitDb)
+  const intoRepeater = last ? good.filter((l) => peerIs(l.peer, last.node, last.hop)) : []
+  const covered = input.segments && input.segments.route === 'remote' && input.segments.nodes.length === nodes.length ? input.segments.segments : null
+  if (covered && covered.length === segments.length) {
+    // The traces cover every hop; the neighbour table adds to the hop into the repeater.
+    covered.forEach((c, i) => {
+      const own = c.samples.map(sampleOf)
+      segments[i] = segment(i === segments.length - 1 ? [...own, ...intoRepeater] : own, limitDb)
+    })
+  } else if (last) segments[segments.length - 1] = segment(intoRepeater, limitDb)
   return { kind: 'remote', badge: `REMOTE (${n} ${n === 1 ? 'relay' : 'relays'})`, nodes, segments, ...common }
 }

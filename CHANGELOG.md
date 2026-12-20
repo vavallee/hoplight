@@ -6,6 +6,7 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Added
 
+- Remote routes (migration `0007`): HopLight records the route it uses to reach each node whenever the stored out path changes. `GET /api/v1/contacts/{key}/route-history` returns the routes over time with first and last use, when each was replaced, the hop count of packets heard and how many times the route changed in a range; `GET /api/v1/contacts/{key}/route-segments` returns per-hop trace readings for every hop of the route from this radio to the node (the segments before the last relay too); `GET /api/v1/contacts/{key}/reached-through` lists the nodes whose stored route or heard adverts pass through a repeater, with its position and a flag when the hash is ambiguous. The simulator's seeded history now has one route change for Cedar Gap RPT.
 - Repeater workbench, Links view: a Direct links lane with one row per zero-hop neighbour (stored neighbour table merged with direct trace samples) showing a two-sided margin gauge over the decode limit, a sparkline, reply rate, and the source and age of each side; a detail drawer per neighbour (history, SNR distribution, past traces, sample table); a ringed view and a bearing-and-distance view centred on the repeater. They replace the "Neighbour links" table and the Neighbours card. The bearing plot is now a shared component used by Health and the workbench.
 - Traces now record their target and route (direct, remote through named relays, or unknown for older traces). `GET /api/v1/contacts/{key}/links` returns link samples for traces routed through relays, one per segment with the repeater at one end, each with `route`, `via` (the relays), `from` and `to`; direct samples are unchanged apart from the new fields. `POST /api/v1/diag/trace` and `/diag/repeat-trace` accept optional `target` and `via`; link tests record their targets.
 - Event markers: mark "antenna moved", "power changed", a firmware or config change or a note on a node's timeline. API: `GET`/`POST /api/v1/contacts/{key}/markers` and `PATCH`/`DELETE /api/v1/contacts/{key}/markers/{id}`; writes need `network:diagnose` and are audited. Markers are sent on the event stream (`marker.created`, `marker.updated`, `marker.deleted`) and exported to InfluxDB as `hoplight_marker` (tags `node`, `kind`; field `label`) so Grafana can annotate with them.
@@ -23,6 +24,7 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Fixed
 
+- The simulator's seeded adverts from a node with a wrong clock now carry that clock, so reachability shows Cedar Gap RPT's clock 90 minutes slow instead of in step.
 - Under load the push worker could fall behind the radio and drop pushes it was told to wait for: a MSG_WAITING push (leaving queued messages unread on the radio) or a node-discover or trace result (the caller's window closed first). MSG_WAITING now evicts the oldest packet push instead of being dropped, and discover and trace results are handled before packet pushes.
 
 ### Fixed

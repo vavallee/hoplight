@@ -9,6 +9,7 @@ import { Link } from 'react-router'
 import { api } from '../../../api/client'
 import { useRadio } from '../../../api/hooks'
 import { qk } from '../../../api/queryKeys'
+import type { RouteSegments } from '../../../api/remoteTypes'
 import { txPacing } from '../../../api/types'
 import type { Contact, LinkSample, RadioResponse, Reachability, TxPacing } from '../../../api/types'
 import { ErrorBox } from '../../../components/ErrorBox'
@@ -60,6 +61,8 @@ export interface HeaderViewProps {
   contact: Contact
   reach: Reachability
   links: LinkSample[]
+  /** Readings for every hop of a remote route; without them only the hop into the repeater has any. */
+  segments?: RouteSegments
   selfName: string
   sf: number | null
   limitDb: number | null
@@ -78,7 +81,7 @@ export interface HeaderViewProps {
 
 /** The header laid out; all data arrives as props so each state can be rendered and tested alone. */
 export function ConnectionHeaderView(p: HeaderViewProps) {
-  const model = buildRouteModel({ reach: p.reach, links: p.links, selfName: p.selfName, targetName: p.contact.name || 'this repeater', sf: p.sf, limitDb: p.limitDb })
+  const model = buildRouteModel({ reach: p.reach, links: p.links, selfName: p.selfName, targetName: p.contact.name || 'this repeater', sf: p.sf, limitDb: p.limitDb, segments: p.segments })
   const stale = p.fetchFailed || p.now - p.fetchedAt > FETCH_STALE_MS
   const figures = keyFigures({ reach: p.reach, status: p.status, statusAt: p.statusAt, lastSnr: p.contact.last_snr, lastSeenMs: p.contact.last_seen ? p.contact.last_seen * 1000 : null, now: p.now })
   const waited = p.inFlight.startedAt ? Math.max(0, Math.round((p.now - p.inFlight.startedAt) / 1000)) : 0
@@ -113,6 +116,7 @@ export function ConnectionHeader({ contact, loggedIn }: { contact: Contact; logg
   const key = contact.public_key
   const reach = useQuery({ queryKey: qk.contactReachability(key), queryFn: () => api.contactReachability(key), refetchInterval: 60_000 })
   const links = useQuery({ queryKey: qk.contactLinks(key, '168h'), queryFn: () => api.contactLinks(key, '168h'), refetchInterval: 60_000 })
+  const segments = useQuery({ queryKey: qk.contactRouteSegments(key, '168h'), queryFn: () => api.contactRouteSegments(key, { since: '168h' }), refetchInterval: 60_000 })
   const tx = useQuery({ queryKey: qk.radioTx, queryFn: api.radioTx, refetchInterval: 15_000 })
   const radio = useRadio()
   const { status, at } = useLatestStatus(key)
@@ -134,6 +138,7 @@ export function ConnectionHeader({ contact, loggedIn }: { contact: Contact; logg
       contact={contact}
       reach={reach.data}
       links={links.data ?? []}
+      segments={segments.data}
       selfName={r?.state.self?.name || 'My radio'}
       sf={sf}
       limitDb={limit}

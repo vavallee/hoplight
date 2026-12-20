@@ -638,3 +638,94 @@ func TestScenarioNoiseFloorDayNightAndAfternoonRise(t *testing.T) {
 		t.Fatalf("noise floor night %.1f, morning %.1f, afternoon %.1f", night, morning, afternoon)
 	}
 }
+
+func TestScenarioHistoryAdvertsCarryTheNodesSkewedClock(t *testing.T) {
+	clk := &testClock{t: afternoon}
+	r := New(Options{Seed: 42, Scenarios: true, Clock: clk.Now})
+	s, _ := r.Scenario()
+	hist := r.History(afternoon, 14*24*time.Hour)
+	skew := r.ClockSkew(s.Remote.PublicKey)
+	n := 0
+	for _, a := range hist.Adverts {
+		off := a.AdvertTS - a.At.Unix()
+		switch a.Key {
+		case s.Remote.PublicKey:
+			n++
+			if off != skew {
+				t.Fatalf("advert from the skewed node is %d s off the time it was heard, want %d", off, skew)
+			}
+		case s.Direct.PublicKey:
+			if off != 0 {
+				t.Fatalf("advert from the direct repeater is %d s off", off)
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no adverts from the skewed node")
+	}
+	for _, c := range hist.Contacts {
+		if c.Key == s.Remote.PublicKey && c.LastAdvert-c.LastSeen != skew {
+			t.Errorf("contact last_advert is %d s from last_seen, want %d", c.LastAdvert-c.LastSeen, skew)
+		}
+	}
+}
+
+func TestScenarioHistoryHasOneRouteChangeForTheRemoteRepeater(t *testing.T) {
+	clk := &testClock{t: afternoon}
+	r := New(Options{Seed: 42, Scenarios: true, Clock: clk.Now})
+	s, _ := r.Scenario()
+	span := 14 * 24 * time.Hour
+	hist := r.History(afternoon, span)
+	var ps []PathPoint
+	for _, p := range hist.Paths {
+		if p.Key != s.Remote.PublicKey {
+			t.Fatalf("route history for %x: only the remote repeater has a change", p.Key[:2])
+		}
+		ps = append(ps, p)
+	}
+	if len(ps) != 2 {
+		t.Fatalf("%d route periods, want 2 (one change)", len(ps))
+	}
+	old, cur := ps[0], ps[1]
+	if !old.From.Equal(afternoon.Add(-span)) || !old.To.Equal(cur.From) || !cur.To.Equal(afternoon) || !cur.From.After(old.From.Add(3*24*time.Hour)) {
+		t.Fatalf("periods: %+v %+v", old, cur)
+	}
+	if string(old.Path) == string(cur.Path) || len(old.Path) == 0 || len(cur.Path) == 0 {
+		t.Fatalf("routes %x and %x", old.Path, cur.Path)
+	}
+	// The current route is the one the radio stores, so the two agree.
+	ct := r.findContact(s.Remote.PublicKey[:])
+	if string(ct.outPath) != string(cur.Path) || int(ct.outPathLen) != len(cur.Path) {
+		t.Fatalf("stored route %x/%d differs from the latest period %x", ct.outPath, ct.outPathLen, cur.Path)
+	}
+	if cur.HeardHops != len(cur.Path) || cur.Heard == 0 || old.Heard == 0 {
+		t.Fatalf("heard figures: %+v %+v", old, cur)
+	}
+}
+
+// A live advert from a node whose clock is wrong carries that clock, as its
+// exported advert does.
+func TestScenarioLiveAdvertsCarryTheNodesSkewedClock(t *testing.T) {
+	clk := &testClock{t: afternoon}
+	r := New(Options{Seed: 42, Scenarios: true, Clock: clk.Now})
+	s, _ := r.Scenario()
+	advertTS := func(n NodeRef) int64 {
+		t.Helper()
+		c := &conn{r: r, notify: make(chan struct{}, 1), closedCh: make(chan struct{})}
+		r.advertFrom(c, r.w.byPub(n.PublicKey))
+		if len(c.q) == 0 || c.q[0][0] != protocol.PushLogRxData {
+			t.Fatalf("no advert logged for %s", n.Name)
+		}
+		p, err := packet.Parse(c.q[0][3:])
+		if err != nil || len(p.Payload) < 36 {
+			t.Fatalf("advert: %v", err)
+		}
+		return int64(le.Uint32(p.Payload[32:36]))
+	}
+	if off := advertTS(s.Remote) - afternoon.Unix(); off != r.ClockSkew(s.Remote.PublicKey) {
+		t.Errorf("remote advert is %d s off, want %d", off, r.ClockSkew(s.Remote.PublicKey))
+	}
+	if off := advertTS(s.Direct) - afternoon.Unix(); off != 0 {
+		t.Errorf("direct advert is %d s off", off)
+	}
+}

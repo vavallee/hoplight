@@ -126,6 +126,9 @@ func (s *Store) UpsertRadioContact(ctx context.Context, c ContactFromRadio) (*Co
 	if err != nil {
 		return nil, err
 	}
+	if err := s.recordContactPath(ctx, c.PublicKey, c.OutPathLen, c.OutPath, nowMS()); err != nil {
+		return nil, err
+	}
 	return s.ContactByKey(ctx, c.PublicKey)
 }
 
@@ -172,6 +175,11 @@ func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, adver
 	if err != nil {
 		return nil, false, err
 	}
+	if hops >= 0 {
+		if err := s.notePacketHops(ctx, key, hops, ts*1000); err != nil {
+			return nil, false, err
+		}
+	}
 	c, err := s.ContactByKey(ctx, key)
 	return c, existed == 0, err
 }
@@ -181,7 +189,10 @@ func (s *Store) AdvertSeen(ctx context.Context, key, name string, typ int, adver
 func (s *Store) TouchContactHeard(ctx context.Context, key string, snr *float64, rssi *int, hops *int) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE contacts SET last_seen = ?, last_snr = COALESCE(?, last_snr), last_rssi = COALESCE(?, last_rssi), last_hops = COALESCE(?, last_hops) WHERE public_key = ?`,
 		now().Unix(), nullFloat(snr), nullInt(rssi), nullInt(hops), strings.ToLower(key))
-	return err
+	if err != nil || hops == nil {
+		return err
+	}
+	return s.notePacketHops(ctx, key, *hops, nowMS())
 }
 
 // ContactByKey loads a contact by full key.
@@ -296,8 +307,14 @@ func (s *Store) UpdateContactMeta(ctx context.Context, key string, favorite, blo
 
 // SetContactPath updates the stored out path.
 func (s *Store) SetContactPath(ctx context.Context, key string, pathLen int, path string) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE contacts SET out_path_len = ?, out_path = ? WHERE public_key = ?`, pathLen, path, strings.ToLower(key))
-	return err
+	res, err := s.DB.ExecContext(ctx, `UPDATE contacts SET out_path_len = ?, out_path = ? WHERE public_key = ?`, pathLen, path, strings.ToLower(key))
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil
+	}
+	return s.recordContactPath(ctx, key, pathLen, path, nowMS())
 }
 
 // DeleteContact removes a contact.
