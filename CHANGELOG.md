@@ -6,6 +6,7 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Added
 
+- The My radio page warns that the radio's TCP port has no authentication when the transport is TCP, and `docs/radio-network.md` shows how to let only the HopLight host reach it (nftables, iptables, Docker, Kubernetes); the README and `docs/security.md` point to it
 - An About page under Settings shows the running version, build type and commit, with links to the release notes, source, issue tracker and API description
 
 ## 0.1.0-alpha.1 - 2026-12-19

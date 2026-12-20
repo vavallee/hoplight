@@ -116,6 +116,10 @@ The audit log records:
 
 Each entry records the actor (and token id), the client IP (taking trusted proxies into account) and the outcome. Entries are retained for one year.
 
+## Radio connection
+
+The companion protocol over TCP has no authentication, so anything that can reach the radio's port can control it. HopLight cannot change that. Restrict the port to the HopLight host; see [radio-network.md](radio-network.md). The My radio page shows a notice while the transport is TCP.
+
 ## Container
 
 - Distroless static image, running as uid 65532.

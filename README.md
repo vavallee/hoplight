@@ -71,6 +71,8 @@ docker compose up -d
 
 > **One client per radio.** The companion firmware's TCP interface accepts one client. When HopLight connects, any other app using that radio over WiFi is disconnected, and vice versa. To run something else briefly, use **My radio → Disconnect**; HopLight then releases the radio until you click Reconnect.
 
+> **The radio's TCP port has no authentication.** Anything that can reach it can control the radio, including key management on builds that allow it, whatever HopLight's own sign-in says. Allow only the HopLight host to connect, for example with a firewall rule on the radio's network. [docs/radio-network.md](docs/radio-network.md) has examples for nftables, iptables, Docker and Kubernetes.
+
 Kubernetes users: see [deploy/k8s/hoplight.yaml](deploy/k8s/hoplight.yaml). The image is built for amd64 and arm64, runs as a non-root user and has no shell.
 
 ### Coming from RemoteTerm
