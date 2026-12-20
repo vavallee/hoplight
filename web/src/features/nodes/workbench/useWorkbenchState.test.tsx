@@ -1,0 +1,46 @@
+// Copyright (C) 2026 vavallee
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { act, renderHook } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { MemoryRouter, useLocation } from 'react-router'
+import { describe, expect, it } from 'vitest'
+import { applyWorkbenchPatch, parseWorkbenchState, useWorkbenchState } from './useWorkbenchState'
+
+describe('parseWorkbenchState', () => {
+  it('defaults to the links view with no range or selection', () => {
+    expect(parseWorkbenchState(new URLSearchParams(''))).toEqual({ view: 'links', from: null, to: null, sel: null })
+  })
+  it('reads every param', () => {
+    expect(parseWorkbenchState(new URLSearchParams('view=manage&from=1000&to=2000&sel=7a'))).toEqual({ view: 'manage', from: 1000, to: 2000, sel: '7a' })
+  })
+  it('falls back on invalid values', () => {
+    expect(parseWorkbenchState(new URLSearchParams('view=nope&from=abc&to=-4')).view).toBe('links')
+    expect(parseWorkbenchState(new URLSearchParams('view=nope&from=abc&to=-4'))).toMatchObject({ from: null, to: null })
+  })
+  it('drops a range whose end is not after its start', () => {
+    expect(parseWorkbenchState(new URLSearchParams('from=2000&to=1000'))).toMatchObject({ from: null, to: null })
+  })
+})
+
+describe('applyWorkbenchPatch', () => {
+  it('keeps other params and removes defaults', () => {
+    const p = applyWorkbenchPatch(new URLSearchParams('foo=1&view=manage&sel=7a'), { view: 'links', sel: null })
+    expect(p.toString()).toBe('foo=1')
+  })
+  it('round-trips every param', () => {
+    const p = applyWorkbenchPatch(new URLSearchParams(''), { view: 'experiment', from: 5, to: 9, sel: 'ab' })
+    expect(parseWorkbenchState(p)).toEqual({ view: 'experiment', from: 5, to: 9, sel: 'ab' })
+  })
+})
+
+describe('useWorkbenchState', () => {
+  it('writes to the URL without dropping other params', () => {
+    const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={['/x?keep=1']}>{children}</MemoryRouter>
+    const { result } = renderHook(() => ({ wb: useWorkbenchState(), loc: useLocation() }), { wrapper })
+    act(() => result.current.wb.set({ view: 'manage' }))
+    expect(result.current.wb.state.view).toBe('manage')
+    expect(result.current.loc.search).toContain('keep=1')
+    expect(result.current.loc.search).toContain('view=manage')
+  })
+})

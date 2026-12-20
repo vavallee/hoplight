@@ -14,6 +14,7 @@ import { KeyValueList, type KV } from '../../../components/KeyValue'
 import { RelativeTime } from '../../../components/RelativeTime'
 import { RssiPill, SnrPill } from '../../../components/SignalPill'
 import { battery, duration, num } from '../../../lib/format'
+import { requestKey } from '../workbench/useInFlight'
 
 function statusItems(s: RepeaterStatus): KV[] {
   const opt = (v: number | undefined) => (v === undefined ? undefined : num(v))
@@ -44,6 +45,7 @@ export function StatusCard({ contact }: { contact: Contact }) {
   const latest = useQuery<RepeaterStatus>({ queryKey: qk.repeaterStatus(key), queryFn: skipToken, staleTime: Infinity })
   const history = useQuery({ queryKey: qk.contactHistory(key, 'status'), queryFn: () => api.contactHistory<RepeaterStatus>(key, 'status', '168h', 1) })
   const fetchStatus = useMutation({
+    mutationKey: requestKey(key, 'status request'),
     mutationFn: () => api.repeaterStatus(key),
     onSuccess: (s) => {
       qc.setQueryData(qk.repeaterStatus(key), s)
