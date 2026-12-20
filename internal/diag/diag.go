@@ -11,6 +11,7 @@ package diag
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -44,7 +45,7 @@ type Radio interface {
 	Login(ctx context.Context, key, password string, useSaved, save bool) (*radio.LoginResult, error)
 	Status(ctx context.Context, key string) (*protocol.RepeaterStatus, error)
 	RemoteCLI(ctx context.Context, key, command string, timeout time.Duration) (string, error)
-	Trace(ctx context.Context, hops []string, hashSize int, userID, runID *int64) (*radio.TraceResult, error)
+	Trace(ctx context.Context, hops []string, hashSize int, userID, runID *int64, meta ...radio.TraceMeta) (*radio.TraceResult, error)
 }
 
 // Manager runs one diagnostic at a time (the radio is shared).
@@ -255,6 +256,37 @@ func (r *run) cli(ctx context.Context, key, cmd string) CLIResult {
 	return res
 }
 
+// MetaFor builds the route record stored with a trace along hops. via names
+// the relays before the target and must be the start of hops. A trace with a
+// target and no via is recorded as direct; with no target it is unknown.
+func MetaFor(target string, hops, via []string) (radio.TraceMeta, error) {
+	target = strings.ToLower(strings.TrimSpace(target))
+	if target != "" {
+		if _, err := hex.DecodeString(target); err != nil {
+			return radio.TraceMeta{}, invalid("target must be hex")
+		}
+	}
+	if len(via) > len(hops) {
+		return radio.TraceMeta{}, invalid("via is longer than hops")
+	}
+	for i, v := range via {
+		if !strings.EqualFold(v, hops[i]) {
+			return radio.TraceMeta{}, invalid("via must be the first hops of the path")
+		}
+	}
+	m := radio.TraceMeta{Target: target, Route: store.RouteUnknown}
+	switch {
+	case len(via) > 0:
+		m.Route = store.RouteRemote
+		for _, v := range via {
+			m.Via = append(m.Via, strings.ToLower(v))
+		}
+	case target != "":
+		m.Route = store.RouteDirect
+	}
+	return m, nil
+}
+
 // TraceAttempt is one trace in a run.
 type TraceAttempt struct {
 	TS       int64     `json:"ts"`
@@ -266,7 +298,7 @@ type TraceAttempt struct {
 	Error    string    `json:"error,omitempty"`
 }
 
-func (r *run) trace(ctx context.Context, hops []string, hashSize int) (TraceAttempt, error) {
+func (r *run) trace(ctx context.Context, hops []string, hashSize int, meta radio.TraceMeta) (TraceAttempt, error) {
 	if r.traces >= MaxTraces {
 		return TraceAttempt{}, errors.New("trace budget exhausted")
 	}
@@ -275,7 +307,7 @@ func (r *run) trace(ctx context.Context, hops []string, hashSize int) (TraceAtte
 	}
 	r.traces++
 	runID := r.id
-	res, err := r.m.radio.Trace(ctx, hops, hashSize, r.userID, &runID)
+	res, err := r.m.radio.Trace(ctx, hops, hashSize, r.userID, &runID, meta)
 	a := TraceAttempt{TS: time.Now().UnixMilli(), HashSize: hashSize, Path: hops}
 	if res != nil {
 		a.OK, a.SNRs, a.RTTms, a.Error = res.OK, res.SNRs, res.DurationMS, res.Error

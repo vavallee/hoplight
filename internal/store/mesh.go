@@ -1027,7 +1027,23 @@ type TraceRecord struct {
 	SNRs       []float64 `json:"snrs"`
 	DurationMS *int64    `json:"duration_ms"`
 	Error      string    `json:"error"`
+	// Target is the key or hash prefix of the node the trace was aimed at;
+	// "" when not known (traces stored before routes were recorded).
+	Target string `json:"target"`
+	// Route is RouteDirect, RouteRemote or RouteUnknown. Via lists the relays
+	// before the target, in order, as hashes of HashSize bytes.
+	Route string   `json:"route"`
+	Via   []string `json:"via"`
 }
+
+// How a trace reached its target.
+const (
+	RouteDirect  = "direct"  // no relay between the companion and the target
+	RouteRemote  = "remote"  // through the relays in Via
+	RouteUnknown = "unknown" // not recorded
+)
+
+const traceCols = `id, ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error, target, route, via`
 
 // InsertTrace stores a trace attempt.
 func (s *Store) InsertTrace(ctx context.Context, t *TraceRecord) (int64, error) {
@@ -1035,8 +1051,15 @@ func (s *Store) InsertTrace(ctx context.Context, t *TraceRecord) (int64, error) 
 	if t.SNRs == nil {
 		snrs = []byte("[]")
 	}
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO traces(ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error) VALUES (?,?,?,?,?,?,?,?,?)`,
-		now().UnixMilli(), t.UserID, t.RunID, t.HashSize, strings.Join(t.Path, ","), t.OK, string(snrs), t.DurationMS, t.Error)
+	route := t.Route
+	switch route {
+	case RouteDirect, RouteRemote:
+	default:
+		route = RouteUnknown
+	}
+	res, err := s.DB.ExecContext(ctx, `INSERT INTO traces(ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error, target, route, via) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+		now().UnixMilli(), t.UserID, t.RunID, t.HashSize, strings.Join(t.Path, ","), t.OK, string(snrs), t.DurationMS, t.Error,
+		strings.ToLower(t.Target), route, strings.Join(t.Via, ","))
 	if err != nil {
 		return 0, err
 	}
@@ -1048,7 +1071,7 @@ func (s *Store) ListTraces(ctx context.Context, limit int, runID int64) ([]Trace
 	if limit <= 0 || limit > 1000 {
 		limit = 100
 	}
-	q := `SELECT id, ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error FROM traces`
+	q := `SELECT ` + traceCols + ` FROM traces`
 	args := []any{}
 	if runID > 0 {
 		q += ` WHERE run_id = ?`
@@ -1063,13 +1086,17 @@ func (s *Store) ListTraces(ctx context.Context, limit int, runID int64) ([]Trace
 	out := []TraceRecord{}
 	for rows.Next() {
 		var t TraceRecord
-		var path, snrs string
+		var path, snrs, via string
 		var uid, rid, dur sql.NullInt64
-		if err := rows.Scan(&t.ID, &t.TS, &uid, &rid, &t.HashSize, &path, &t.OK, &snrs, &dur, &t.Error); err != nil {
+		if err := rows.Scan(&t.ID, &t.TS, &uid, &rid, &t.HashSize, &path, &t.OK, &snrs, &dur, &t.Error, &t.Target, &t.Route, &via); err != nil {
 			return nil, err
 		}
 		if path != "" {
 			t.Path = strings.Split(path, ",")
+		}
+		t.Via = []string{}
+		if via != "" {
+			t.Via = strings.Split(via, ",")
 		}
 		_ = json.Unmarshal([]byte(snrs), &t.SNRs)
 		if uid.Valid {
@@ -1254,7 +1281,7 @@ func (s *Store) TracesSince(ctx context.Context, sinceMS int64, limit int) ([]Tr
 	if limit <= 0 || limit > 20000 {
 		limit = 20000
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error FROM traces
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+traceCols+` FROM traces
 		WHERE ts >= ? ORDER BY ts, id LIMIT ?`, sinceMS, limit)
 	if err != nil {
 		return nil, err
@@ -1263,13 +1290,17 @@ func (s *Store) TracesSince(ctx context.Context, sinceMS int64, limit int) ([]Tr
 	out := []TraceRecord{}
 	for rows.Next() {
 		var t TraceRecord
-		var path, snrs string
+		var path, snrs, via string
 		var uid, rid, dur sql.NullInt64
-		if err := rows.Scan(&t.ID, &t.TS, &uid, &rid, &t.HashSize, &path, &t.OK, &snrs, &dur, &t.Error); err != nil {
+		if err := rows.Scan(&t.ID, &t.TS, &uid, &rid, &t.HashSize, &path, &t.OK, &snrs, &dur, &t.Error, &t.Target, &t.Route, &via); err != nil {
 			return nil, err
 		}
 		if path != "" {
 			t.Path = strings.Split(path, ",")
+		}
+		t.Via = []string{}
+		if via != "" {
+			t.Via = strings.Split(via, ",")
 		}
 		_ = json.Unmarshal([]byte(snrs), &t.SNRs)
 		if uid.Valid {

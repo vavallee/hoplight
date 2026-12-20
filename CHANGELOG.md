@@ -6,6 +6,7 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Added
 
+- Traces now record their target and route (direct, remote through named relays, or unknown for older traces). `GET /api/v1/contacts/{key}/links` returns link samples for traces routed through relays, one per segment with the repeater at one end, each with `route`, `via` (the relays), `from` and `to`; direct samples are unchanged apart from the new fields. `POST /api/v1/diag/trace` and `/diag/repeat-trace` accept optional `target` and `via`; link tests record their targets.
 - An About page under Settings shows the running version, build type and commit, with links to the release notes, source, issue tracker and API description
 
 ## 0.1.0-alpha.1 - 2026-12-19

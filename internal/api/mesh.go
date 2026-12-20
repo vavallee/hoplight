@@ -67,7 +67,7 @@ type RadioAPI interface {
 	ACL(ctx context.Context, key string) ([]protocol.ACLEntry, error)
 	OwnerInfo(ctx context.Context, key string) (*protocol.OwnerInfo, error)
 	RemoteCLI(ctx context.Context, key, command string, timeout time.Duration) (string, error)
-	Trace(ctx context.Context, hops []string, hashSize int, userID, runID *int64) (*radio.TraceResult, error)
+	Trace(ctx context.Context, hops []string, hashSize int, userID, runID *int64, meta ...radio.TraceMeta) (*radio.TraceResult, error)
 	DiscoverPath(ctx context.Context, key string) (*radio.PathResult, error)
 	DiscoverNeighbours(ctx context.Context, typeFilter byte, window time.Duration) ([]map[string]any, error)
 }
@@ -1014,6 +1014,8 @@ func (s *Server) postTrace(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Hops     []string `json:"hops"`
 		HashSize int      `json:"hash_size"`
+		Target   string   `json:"target"` // optional: node measured
+		Via      []string `json:"via"`    // optional: relays before it, the first hops
 	}
 	if err := decode(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -1022,10 +1024,15 @@ func (s *Server) postTrace(w http.ResponseWriter, r *http.Request) {
 	if req.HashSize == 0 {
 		req.HashSize = 1
 	}
+	meta, err := diag.MetaFor(req.Target, req.Hops, req.Via)
+	if err != nil {
+		s.diagError(w, err)
+		return
+	}
 	ctx, cancel := meshCtx(r)
 	defer cancel()
 	uid := userID(r)
-	res, err := s.radio.Trace(ctx, req.Hops, req.HashSize, &uid, nil)
+	res, err := s.radio.Trace(ctx, req.Hops, req.HashSize, &uid, nil, meta)
 	if err != nil {
 		s.radioError(w, err)
 		return

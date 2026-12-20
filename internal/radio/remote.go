@@ -383,9 +383,19 @@ type TraceResult struct {
 	Resolved []store.PathHop `json:"resolved,omitempty"`
 }
 
+// TraceMeta says what a trace was aimed at and how it is routed, so link data
+// can be derived without guessing from the path. Route is store.RouteDirect,
+// store.RouteRemote or empty for unknown (set to remote when Via is given).
+type TraceMeta struct {
+	Target string   // key or hash prefix of the node being measured
+	Route  string   // store.Route*
+	Via    []string // relays before the target, in order
+}
+
 // Trace sends a TRACE packet along hops (hex prefixes of hashSize bytes;
-// hashSize 1, 2, 4 or 8) and records the per-hop SNR.
-func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID, runID *int64) (*TraceResult, error) {
+// hashSize 1, 2, 4 or 8) and records the per-hop SNR. An optional TraceMeta is
+// stored with the trace.
+func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID, runID *int64, meta ...TraceMeta) (*TraceResult, error) {
 	cli, err := s.client()
 	if err != nil {
 		return nil, err
@@ -426,6 +436,13 @@ func (s *Service) Trace(ctx context.Context, hops []string, hashSize int, userID
 	}
 	dur := res.DurationMS
 	rec := &store.TraceRecord{UserID: userID, RunID: runID, HashSize: hashSize, Path: norm, OK: res.OK, SNRs: res.SNRs, DurationMS: &dur, Error: res.Error}
+	if len(meta) > 0 {
+		m := meta[0]
+		rec.Target, rec.Route, rec.Via = m.Target, m.Route, m.Via
+		if rec.Route == "" && len(m.Via) > 0 {
+			rec.Route = store.RouteRemote
+		}
+	}
 	if id, err := s.store.InsertTrace(ctx, rec); err == nil {
 		res.ID = id
 	}
