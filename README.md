@@ -111,6 +111,7 @@ Two good projects sit next to this one. The table summarises what each says abou
 ### What HopLight does not do yet
 
 - Bluetooth radios: use WiFi or USB.
+- Packets longer than 173 bytes. The companion firmware forwards a received packet only if it fits its 176-byte frame (`MyMesh::logRxRaw` in `examples/companion_radio/MyMesh.cpp`: `len + 3 <= MAX_FRAME_SIZE`), so longer packets are missing from the raw packet list and from every statistic built from it. Messages the radio decrypts itself are not affected.
 - Decrypting stored packets after you add a channel.
 - Browser push notifications: use [Apprise](https://github.com/caronc/apprise) meanwhile.
 - Regions and transport codes.

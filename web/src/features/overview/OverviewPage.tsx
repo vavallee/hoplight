@@ -24,6 +24,7 @@ import { LoadingBlock } from '../../components/Spinner'
 import { Table, TableContainer, TBody, Td, Th, THead, Tr } from '../../components/Table'
 import { radioStateStyle } from '../../layout/Shell'
 import { bandwidthKHz, battery, bytes, duration, freqMHz, num } from '../../lib/format'
+import { PACKET_LIMIT_NOTE } from '../../lib/packetLimit'
 
 const TYPES: { key: NodeTypeName; label: string }[] = [
   { key: 'repeater', label: 'Repeaters' },
@@ -287,6 +288,7 @@ export default function OverviewPage() {
     <div className="space-y-4">
       <PageHeader title="Overview" subtitle="Mesh activity seen by this companion radio" />
       {stats.error && <ErrorBox error={stats.error} title="Statistics unavailable" />}
+      <p className="rounded-md border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-400">{PACKET_LIMIT_NOTE}</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Nodes heard 1h" value={s ? num(sum('heard_1h')) : '…'} hint={s ? `${num(sum('total'))} known` : undefined} />
         <Stat label="Nodes heard 24h" value={s ? num(sum('heard_24h')) : '…'} />

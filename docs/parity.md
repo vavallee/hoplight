@@ -17,6 +17,7 @@ Legend: ✅ done · 🟡 partial or different by design · ❌ not yet · ⛔ in
 | Radio contact table management | 🟡 | Contacts are loaded on demand, evicting the least recently seen non-favourite. No proactive 80%/95% refill or offload. |
 | Channel slot cache | ✅ | Slots sized by firmware `max_channels`; least recently active slot evicted; slot 0 never evicted |
 | Raw packet ingest and decoding | ✅ | Adverts (signature verified), group text and data, datagram envelopes, ANON_REQ, ACK, PATH, TRACE, CONTROL/DISCOVER |
+| Packets over 173 bytes | ⛔ | The companion firmware forwards a received packet only if `len + 3 <= MAX_FRAME_SIZE` (176) in `MyMesh::logRxRaw`, so longer packets are missing from the raw packet list and its statistics. Messages the radio decrypts itself arrive through other push codes and are not affected. |
 | DM decryption from raw packets | ⛔ | Needs the radio's private key held in server memory. HopLight uses the radio's own decrypted messages instead (see security.md). |
 | Message storage and deduplication, echo counting | ✅ | Every heard copy of a message is shown with its relays and signal. Direct messages are matched to copies by sender, hop count and timing. |
 | DM send with ACK tracking, retries and flood fallback | ✅ | 3 attempts; the last after a path reset (flood). Late ACKs are still applied. |

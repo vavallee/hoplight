@@ -6,6 +6,7 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Added
 
+- The packet view and the Overview page say that the companion radio reports only packets of 173 bytes or less, so longer packets are missing from the list and the statistics; the README lists the limit
 - An About page under Settings shows the running version, build type and commit, with links to the release notes, source, issue tracker and API description
 
 ## 0.1.0-alpha.1 - 2026-12-19
