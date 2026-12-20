@@ -1316,3 +1316,90 @@ func (s *Store) TracesSince(ctx context.Context, sinceMS int64, limit int) ([]Tr
 	}
 	return out, rows.Err()
 }
+
+// Kinds of reply LastReplies reports.
+const (
+	ReplyStatus     = "status"     // a repeater status request was answered
+	ReplyTelemetry  = "telemetry"  // a telemetry (LPP) request was answered
+	ReplyNeighbours = "neighbours" // a neighbour-table request was answered
+)
+
+// LastReplies returns, per node, the time (ms) of the latest stored answer to a
+// request of each kind: status, telemetry and neighbour table. Login, CLI and
+// trace answers are not stored as such and do not appear. An empty key
+// returns every node; otherwise only that one. Retention purges old rows, so
+// an absent kind can mean "older than the retention window".
+func (s *Store) LastReplies(ctx context.Context, key string) (map[string]map[string]int64, error) {
+	out := map[string]map[string]int64{}
+	add := func(k, kind string, ts int64) {
+		if out[k] == nil {
+			out[k] = map[string]int64{}
+		}
+		out[k][kind] = ts
+	}
+	key = strings.ToLower(key)
+	where, args := "", []any(nil)
+	if key != "" {
+		where, args = " AND public_key = ?", []any{key}
+	}
+	if err := func() error {
+		rows, err := s.DB.QueryContext(ctx, `SELECT public_key, kind, MAX(ts) FROM telemetry WHERE kind IN ('status','lpp')`+where+` GROUP BY public_key, kind`, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var k, kind string
+			var ts int64
+			if err := rows.Scan(&k, &kind, &ts); err != nil {
+				return err
+			}
+			if kind == "lpp" {
+				kind = ReplyTelemetry
+			}
+			add(k, kind, ts)
+		}
+		return rows.Err()
+	}(); err != nil {
+		return nil, err
+	}
+	where = strings.Replace(where, "public_key", "repeater_key", 1)
+	rows, err := s.DB.QueryContext(ctx, `SELECT repeater_key, MAX(ts) FROM neighbors WHERE 1=1`+where+` GROUP BY repeater_key`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k string
+		var ts int64
+		if err := rows.Scan(&k, &ts); err != nil {
+			return nil, err
+		}
+		add(k, ReplyNeighbours, ts)
+	}
+	return out, rows.Err()
+}
+
+// LastAdvertHeard returns, per node, the time (ms) its latest advert was
+// heard. An empty key returns every node.
+func (s *Store) LastAdvertHeard(ctx context.Context, key string) (map[string]int64, error) {
+	q, args := `SELECT public_key, MAX(heard_at) FROM advert_observations`, []any(nil)
+	if key != "" {
+		q, args = q+` WHERE public_key = ?`, []any{strings.ToLower(key)}
+	}
+	rows, err := s.DB.QueryContext(ctx, q+` GROUP BY public_key`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var k string
+		var ts int64
+		if err := rows.Scan(&k, &ts); err != nil {
+			return nil, err
+		}
+		out[k] = ts
+	}
+	return out, rows.Err()
+}

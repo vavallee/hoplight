@@ -28,6 +28,23 @@ The token's effective permissions are its scopes intersected with its owner's cu
 - Public keys are 64 lowercase hex characters. Timestamps from the radio (`sender_timestamp`, `last_advert`) are Unix seconds. Server-side timestamps on packets, messages, observations and samples (`received_at`, `heard_at`, `ts`) are Unix milliseconds. `contacts.last_seen` and `first_seen` are Unix seconds.
 - `since=` accepts a Go duration (`24h`, `90m`) or an absolute Unix-millisecond value.
 
+## Repeater reachability
+
+`GET /api/v1/contacts/{key}/reachability` (permission `read`) says whether a node is answering, from what HopLight has stored. `GET /api/v1/network/repeaters` carries the same `state`, `since`, `last_reply_at`, `last_reply_kind`, `last_heard_at`, `expected_interval_secs` and `reply_window_secs` as a `reachability` object on each node that is a known contact. All times are Unix milliseconds.
+
+The reply window W is twice the repeater poll interval (`HOPLIGHT_REPEATER_POLL`) for a favourite, unblocked repeater or room server that HopLight polls, and one hour for any other node. `expected_interval_secs` is the poll interval, or null when the node is not polled.
+
+| `state` | Rule (checked in this order) | `since` |
+|---|---|---|
+| `never_replied` | No reply is stored for the node | null |
+| `answering` | The latest reply is at most W old | null |
+| `heard_not_answering` | The latest reply is older than W, but something from the node (a packet, an advert, a reply) was heard at most W ago | latest reply + W |
+| `silent` | Neither | max(latest reply, last heard) + W |
+
+`since` is the moment the better state's window ran out, not an observed change, and is null where the stored times cannot say. A reply is a status, telemetry or neighbour-table answer HopLight stored after asking (`last_reply_kind`: `status`, `telemetry`, `neighbours`). Login and CLI answers and trace echoes are not stored as replies; they only refresh `last_heard_at`. Data older than the retention window is gone, so `never_replied` means none within what is stored.
+
+The full response also has `last_advert_at`; `route` (`direct`, `remote` or `unknown`) with `hops` and `route_source` (`out_path`, the stored route, else `last_hops`, the hop count of the last packet heard from the node); `out_path_len` and `out_path` as the radio stores them; `hash_size`; `path`, the stored out path with the relay nearest this radio first and relay names where the hashes resolve; `last_hops`; `path_disagrees` (a stored out path and `last_hops` give different hop counts); `has_saved_password`; and `clock_skew_secs` / `clock_status` from the node's adverts over the last 7 days (as on the Clocks page; positive means the node's clock is ahead).
+
 ## Event stream
 
 `GET /api/v1/ws` (WebSocket, same authentication). Each message is a JSON object:

@@ -42,6 +42,7 @@ import type {
   Neighbor,
   NodeActivity,
   NodeClock,
+  Reachability,
   OwnerInfo,
   Packet,
   PacketDetail,
@@ -240,6 +241,7 @@ export const api = {
   contactHistory: <T = unknown>(key: string, kind: 'status' | 'lpp', since = '168h', limit = 1000) =>
     request<TelemetryPoint<T>[]>(`${V1}/contacts/${enc(key)}/history`, { query: { kind, since, limit } }),
   storedNeighbours: (key: string) => request<Neighbor[]>(`${V1}/contacts/${enc(key)}/neighbours`),
+  contactReachability: (key: string) => request<Reachability>(`${V1}/contacts/${enc(key)}/reachability`),
   contactLinks: (key: string, since = '168h') => request<LinkSample[]>(`${V1}/contacts/${enc(key)}/links`, { query: { since } }),
   contactMarkers: (key: string, range: { from?: string; to?: string } = {}) =>
     request<Marker[]>(`${V1}/contacts/${enc(key)}/markers`, { query: range }),

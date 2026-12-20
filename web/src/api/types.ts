@@ -945,6 +945,50 @@ export interface NodeActivity {
   /** Packets by hop distance of this node from the radio; 1 = heard it itself. */
   hops_away: Record<string, number>
   direct?: DirectSignal
+  /** Set for nodes that are known contacts. */
+  reachability?: ReachabilityBrief
+}
+
+export type ReachabilityState = 'answering' | 'heard_not_answering' | 'silent' | 'never_replied'
+export type ReplyKind = 'status' | 'telemetry' | 'neighbours'
+
+/** The part of the reachability summary a list row needs. Times are Unix ms. */
+export interface ReachabilityBrief {
+  state: ReachabilityState
+  /** When the state began (the moment the better state's window ran out); null when not derivable. */
+  since: number | null
+  last_reply_at: number | null
+  last_reply_kind?: ReplyKind
+  /** Any packet or advert heard from the node, or a reply. */
+  last_heard_at: number | null
+  /** The repeater poll interval; null when HopLight does not poll this node. */
+  expected_interval_secs: number | null
+  /** A reply counts as current within this many seconds (2x the interval, or 3600). */
+  reply_window_secs: number
+}
+
+/** GET /contacts/{key}/reachability */
+export interface Reachability extends ReachabilityBrief {
+  public_key: string
+  last_advert_at: number | null
+  route: 'direct' | 'remote' | 'unknown'
+  /** Relay count behind route; null when unknown. */
+  hops: number | null
+  /** out_path = the stored route; last_hops = hop count of the last packet heard; '' = unknown. */
+  route_source: 'out_path' | 'last_hops' | ''
+  /** As the radio stores it: hop count in the low 6 bits, hash size - 1 in the top 2; -1 unknown. */
+  out_path_len: number
+  out_path: string
+  hash_size: number
+  /** Stored out path, first relay out of this radio first, names where resolvable. */
+  path: PathHop[]
+  last_hops: number | null
+  /** The stored out path and last_hops give different hop counts. */
+  path_disagrees: boolean
+  has_saved_password: boolean
+  /** Positive: the node's clock is ahead of the server's. */
+  clock_skew_secs: number | null
+  clock_status?: NodeClock['status']
 }
 
 export interface NodeClock {

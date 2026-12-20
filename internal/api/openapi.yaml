@@ -404,6 +404,17 @@ paths:
       responses:
         "2XX": {description: Deleted}
         default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/reachability:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Reachability summary: answering, heard_not_answering, silent or never_replied, with last reply, last heard, expected interval and how the node is reached (route, hops, out path with relay names). Times are Unix ms. Rules in docs/api.md."
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        default: {$ref: "#/components/responses/Error"}
   /contacts/{key}/reset-path:
     parameters:
       - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
@@ -725,7 +736,7 @@ paths:
   /network/repeaters:
     get:
       tags: [network]
-      summary: "Relay activity and last-hop signal per node"
+      summary: "Relay activity and last-hop signal per node; nodes that are known contacts also carry a compact reachability object (state, since, last_reply_at, last_reply_kind, last_heard_at, expected_interval_secs, reply_window_secs)"
       x-permission: "read"
       parameters:
         - {name: since, in: query, schema: {type: string}, description: "Window, e.g. 24h"}

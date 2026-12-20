@@ -106,6 +106,7 @@ func (s *Server) mountMesh(r chi.Router) {
 		r.Get("/history", auth.Require(read, s.contactHistory))
 		r.Get("/neighbours", auth.Require(read, s.storedNeighbours))
 		r.Get("/links", auth.Require(read, s.contactLinks))
+		r.Get("/reachability", auth.Require(read, s.contactReachability))
 		r.Post("/reset-path", auth.Require(diag, s.resetPath))
 		r.Put("/path", auth.Require(diag, s.setPath))
 		r.Post("/discover-path", auth.Require(diag, s.discoverPath))
@@ -1193,7 +1194,27 @@ func (s *Server) networkRepeaters(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if briefs, err := diag.ReachabilityBriefs(r.Context(), s.store, s.cfg.Radio.RepeaterPoll, time.Now()); err == nil {
+		for i := range ns {
+			if b, ok := briefs[ns[i].Key]; ok && ns[i].Key != "" {
+				ns[i].Reachability = &b
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, ns)
+}
+
+func (s *Server) contactReachability(w http.ResponseWriter, r *http.Request) {
+	k, ok := keyParam(w, r)
+	if !ok {
+		return
+	}
+	out, err := diag.ContactReachability(r.Context(), s.store, s.radio.Resolver(r.Context()), k, s.cfg.Radio.RepeaterPoll, time.Now())
+	if err != nil {
+		s.radioError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) networkEchoes(w http.ResponseWriter, r *http.Request) {
