@@ -719,3 +719,93 @@ func TestConnLifecycle(t *testing.T) {
 		t.Fatalf("after reboot: %v", err)
 	}
 }
+
+func TestAnonRequests(t *testing.T) {
+	h := newHarness(t, testOpts())
+	h.do(t, protocol.DeviceQuery(3))
+	rep := h.pick(t, func(n NodeInfo) bool { return isRepeater(n) && n.Reachable && n.Hops >= 1 && n.Stored })
+	pub := rep.PublicKey
+
+	anon := func(data []byte) (*protocol.Sent, []byte, error) {
+		t.Helper()
+		f, s, err := h.cli.MeshRequest(h.ctx, protocol.SendAnonReq(pub, data), func(s *protocol.Sent, p []byte) bool {
+			br, err := protocol.ParseBinaryResponse(p)
+			return err == nil && br.Tag == s.Tag
+		}, 0.1)
+		if err != nil {
+			return s, nil, err
+		}
+		br, _ := protocol.ParseBinaryResponse(f)
+		return s, br.Body, nil
+	}
+	// silent sends the request and expects only SENT, never a response.
+	silent := func(data []byte) *protocol.Sent {
+		t.Helper()
+		sent, err := protocol.ParseSent(h.do(t, protocol.SendAnonReq(pub, data)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.cli.WaitPush(h.ctx, func(f []byte) bool { return f[0] == protocol.PushBinaryResponse }, 150*time.Millisecond); !errors.Is(err, client.ErrTimeout) {
+			t.Fatalf("request 0x%x was answered: %v", data[0], err)
+		}
+		return sent
+	}
+	body := func(kind byte) []byte {
+		t.Helper()
+		ct, err := protocol.ParseContact(h.do(t, protocol.WithKey(protocol.CmdGetContactByKey, pub)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := protocol.AnonReqBody(kind, ct.OutPathLen, ct.OutPath)
+		if err != nil {
+			t.Fatalf("no out path to build a request from: %v", err)
+		}
+		return b
+	}
+
+	// With no known path the request is flooded, and a repeater only answers a
+	// direct one: SENT, then silence.
+	if s := silent([]byte{protocol.AnonReqBasic, 0}); !s.Flood {
+		t.Fatalf("request without a path was not flooded: %+v", s)
+	}
+
+	// A login (flooded) teaches the radio the path.
+	if _, _, err := h.cli.MeshRequest(h.ctx, protocol.SendLogin(pub, "password"), func(_ *protocol.Sent, p []byte) bool {
+		return p[0] == protocol.PushLoginSuccess
+	}, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	s, resp, err := anon(body(protocol.AnonReqOwner))
+	if err != nil || s.Flood {
+		t.Fatalf("owner request: %+v %v", s, err)
+	}
+	o, err := protocol.ParseAnonOwner(resp)
+	if err != nil || o.Name != rep.Name || o.Owner == "" || o.ServerTime == 0 {
+		t.Fatalf("owner %+v %v", o, err)
+	}
+	_, resp, err = anon(body(protocol.AnonReqRegions))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := protocol.ParseAnonRegions(resp); err != nil || !r.Wildcard || len(r.Regions) == 0 {
+		t.Fatalf("regions %+v %v", r, err)
+	}
+	_, resp, err = anon(body(protocol.AnonReqBasic))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := protocol.ParseAnonBasic(resp); err != nil || b.ServerTime == 0 || b.Disabled {
+		t.Fatalf("basic %+v %v", b, err)
+	}
+
+	// A password-looking first byte is a login attempt, not an anonymous request.
+	silent(append([]byte{'p'}, body(protocol.AnonReqBasic)[1:]...))
+	// A reply path that is not the way back goes nowhere. The repeater counts it
+	// as the fourth answer of its three-minute window (4 allowed), so the next
+	// valid request is refused as well.
+	bad := body(protocol.AnonReqBasic)
+	bad[2] ^= 0xFF
+	silent(bad)
+	silent(body(protocol.AnonReqBasic))
+}

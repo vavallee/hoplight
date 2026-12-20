@@ -127,6 +127,10 @@ func TestRolePermissions(t *testing.T) {
 		{"GET", "/api/v1/contacts", "", true, true, true},
 		{"POST", "/api/v1/messages/dm", `{"public_key":"` + key + `","text":"x"}`, false, true, true},
 		{"POST", "/api/v1/diag/trace", `{"hops":["ab"]}`, false, true, true},
+		{"POST", "/api/v1/contacts/" + key + "/owner-info", "", false, true, true},
+		{"POST", "/api/v1/contacts/" + key + "/anon-owner", "", false, true, true},
+		{"POST", "/api/v1/contacts/" + key + "/anon-regions", "", false, true, true},
+		{"POST", "/api/v1/contacts/" + key + "/anon-basic", "", false, true, true},
 		{"POST", "/api/v1/contacts/" + key + "/login", `{}`, false, false, true},
 		{"POST", "/api/v1/contacts/" + key + "/cli", `{"command":"ver"}`, false, false, true},
 		{"PATCH", "/api/v1/radio/config", `{}`, false, false, true},
@@ -204,6 +208,19 @@ func TestRedactCommand(t *testing.T) {
 	} {
 		if got := redactCommand(in); got != want {
 			t.Errorf("%q -> %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestAnonymousRequestErrors(t *testing.T) {
+	e := newEnv(t)
+	op := e.login(t, "o", "operator")
+	for _, kind := range []string{"owner", "regions", "basic"} {
+		if code, body := op.do(t, "POST", "/api/v1/contacts/zz/anon-"+kind, "", nil); code != 400 {
+			t.Errorf("anon-%s with a malformed key: %d %s, want 400", kind, code, body)
+		}
+		if code, body := op.do(t, "POST", "/api/v1/contacts/"+key+"/anon-"+kind, "", nil); code != 503 {
+			t.Errorf("anon-%s with the radio disabled: %d %s, want 503", kind, code, body)
 		}
 	}
 }

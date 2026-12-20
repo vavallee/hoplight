@@ -375,6 +375,27 @@ export interface OwnerInfo {
   owner: string
 }
 
+export interface AnonOwner {
+  server_time: number
+  name: string
+  owner: string
+}
+
+export interface AnonRegions {
+  server_time: number
+  /** The repeater also floods packets that name no region. */
+  wildcard: boolean
+  regions: string[]
+}
+
+export interface AnonBasic {
+  server_time: number
+  /** Forwarding is switched off. */
+  disabled: boolean
+  /** "uart" or "espnow" when the repeater is a bridge. */
+  bridge: string
+}
+
 export interface PathResult {
   public_key: string
   out_path: string[]

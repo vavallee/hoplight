@@ -620,10 +620,7 @@ func (r *Radio) handle(c *conn, f []byte) {
 		if n <= 33 {
 			break
 		}
-		ct := r.findContact(f[1:33])
-		flood := ct == nil || ct.outPathLen == protocol.OutPathUnknown
-		r.countTx(flood)
-		c.send(sentFrame(flood, r.rng.Uint32(), estTimeout(flood, 2)))
+		r.anonReq(c, f[1:33], f[33:])
 		return
 	case protocol.CmdSendPathDiscoveryReq:
 		if n < 34 || f[1] != 0 {

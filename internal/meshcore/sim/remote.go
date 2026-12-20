@@ -233,6 +233,66 @@ func (r *Radio) binaryReq(c *conn, f []byte) {
 	})
 }
 
+// anonRateLimit and anonRateWindow are the repeater firmware's limit on
+// anonymous requests it answers: 4 every 180 seconds (anon_limiter).
+const (
+	anonRateLimit  = 4
+	anonRateWindow = 180 * time.Second
+)
+
+// anonReq serves CMD_SEND_ANON_REQ for the owner, regions and basic requests,
+// following examples/simple_repeater/MyMesh.cpp onAnonDataRecv: only repeaters
+// answer, only a request that arrived direct (a known out path), at most
+// anonRateLimit per window, and the reply travels the path the request
+// supplies, so a wrong one is never delivered. The rate limit is checked before
+// the path, as in the firmware, so such a request still uses up an answer.
+func (r *Radio) anonReq(c *conn, pubb, data []byte) {
+	ct := r.findContact(pubb)
+	if ct == nil {
+		// The firmware adds a zero-hop contact for an unknown key; not modelled.
+		r.countTx(true)
+		c.send(sentFrame(true, r.uniqueTime(), estTimeout(true, 2)))
+		return
+	}
+	nd, flood, hops := r.target(ct)
+	tag := r.uniqueTime()
+	r.countTx(flood)
+	c.send(sentFrame(flood, tag, estTimeout(flood, hops)))
+	if flood || nd == nil || nd.typ != protocol.AdvTypeRepeater || len(data) == 0 || r.lost(hops) {
+		return
+	}
+	kind := data[0]
+	if kind != protocol.AnonReqRegions && kind != protocol.AnonReqOwner && kind != protocol.AnonReqBasic {
+		return
+	}
+	now := time.Now()
+	seen := r.anonAt[nd.id.pub][:0:0]
+	for _, t := range r.anonAt[nd.id.pub] {
+		if now.Sub(t) < anonRateWindow {
+			seen = append(seen, t)
+		}
+	}
+	if len(seen) >= anonRateLimit {
+		r.anonAt[nd.id.pub] = seen
+		return
+	}
+	r.anonAt[nd.id.pub] = append(seen, now)
+	way, err := protocol.AnonReqBody(kind, ct.outPathLen, ct.outPath)
+	if err != nil || !bytes.Equal(way, data) {
+		return
+	}
+	payload := []byte{0}
+	switch kind {
+	case protocol.AnonReqRegions:
+		payload = []byte("*,sim-east,sim-west")
+	case protocol.AnonReqOwner:
+		payload = []byte(nd.name + "\n" + nd.owner)
+	}
+	resp := le.AppendUint32(le.AppendUint32([]byte{protocol.PushBinaryResponse, 0}, tag), uint32(now.Unix())) //nolint:gosec
+	resp = append(resp, payload...)
+	r.after(c, r.rtt(hops), func() { c.send(resp) })
+}
+
 // legacyReq serves CMD_SEND_STATUS_REQ / remote CMD_SEND_TELEMETRY_REQ.
 func (r *Radio) legacyReq(c *conn, pubb []byte, reqType byte) {
 	ct := r.findContact(pubb)

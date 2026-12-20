@@ -422,6 +422,36 @@ paths:
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
         default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/anon-owner:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    post:
+      tags: [repeaters]
+      summary: "Owner text, name and clock, without logging in (anonymous request). The repeater answers only direct requests, so the radio needs a known path to it: 400 otherwise. Repeaters answer 4 per 3 minutes; 504 no_response when it does not."
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/anon-regions:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    post:
+      tags: [repeaters]
+      summary: "Regions the repeater floods for, without logging in (anonymous request). The repeater answers only direct requests, so the radio needs a known path to it: 400 otherwise. Repeaters answer 4 per 3 minutes; 504 no_response when it does not."
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/anon-basic:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    post:
+      tags: [repeaters]
+      summary: "Clock and feature flags (disabled, bridge), without logging in (anonymous request). The repeater answers only direct requests, so the radio needs a known path to it: 400 otherwise. Repeaters answer 4 per 3 minutes; 504 no_response when it does not."
+      x-permission: "network:diagnose"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
   /contacts/{key}/login:
     parameters:
       - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}

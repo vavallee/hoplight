@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Suspense, type ComponentType } from 'react'
@@ -28,6 +28,9 @@ function fixture(url: string): unknown {
   if (p === '/stats/overview') return { radio: radioState, db_bytes: 1000000, contacts: { repeater: { total: 3, heard_1h: 1, heard_24h: 2, on_radio: 3 } }, messages_24h: { total: 2, dm: 1, channel: 1 }, packets_24h: { ADVERT: 10 }, activity: [{ ts: 1765360000000, count: 4, avg_snr: 3.5 }] }
   if (p === '/radio/samples') return [{ ts: 1765360000000, noise_floor: -112, last_rssi: -90, last_snr: 5, tx_air_secs: 10, rx_air_secs: 50, battery_mv: 4100, data: null }, { ts: 1765360300000, noise_floor: -110, last_rssi: -90, last_snr: 5, tx_air_secs: 12, rx_air_secs: 60, battery_mv: 4100, data: null }]
   if (p === '/radio/advanced') return { tuning: { rx_delay_base: 0, airtime_factor: 1 }, custom_vars: {}, default_flood_scope: '' }
+  if (p.endsWith('/anon-owner')) return { server_time: 1765360000, name: 'Pine Hill RPT', owner: 'Call 555-0100' }
+  if (p.endsWith('/anon-regions')) return { server_time: 1765360000, wildcard: true, regions: ['pine', 'hill'] }
+  if (p.endsWith('/anon-basic')) return { server_time: 1765360000, disabled: true, bridge: '' }
   if (p === '/radio/self-telemetry') return [{ channel: 1, type: 116, name: 'voltage', value: 4.1, unit: 'V' }]
   if (p === '/radio/export' || p.endsWith('/export')) return { hex: 'aa', uri: 'meshcore://aa' }
   if (p === '/contacts') return [contact]
@@ -165,6 +168,16 @@ describe('page smoke tests', () => {
   it('run detail shows the report', async () => {
     await mount('/diagnostics/runs/4', '/diagnostics/:tool/:id', () => import('../features/diagnostics/DiagnosticsPage'))
     expect(screen.getAllByText(/v1\.11/).length).toBeGreaterThan(0)
+  })
+
+  it('repeater page asks anonymous questions without a login', async () => {
+    await mount(`/nodes/${KEY}/repeater`, '/nodes/:key/:tab', () => import('../features/nodes/NodeDetailPage'))
+    fireEvent.click(screen.getByRole('button', { name: 'Owner' }))
+    expect(await screen.findByText('Call 555-0100')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Regions' }))
+    expect(await screen.findByText(/all packets \(\*\), pine, hill/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Clock' }))
+    expect(await screen.findByText(/forwarding is switched off/i)).toBeTruthy()
   })
 
   it('renders mesh strings as text, never markup', async () => {
