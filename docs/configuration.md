@@ -143,12 +143,13 @@ The `influxdb` and `postgres` integrations store time series. Add them under Adm
 | `packet` | `type`, `route`, `relay` (last hop) | `count`, `hops`, `bytes`, `snr_db`, `rssi_dbm`, `duplicate`, `decrypted` | every packet heard |
 | `message` | `kind`, `direction` | `count`, `heard`, `snr_db`, `rssi_dbm`, `hops` | every message |
 | `dm_delivery` | `status` | `count`, `attempts` | an outgoing direct message is delivered or fails |
-| `trace` | `ok`, `path` (hops joined by `>`), `target` (far node of an out-and-back path such as `6d>ab>6d`) | `count`, `hops`, `duration_ms` | every trace |
-| `trace_hop` | `hop`, `node` (receiver: hash, or `self` for the return), `from` (sender), `path`, `target` | `snr_db` | every trace |
+| `trace` | `ok`, `path` (hops joined by `>`), `target` (far node of an out-and-back path such as `6d>ab>6d`), `route` (`direct`, `remote` or `unknown`: how the trace reached its target) | `count`, `hops`, `duration_ms` | every trace |
+| `trace_hop` | `hop`, `node` (receiver: hash, or `self` for the return), `from` (sender), `path`, `target`, `route` | `snr_db`, `margin_db` (SNR above the decode limit at the radio's spreading factor when the trace was sent; left out when that is unknown) | every trace |
 | `repeater_status` | `node` (12-digit key prefix), `name` | `battery_v`, `noise_floor_dbm`, `last_rssi_dbm`, `last_snr_db`, `tx_queue`, `uptime_s`, `tx_air_s`, `tx_air_pct`, `rx_air_s`, `packets_recv`, `packets_sent`, flood/direct counters, `err_events`, `recv_errors` | each status request |
 | `telemetry` | `node`, `name`, `channel`, `sensor`, `unit` | `value`, or one field per component (`lat`, `lon`, …) | each telemetry request |
+| `reachability` | `node`, `name`, `state` (`answering`, `heard_not_answering`, `silent`, `never_replied`), `from` (the previous state; absent on the first point after HopLight starts) | `changed` (1), `attempts_since_reply` | a repeater's or room server's state changed, checked every minute; the first check after start writes one point per node as a starting state. Rules in [api.md](api.md#repeater-reachability). |
 | `nodes_heard` | `type`, `window` (`1h`, `24h`, `7d`) | `count` | every minute |
-| `repeater_neighbour` | `node`, `name` (the repeater), `neighbour` (12-digit key prefix, or the hash when the contact is unknown), `neighbour_name` | `snr_db` (how well the repeater hears that neighbour) | each neighbour-table request; stamped with the minute the repeater last heard the neighbour, so re-reading an unchanged entry overwrites it. Entries older than 30 days are skipped. |
+| `repeater_neighbour` | `node`, `name` (the repeater), `neighbour` (12-digit key prefix, or the hash when the contact is unknown), `neighbour_name`, `route` (always `direct`: a neighbour is one radio hop away) | `snr_db` (how well the repeater hears that neighbour), `margin_db` (as above, at the spreading factor in force when the table was fetched; left out when unknown) | each neighbour-table request; stamped with the minute the repeater last heard the neighbour, so re-reading an unchanged entry overwrites it. Entries older than 30 days are skipped. |
 
 Every field is a float. Points are written every 10 seconds, or at 1000. While a destination is down, up to 50,000 points are kept and retried with a growing delay (at most 5 minutes); older points are dropped first.
 

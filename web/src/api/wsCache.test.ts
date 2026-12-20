@@ -144,6 +144,52 @@ describe('applyEvent', () => {
     expect(qc.getQueryData<{ reply: string }[]>(qk.cliLog(KEY))![0].reply).toBe('OK')
   })
 
+  describe('workbench queries', () => {
+    const OTHER = 'b2'.repeat(32)
+    // Seed a query, mark it fresh, and report whether the event made it stale.
+    function staleAfter(queryKey: readonly unknown[], type: string, data: unknown): boolean {
+      qc.setQueryData(queryKey, { seeded: true })
+      applyEvent(qc, ev(type, data))
+      return qc.getQueryState(queryKey)!.isInvalidated
+    }
+
+    it.each(['marker.created', 'marker.updated', 'marker.deleted'])('%s invalidates that node\'s markers only', (type) => {
+      const data = { id: 1, public_key: KEY, kind: 'antenna', label: 'x' }
+      expect(staleAfter(qk.contactMarkers(KEY), type, data)).toBe(true)
+      expect(staleAfter(qk.contactMarkers(OTHER), type, data)).toBe(false)
+    })
+
+    it('a marker event without a key is not recognised', () => {
+      expect(applyEvent(qc, ev('marker.created', {}))).toBe(false)
+    })
+
+    it.each([
+      ['status.result', { public_key: KEY, status: {} }],
+      ['telemetry.result', { public_key: KEY, values: [] }],
+      ['neighbours.result', { public_key: KEY, neighbours: [] }],
+      ['node.request', { public_key: KEY, kind: 'status', answered: false, at: 1 }],
+    ])('%s invalidates that node\'s reachability only', (type, data) => {
+      expect(staleAfter(qk.contactReachability(KEY), type, data)).toBe(true)
+      expect(staleAfter(qk.contactReachability(OTHER), type, data)).toBe(false)
+    })
+
+    it('a neighbour snapshot also refreshes the node\'s neighbours and links', () => {
+      expect(staleAfter(qk.storedNeighbours(KEY), 'neighbours.result', { public_key: KEY, neighbours: [] })).toBe(true)
+      expect(staleAfter(qk.contactLinks(KEY, '168h'), 'neighbours.result', { public_key: KEY, neighbours: [] })).toBe(true)
+      expect(staleAfter(qk.contactLinks(OTHER, '168h'), 'neighbours.result', { public_key: KEY, neighbours: [] })).toBe(false)
+    })
+
+    it('a stored trace refreshes links and reachability; an unstored one does not', () => {
+      expect(staleAfter(qk.contactLinks(KEY, '168h'), 'trace.result', { id: 5 })).toBe(true)
+      expect(staleAfter(qk.contactReachability(KEY), 'trace.result', { id: 5 })).toBe(true)
+      expect(staleAfter(qk.contactReachability(OTHER), 'trace.result', { path: ['aa'] })).toBe(false)
+    })
+
+    it('a request refreshes the transmit state', () => {
+      expect(staleAfter(qk.radioTx, 'node.request', { public_key: KEY, kind: 'cli', answered: true, at: 1 })).toBe(true)
+    })
+  })
+
   it('ignores unknown events', () => {
     expect(applyEvent(qc, ev('something.else', {}))).toBe(false)
   })

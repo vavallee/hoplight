@@ -48,6 +48,11 @@ type LinkSample struct {
 	Via    []string `json:"via"`   // relays before the repeater, in order; [] when direct
 	From   string   `json:"from"`
 	To     string   `json:"to"`
+	// SF is the spreading factor the radio used when the sample was recorded
+	// (the companion's, for a trace; the one in force when HopLight fetched the
+	// snapshot, for a neighbour table), so a margin uses the factor in force
+	// then. Null for samples recorded before it was stored.
+	SF *int `json:"sf"`
 }
 
 // Link sample routes.
@@ -112,7 +117,7 @@ func repeaterLinks(ctx context.Context, st *store.Store, key string, since int64
 		}
 		seen[id] = true
 		out = append(out, LinkSample{TS: ts, Peer: pk, Source: "neighbours", OK: true, RX: n.SNR,
-			Route: linkDirect, Via: []string{}, From: pk, To: key})
+			Route: linkDirect, Via: []string{}, From: pk, To: key, SF: n.SF})
 	}
 	ts, err := st.TracesSince(ctx, since, 0)
 	if err != nil {
@@ -129,7 +134,7 @@ func traceLinks(key string, t store.TraceRecord, peer func(string) string) []Lin
 	is := func(h string) bool { return h != "" && strings.HasPrefix(key, strings.ToLower(h)) }
 	p := t.Path
 	direct := func(peerKey, from, to string) LinkSample {
-		return LinkSample{TS: t.TS, Peer: peerKey, Source: "trace", OK: t.OK, Route: linkDirect, Via: []string{}, From: from, To: to}
+		return LinkSample{TS: t.TS, Peer: peerKey, Source: "trace", OK: t.OK, Route: linkDirect, Via: []string{}, From: from, To: to, SF: t.SF}
 	}
 	// The two shapes recognised before relays were: [R], my radio and R, and
 	// [R, X, R], R and its neighbour X. They keep their samples exactly.
@@ -183,7 +188,7 @@ func traceLinks(key string, t store.TraceRecord, peer func(string) string) []Lin
 		if pk == linkCompn {
 			pk = ""
 		}
-		return LinkSample{TS: t.TS, Peer: pk, Source: "trace", OK: t.OK, Route: route, Via: via, From: from, To: to}
+		return LinkSample{TS: t.TS, Peer: pk, Source: "trace", OK: t.OK, Route: route, Via: via, From: from, To: to, SF: t.SF}
 	}
 	if !t.OK {
 		// A failed trace does not say which hop failed: report it against the

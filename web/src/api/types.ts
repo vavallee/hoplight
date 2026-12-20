@@ -332,6 +332,8 @@ export interface Neighbor {
   snr: number | null
   heard_secs_ago: number | null
   ts: number // ms
+  /** Radio spreading factor when the snapshot was stored; null on older rows. */
+  sf: number | null
 }
 
 export interface RepeaterStatus {
@@ -542,6 +544,9 @@ export interface TraceResult {
   duration_ms: number
   error?: string
   resolved?: PathHop[]
+  /** Radio spreading factor when the trace was sent; null when unknown. */
+  sf: number | null
+  route: TraceRoute
 }
 
 export interface TraceRecord {
@@ -560,6 +565,8 @@ export interface TraceRecord {
   route: TraceRoute
   /** Relays before the target, in order, as hashes of hash_size bytes. */
   via: string[]
+  /** Radio spreading factor when the trace was recorded; null on older rows. */
+  sf: number | null
 }
 
 export interface DiscoverRequest {
@@ -575,6 +582,32 @@ export interface DiscoverEntry {
   rssi_us: number | null
   name?: string
   public_key?: string
+}
+
+/** GET /radio/tx: the transmit pacing a request made now would meet. */
+export interface TxState {
+  /** Least time between two transmissions. */
+  min_gap_ms: number
+  /** When the next transmission may start (Unix ms); null when one could start now. */
+  next_allowed_at: number | null
+  /** Requests waiting for a slot. */
+  queued: number
+  /** How long a request made now would wait: time to the next slot plus min_gap_ms per queued request. */
+  estimated_wait_ms: number
+  /** Longest an interactive request waits; busy is true when estimated_wait_ms exceeds it, so a new request is refused. */
+  queue_limit_ms: number
+  busy: boolean
+  /** The caller's allowance of transmissions per minute and how many they started in the last minute. */
+  user_limit_per_minute: number
+  user_used: number
+}
+
+/** Data of the node.request WebSocket event: a request was sent to a node. */
+export interface NodeRequestEventData {
+  public_key: string
+  kind: ReplyKind
+  answered: boolean
+  at: number // ms
 }
 
 export interface DiagPolicy {
@@ -950,7 +983,7 @@ export interface NodeActivity {
 }
 
 export type ReachabilityState = 'answering' | 'heard_not_answering' | 'silent' | 'never_replied'
-export type ReplyKind = 'status' | 'telemetry' | 'neighbours'
+export type ReplyKind = 'status' | 'telemetry' | 'neighbours' | 'login' | 'cli' | 'trace' | 'owner' | 'acl' | 'path'
 
 /** The part of the reachability summary a list row needs. Times are Unix ms. */
 export interface ReachabilityBrief {
@@ -965,6 +998,10 @@ export interface ReachabilityBrief {
   expected_interval_secs: number | null
   /** A reply counts as current within this many seconds (2x the interval, or 3600). */
   reply_window_secs: number
+  /** Requests HopLight sent that nobody answered since the latest reply (all of them when there has been none). 0 when it has not asked. With state never_replied: > 0 means asked and unanswered, 0 means not asked. */
+  attempts_since_reply: number
+  /** When HopLight last sent the node a request of any kind, answered or not; null when never. Unix ms. */
+  last_attempt_at: number | null
 }
 
 /** GET /contacts/{key}/reachability */
@@ -1103,6 +1140,8 @@ export interface LinkSample {
   via: string[]
   from: string
   to: string
+  /** Radio spreading factor in force when the sample was recorded; null on older rows. Margin = snr - decodeLimit(sf). */
+  sf: number | null
 }
 
 /** How a stored trace reached its target; "unknown" for traces stored before
