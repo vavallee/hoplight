@@ -14,7 +14,8 @@ describe('isTcpEndpoint', () => {
   })
   it('is false for serial, simulator and empty endpoints', () => {
     expect(isTcpEndpoint('serial:///dev/ttyUSB0')).toBe(false)
-    expect(isTcpEndpoint('sim://Example')).toBe(false)
+    expect(isTcpEndpoint('simulator')).toBe(false)
+    expect(isTcpEndpoint('none')).toBe(false)
     expect(isTcpEndpoint('')).toBe(false)
     expect(isTcpEndpoint(undefined)).toBe(false)
   })
