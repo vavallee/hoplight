@@ -301,12 +301,57 @@ func TestParseDeviceInfoGrowsWithFirmware(t *testing.T) {
 }
 
 func TestParseSent(t *testing.T) {
+	// Every firmware release from companion-v1.0.0a to v1.19.0 writes the same
+	// 10-byte frame for a text message, login, status, telemetry and binary
+	// request: code, flood flag, 4-byte tag, 4-byte timeout estimate.
 	s, err := ParseSent(append([]byte{RespSent, 1}, append(le4(0xAABBCCDD), le4(5000)...)...))
 	if err != nil || !s.Flood || s.Tag != 0xAABBCCDD || s.TimeoutMS != 5000 {
 		t.Fatalf("%+v %v", s, err)
 	}
-	if _, err := ParseSent([]byte{RespSent, 1, 0}); err == nil {
-		t.Error("short frame accepted")
+	// Bytes after the fixed layout are ignored, so a longer frame from newer firmware still parses.
+	s, err = ParseSent(append(append([]byte{RespSent, 0}, append(le4(7), le4(900)...)...), 0xEE, 0xEE))
+	if err != nil || s.Flood || s.Tag != 7 || s.TimeoutMS != 900 {
+		t.Fatalf("longer frame: %+v %v", s, err)
+	}
+}
+
+func TestParseSentRejects(t *testing.T) {
+	var short *ShortFrameError
+	for _, f := range [][]byte{{RespSent}, {RespSent, 1, 0}, append([]byte{RespSent, 1}, le4(1)...)} {
+		if _, err := ParseSent(f); !errors.Is(err, ErrShort) || !errors.As(err, &short) || short.Got != len(f) {
+			t.Errorf("SENT frame of %d bytes: %v", len(f), err)
+		}
+	}
+	if _, err := ParseSent([]byte{RespSent, 1, 0}); err == nil || !strings.Contains(err.Error(), "3 bytes") {
+		t.Errorf("length missing from the message: %v", err)
+	}
+
+	// A reply with another code is not a short SENT: the message names the code.
+	var unexpected *UnexpectedReplyError
+	for _, tc := range []struct {
+		frame []byte
+		code  string
+	}{
+		{[]byte{RespOK}, "0x00"},
+		{[]byte{RespNoMoreMessages}, "0x0a"},
+		{append([]byte{RespCurrTime}, le4(1)...), "0x09"},
+	} {
+		_, err := ParseSent(tc.frame)
+		if !errors.As(err, &unexpected) || unexpected.Got != tc.frame[0] || unexpected.Want != RespSent {
+			t.Fatalf("frame % x: %v", tc.frame, err)
+		}
+		if errors.Is(err, ErrShort) || !strings.Contains(err.Error(), tc.code) || !strings.Contains(err.Error(), "SENT") {
+			t.Errorf("frame % x: %q", tc.frame, err)
+		}
+	}
+
+	// An error reply is returned as the device error it carries.
+	var de *DeviceError
+	if _, err := ParseSent([]byte{RespErr, ErrNotFound}); !errors.As(err, &de) || de.Code != ErrNotFound {
+		t.Errorf("error reply: %v", err)
+	}
+	if _, err := ParseSent(nil); !errors.Is(err, ErrShort) {
+		t.Errorf("empty frame: %v", err)
 	}
 }
 
