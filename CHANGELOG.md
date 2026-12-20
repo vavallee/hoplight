@@ -7,6 +7,8 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 ### Added
 
 - Traces now record their target and route (direct, remote through named relays, or unknown for older traces). `GET /api/v1/contacts/{key}/links` returns link samples for traces routed through relays, one per segment with the repeater at one end, each with `route`, `via` (the relays), `from` and `to`; direct samples are unchanged apart from the new fields. `POST /api/v1/diag/trace` and `/diag/repeat-trace` accept optional `target` and `via`; link tests record their targets.
+- Event markers: mark "antenna moved", "power changed", a firmware or config change or a note on a node's timeline. API: `GET`/`POST /api/v1/contacts/{key}/markers` and `PATCH`/`DELETE /api/v1/contacts/{key}/markers/{id}`; writes need `network:diagnose` and are audited. Markers are sent on the event stream (`marker.created`, `marker.updated`, `marker.deleted`) and exported to InfluxDB as `hoplight_marker` (tags `node`, `kind`; field `label`) so Grafana can annotate with them.
+- `GET /api/v1/radio` returns `decode_limit_db`, the SNR below which the demodulator cannot decode at the radio's spreading factor, and `decode_limits`, the SF5 to SF12 table.
 - An About page under Settings shows the running version, build type and commit, with links to the release notes, source, issue tracker and API description
 
 ## 0.1.0-alpha.1 - 2026-12-19

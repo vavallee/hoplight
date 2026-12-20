@@ -35,17 +35,21 @@ const (
 	MTelemetry      = "telemetry"          // Cayenne LPP value reported by a node
 	MNodesHeard     = "nodes_heard"        // nodes heard within a window, by type
 	MNeighbour      = "repeater_neighbour" // a repeater's last reading of one neighbour
+	MMarker         = "marker"             // an operator-recorded event on a node, for dashboard annotations
 )
 
 // Measurements lists every measurement, for configuration checks.
-var Measurements = []string{MRadio, MRadioState, MPacket, MMessage, MDMDelivery, MTrace, MTraceHop, MRepeaterStatus, MTelemetry, MNodesHeard, MNeighbour}
+var Measurements = []string{MRadio, MRadioState, MPacket, MMessage, MDMDelivery, MTrace, MTraceHop, MRepeaterStatus, MTelemetry, MNodesHeard, MNeighbour, MMarker}
 
 // Point is one sample.
 type Point struct {
 	Measurement string
 	Tags        map[string]string
 	Fields      map[string]float64
-	Time        time.Time
+	// Strings are text fields (InfluxDB string fields; PostgreSQL tags). A
+	// given name must always be text, never also a number.
+	Strings map[string]string
+	Time    time.Time
 }
 
 // Namer resolves a node's public key to its name ("" when unknown).
@@ -114,6 +118,15 @@ func FromEvent(ctx context.Context, e events.Event, name Namer) []Point {
 		return []Point{{Measurement: m, Tags: tags, Fields: fields, Time: ts}}
 	}
 	switch e.Type {
+	case events.MarkerCreated, events.MarkerUpdated:
+		m, ok := e.Data.(store.Marker)
+		if !ok || m.PublicKey == "" {
+			return nil
+		}
+		// Stamped with when the event happened, so Grafana draws the
+		// annotation there; saving the same marker again overwrites it.
+		return []Point{{Measurement: MMarker, Tags: map[string]string{"node": short(m.PublicKey), "kind": m.Kind},
+			Fields: map[string]float64{"marker": 1}, Strings: map[string]string{"label": m.Label}, Time: m.At}}
 	case events.RadioStats:
 		r, ok := e.Data.(store.RadioSample)
 		if !ok {
@@ -382,6 +395,7 @@ func NodesHeard(ctx context.Context, st *store.Store, now time.Time) ([]Point, e
 
 var (
 	escMeasurement = strings.NewReplacer(",", `\,`, " ", `\ `, "\n", `\n`)
+	escString      = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", " ", "\r", " ")
 	escKey         = strings.NewReplacer(",", `\,`, "=", `\=`, " ", `\ `, "\n", `\n`)
 )
 
@@ -395,10 +409,15 @@ func AppendLine(b []byte, prefix string, p Point) []byte {
 			keys = append(keys, k)
 		}
 	}
-	if len(keys) == 0 {
+	skeys := make([]string, 0, len(p.Strings))
+	for k := range p.Strings {
+		skeys = append(skeys, k)
+	}
+	if len(keys)+len(skeys) == 0 {
 		return b
 	}
 	sort.Strings(keys)
+	sort.Strings(skeys)
 	b = append(b, escMeasurement.Replace(prefix+p.Measurement)...)
 	tags := make([]string, 0, len(p.Tags))
 	for k, v := range p.Tags {
@@ -422,6 +441,18 @@ func AppendLine(b []byte, prefix string, p Point) []byte {
 		b = append(b, escKey.Replace(k)...)
 		b = append(b, '=')
 		b = strconv.AppendFloat(b, p.Fields[k], 'g', -1, 64)
+	}
+	for i, k := range skeys {
+		if i == 0 && len(keys) == 0 {
+			b = append(b, ' ')
+		} else {
+			b = append(b, ',')
+		}
+		b = append(b, escKey.Replace(k)...)
+		b = append(b, '=')
+		b = append(b, '"')
+		b = append(b, escString.Replace(p.Strings[k])...)
+		b = append(b, '"')
 	}
 	b = append(b, ' ')
 	b = strconv.AppendInt(b, p.Time.UnixMilli(), 10)

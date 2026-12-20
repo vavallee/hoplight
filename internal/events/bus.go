@@ -32,6 +32,9 @@ const (
 	DiagRunUpdated   = "diag.run"
 	DiscoverResponse = "discover.response"
 	NeighboursResult = "neighbours.result" // a repeater's neighbour table was fetched
+	MarkerCreated    = "marker.created"    // an operator marked an event on a node (data: store.Marker)
+	MarkerUpdated    = "marker.updated"
+	MarkerDeleted    = "marker.deleted"
 	LogLine          = "log"
 )
 

@@ -24,6 +24,7 @@ export const qk = {
   contactHistory: (key: string, kind: 'status' | 'lpp') => ['contacts', 'history', key, kind] as const,
   storedNeighbours: (key: string) => ['contacts', 'neighbours', key] as const,
   contactLinks: (key: string, since: string) => ['contacts', 'links', key, since] as const,
+  contactMarkers: (key: string) => ['contacts', 'markers', key] as const,
   contactExport: (key: string) => ['contacts', 'export', key] as const,
 
   channels: ['channels'] as const,

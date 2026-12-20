@@ -190,9 +190,18 @@ export interface RadioStats {
   packets?: PacketStatsBlock
 }
 
+/** One row of the demodulator SNR limit table (see lib/loraLimits.ts). */
+export interface DecodeLimit {
+  sf: number
+  snr_limit_db: number
+}
+
 export interface RadioResponse {
   state: RadioState
   stats: RadioStats
+  /** SNR limit at the radio's current spreading factor; null while it is not connected. Absent in cache entries built from WebSocket events: use decodeLimit(state.self.sf) in the UI. */
+  decode_limit_db?: number | null
+  decode_limits?: DecodeLimit[]
 }
 
 export interface RadioSample {
@@ -1055,3 +1064,28 @@ export interface LinkSample {
 /** How a stored trace reached its target; "unknown" for traces stored before
  * routes were recorded. */
 export type TraceRoute = 'unknown' | LinkRoute
+export type MarkerKind = 'antenna' | 'power' | 'firmware' | 'config' | 'note'
+
+/** An operator-recorded event on a node's timeline (GET /contacts/{key}/markers). Times are RFC 3339. */
+export interface Marker {
+  id: number
+  public_key: string
+  at: string
+  kind: MarkerKind
+  label: string // at most 80 characters
+  note: string // at most 1000 bytes
+  /** Snapshot taken when the marker was made, e.g. {snr_db, rssi_dbm} for an aiming position. At most 2048 bytes of JSON. */
+  readings?: Record<string, unknown>
+  created_by: number | null
+  created_at: string
+}
+
+export interface MarkerCreate {
+  at?: string // default: now
+  kind: MarkerKind
+  label: string
+  note?: string
+  readings?: Record<string, unknown>
+}
+
+export type MarkerPatch = Partial<Pick<MarkerCreate, 'at' | 'kind' | 'label' | 'note'>>

@@ -54,7 +54,33 @@ The first message has type `hello`, with `data.radio` (current radio state) and 
 | `discover.response` | One NODE_DISCOVER reply |
 | `repeater.cli` | Remote CLI exchange (only to holders of `repeater:admin`) |
 | `diag.run` | `{id, status, result}` progress of a diagnostic run |
+| `marker.created` / `marker.updated` / `marker.deleted` | An event marker on a node (see below) |
 | `log` | Operator-facing warnings (e.g. radio contact table full) |
+
+## Event markers
+
+An operator can mark an event on a node's timeline ("antenna moved", "battery swapped") to compare before and after.
+
+| Request | Permission | |
+|---|---|---|
+| `GET /api/v1/contacts/{key}/markers?from=&to=` | `read` | Oldest first; `from` and `to` are RFC 3339 and inclusive; at most 1000 |
+| `POST /api/v1/contacts/{key}/markers` | `network:diagnose` | 201 with the marker |
+| `PATCH /api/v1/contacts/{key}/markers/{id}` | `network:diagnose` | Change `at`, `kind`, `label` or `note` |
+| `DELETE /api/v1/contacts/{key}/markers/{id}` | `network:diagnose` | 204 |
+
+A marker is `{id, public_key, at, kind, label, note, readings, created_by, created_at}`, with times in RFC 3339. Create takes `at` (default now), `kind` (`antenna`, `power`, `firmware`, `config` or `note`), `label` (required, at most 80 characters), `note` (at most 1000 bytes) and `readings` (a JSON object of at most 2048 bytes, such as the SNR and RSSI at the moment an antenna position was marked). Writing is permitted to the operator role rather than only `repeater:admin`, because a marker records what someone did on site and sends nothing over the air. Every write is audited as `marker.create`, `marker.update` or `marker.delete`, and published on the event stream.
+
+With a metrics exporter enabled, a created or changed marker is written as measurement `hoplight_marker` (InfluxDB; the `marker` measurement name in the PostgreSQL table) stamped with `at`, with tags `node` (12 hex digits) and `kind`, string field `label` and numeric field `marker` = 1. In PostgreSQL the label is stored in the row's `tags`. Deleting a marker does not remove the point already exported, and changing a marker's `kind` writes a second point. In Grafana, use the measurement as an annotation query on `hoplight_marker`, with `label` as the text.
+
+## Decode limits
+
+`GET /api/v1/radio` also returns `decode_limit_db` (the demodulator SNR limit at the connected radio's spreading factor, `null` when it is not connected) and `decode_limits` (`[{sf, snr_limit_db}]` for SF5 to SF12). A packet received with an SNR below the limit is not decoded; SNR minus the limit is the link's margin.
+
+| SF | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|
+| Limit (dB) | -2.5 | -5 | -7.5 | -10 | -12.5 | -15 | -17.5 | -20 |
+
+Values are from the LoRa receiver table of the Semtech SX1261/SX1262 datasheet (DS.SX1261-2). They are defined in `internal/lora` and mirrored in `web/src/lib/loraLimits.ts`.
 
 ## Webhook payloads
 
