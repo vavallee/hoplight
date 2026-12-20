@@ -8,6 +8,7 @@ import { DirectView } from './direct/DirectView'
 import { ManageView } from './manage/ManageView'
 import { useStoredSession } from './manage/session'
 import { RemoteLane } from './RemoteLane'
+import { AimView } from './aim/AimView'
 import { ExperimentView } from './ExperimentView'
 import { useWorkbenchState, type WorkbenchView } from './useWorkbenchState'
 
@@ -39,6 +40,7 @@ export function Workbench({ contact }: { contact: Contact }) {
           </>
         )}
         {view === 'experiment' && <ExperimentView contact={contact} />}
+        {view === 'aim' && <AimView contact={contact} />}
         {view === 'manage' && <ManageView contact={contact} />}
       </div>
     </div>

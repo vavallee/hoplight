@@ -4,7 +4,7 @@
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 
-export const VIEWS = ['links', 'experiment', 'manage'] as const
+export const VIEWS = ['links', 'experiment', 'manage', 'aim'] as const
 export type WorkbenchView = (typeof VIEWS)[number]
 
 export interface WorkbenchState {
