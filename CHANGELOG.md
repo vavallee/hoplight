@@ -4,6 +4,10 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Added
+
+- An About page under Settings shows the running version, build type and commit, with links to the release notes, source, issue tracker and API description
+
 ## 0.1.0-alpha.1 - 2026-12-19
 
 ### Added

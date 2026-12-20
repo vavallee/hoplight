@@ -28,6 +28,7 @@ const RepeatersPage = page(() => import('./features/repeaters/RepeatersPage'))
 const RadioPage = page(() => import('./features/radio/RadioPage'))
 const AdminPage = page(() => import('./features/admin/AdminPage'))
 const AccountPage = page(() => import('./features/account/AccountPage'))
+const AboutPage = page(() => import('./features/about/AboutPage'))
 
 function NotFound() {
   const loc = useLocation()
@@ -81,6 +82,7 @@ export function App() {
                     <Route path="admin" element={<Navigate to="/admin/users" replace />} />
                     <Route path="admin/:tab" element={<AdminPage />} />
                     <Route path="account" element={<AccountPage />} />
+                    <Route path="about" element={<AboutPage />} />
                     <Route path="*" element={<NotFound />} />
                   </Routes>
                 </Routed>

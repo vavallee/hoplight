@@ -55,6 +55,7 @@ function fixture(url: string): unknown {
   if (p === '/tokens') return []
   if (p === '/integrations') return [{ id: 1, type: 'webhook', name: 'hook', enabled: true, config: { events: ['message.dm'], url: 'https://x', secret: '********' }, created_at: 1, updated_at: 1, last_error: '', last_ok_at: 0 }]
   if (p === '/integrations/events') return { events: ['message.dm'], types: ['webhook', 'apprise', 'mqtt'] }
+  if (p === '/') return { name: 'HopLight', version: '0.1.0-alpha.1', commit: '7e8e34be530e70ab3d22eae0faee08154137269c', openapi: '/api/v1/openapi.yaml' }
   if (p === '/auth/config') return { mode: 'local', oidc: true, local: true }
   return {}
 }
@@ -133,6 +134,7 @@ describe('page smoke tests', () => {
     ['/admin/integrations', '/admin/:tab', () => import('../features/admin/AdminPage')],
     ['/admin/audit', '/admin/:tab', () => import('../features/admin/AdminPage')],
     ['/account', '/account', () => import('../features/account/AccountPage')],
+    ['/about', '/about', () => import('../features/about/AboutPage')],
     ['/login?error=nope', '/login', () => import('../features/login/LoginPage')],
   ]
   it.each(pages)('renders %s without crashing', async (path, pattern, load) => {

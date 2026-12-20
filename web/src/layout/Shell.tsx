@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Gauge, HeartPulse,
   Hash,
+  Info,
   LayoutDashboard,
   LogOut,
   Map as MapIcon,
@@ -45,7 +46,7 @@ interface NavItem {
   badge?: 'unread'
 }
 
-const NAV: { section: string; items: NavItem[]; repeaters?: boolean }[] = [
+export const NAV: { section: string; items: NavItem[]; repeaters?: boolean }[] = [
   {
     section: 'Network',
     items: [
@@ -79,6 +80,7 @@ const NAV: { section: string; items: NavItem[]; repeaters?: boolean }[] = [
     items: [
       { to: '/radio', label: 'My radio', icon: RadioIcon },
       { to: '/admin', label: 'Admin', icon: Shield, perm: 'admin' },
+      { to: '/about', label: 'About', icon: Info },
     ],
   },
 ]

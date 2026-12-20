@@ -4,6 +4,7 @@
 import type {
   AddContactRequest,
   ApiErrorBody,
+  ApiInfo,
   ApiToken,
   AuditEntry,
   AuthConfig,
@@ -174,6 +175,7 @@ const enc = encodeURIComponent
 
 export const api = {
   // auth
+  info: () => request<ApiInfo>(`${V1}/`),
   authConfig: () => request<AuthConfig>(`${V1}/auth/config`, { noAuthRedirect: true }),
   login: (username: string, password: string) =>
     request<{ ok: boolean }>(`${V1}/auth/login`, { method: 'POST', body: { username, password }, noAuthRedirect: true }),

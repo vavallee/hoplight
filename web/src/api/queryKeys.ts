@@ -8,6 +8,7 @@ import type { ContactFilter, MessageKind, PacketFilter } from './types'
 export const qk = {
   me: ['auth', 'me'] as const,
   authConfig: ['auth', 'config'] as const,
+  info: ['info'] as const,
 
   radio: ['radio'] as const,
   radioAdvanced: ['radio', 'advanced'] as const,

@@ -57,6 +57,14 @@ export interface MapSettings {
   attribution: string
 }
 
+/** GET /api/v1/: what the running server was built from. */
+export interface ApiInfo {
+  name: string
+  version: string
+  commit: string
+  openapi: string
+}
+
 export interface Me {
   user: User
   via: 'session' | 'token' | 'proxy'
