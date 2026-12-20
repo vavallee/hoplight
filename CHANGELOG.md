@@ -4,6 +4,10 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Fixed
+
+- Traces from the Workbench failed with "hash size must be 1, 2, 4 or 8" on a repeater whose route uses 3-byte hop hashes. A path can use 3 bytes per hop; a trace packet cannot, so the Trace button in the header, the Direct lane's Trace, the command palette and the aiming view now trace with the next size up (4 bytes). Relays are widened from their known keys; a relay that is not identified cannot be widened, so that trace is refused with the reason instead of being sent.
+
 ### Added
 
 - Repeater workbench, page-wide behaviour. One time range for the whole page, kept in the URL (`range=6h|24h|7d|30d|90d`, or `from` and `to` for a custom span): the performance charts, the Direct lane, the drawer, the Remote lane panels and the hour-of-day maps follow it, a drag across any time chart (performance charts, the drawer's history, the hop panels) sets it, and "Reset range" returns to 7 days. The experiment view's before and after windows keep their own controls. The crosshair now links across the performance charts, the drawer, the hop panels, the route band and the lane sparklines. A timeline under the tabs marks markers, reboots and route changes as ticks over the route in use; dragging its playhead (or arrow keys, Home, End, Alt with an arrow for the next event, or its buttons on a phone) replays the page as of that time (`cursor=<Unix ms>` in the URL): neighbour rows, the ring view and the route then, badged "as of <time>, not live" with "Back to now". It reads stored data only. A command palette (Ctrl+K or Cmd+K, `/`, or the Commands button) runs request status, fetch neighbours, link test, clock sync, mark event, trace to a neighbour, jump to a neighbour's row, open a view, start aiming (when the aiming view exists), copy key and switch repeater; commands the user may not run stay listed with the reason, and ones that transmit say so and are refused while the transmit queue is full.

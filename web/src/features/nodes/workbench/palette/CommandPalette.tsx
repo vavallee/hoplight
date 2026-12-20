@@ -18,6 +18,7 @@ import { useWorkbenchRange } from '../page/useWorkbenchRange'
 import { useWorkbenchState, VIEWS, type WorkbenchView } from '../useWorkbenchState'
 import { buildCommands, type Gating } from './commands'
 import { PaletteView } from './PaletteView'
+import { traceHashSize } from '../traceHash'
 
 const isEditable = (t: EventTarget | null) => {
   const el = t as HTMLElement | null
@@ -62,7 +63,7 @@ export function CommandPalette({ contact, views }: { contact: Contact; views: { 
     void qc.invalidateQueries({ queryKey: ['contacts', 'links', key] })
     void qc.invalidateQueries({ queryKey: qk.diagPolicy })
   }, [qc, key])
-  const hs = Math.max(1, reach.data?.hash_size ?? 1)
+  const hs = traceHashSize(reach.data?.hash_size ?? 1)
   const status = useRequest(contact, 'status request', () => api.repeaterStatus(key), {
     onSuccess: (s) => {
       qc.setQueryData(qk.repeaterStatus(key), s)
