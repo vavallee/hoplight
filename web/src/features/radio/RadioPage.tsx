@@ -28,6 +28,7 @@ import { useToast } from '../../components/Toast'
 import { radioStateStyle } from '../../layout/Shell'
 import { bandwidthKHz, battery, bytes, duration, freqMHz, num } from '../../lib/format'
 import { cleanHex, isValidHex } from '../../lib/hexdump'
+import { isTcpEndpoint } from '../../lib/transport'
 import { BANDWIDTHS_HZ, FREQ_KHZ_MAX, FREQ_KHZ_MIN, RADIO_PRESETS, presetLabel } from './radioPresets'
 
 const TELEMETRY_MODES = [
@@ -689,6 +690,12 @@ export default function RadioPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="My radio" subtitle="The companion radio HopLight is connected to: device, configuration and maintenance. Repeaters are managed under Repeaters." />
+      {isTcpEndpoint(data.state.endpoint) && (
+        <p role="note" className="rounded-md border border-amber-900/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
+          The radio's TCP port does not authenticate clients. Anything that can reach <span className="font-mono">{data.state.endpoint.replace(/^tcp:\/\//i, '')}</span> can control this radio, including
+          key management on builds that allow it. Allow only the HopLight host to connect, for example with a firewall rule on your router. See docs/radio-network.md in the HopLight repository.
+        </p>
+      )}
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4">
           <DeviceCard data={data} />
