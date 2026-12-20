@@ -20,6 +20,9 @@ import (
 
 // noReply is the error stored for a lost trace; it is the text the live
 // service stores when a trace goes unanswered.
+// AntennaMarkerLabel is the label of the marker stored at the antenna move.
+const AntennaMarkerLabel = "Antenna moved 3 m higher"
+
 const noReply = "no reply to the trace (a hop is out of range, busy or not forwarding)"
 
 // Seed stores span of history ending at now, if the database holds no
@@ -35,6 +38,7 @@ func Seed(ctx context.Context, st *store.Store, r *sim.Radio, span time.Duration
 		return false, nil // not a scenario world: nothing to store
 	}
 	b := store.HistoryBatch{}
+	sf := r.SpreadingFactor()
 	key := func(k [32]byte) string { return hex.EncodeToString(k[:]) }
 	for _, p := range h.Status {
 		b.Telemetry = append(b.Telemetry, store.HistoryTelemetry{Key: key(p.Key), Kind: "status", TS: p.At.UnixMilli(), Data: p.Status})
@@ -44,7 +48,7 @@ func Seed(ctx context.Context, st *store.Store, r *sim.Radio, span time.Duration
 	}
 	for _, p := range h.Neighbours {
 		snr, ago := p.SNR, p.HeardSecsAgo
-		b.Neighbors = append(b.Neighbors, store.Neighbor{RepeaterKey: key(p.Key), Neighbor: key(p.Neighbour), SNR: &snr, HeardSecsAgo: &ago, TS: p.At.UnixMilli()})
+		b.Neighbors = append(b.Neighbors, store.Neighbor{RepeaterKey: key(p.Key), Neighbor: key(p.Neighbour), SNR: &snr, HeardSecsAgo: &ago, TS: p.At.UnixMilli(), SF: &sf})
 	}
 	for _, p := range h.Traces {
 		path := make([]string, len(p.Path))
@@ -52,7 +56,7 @@ func Seed(ctx context.Context, st *store.Store, r *sim.Radio, span time.Duration
 			path[i] = hex.EncodeToString([]byte{c})
 		}
 		dur := p.DurationMS
-		t := store.TraceRecord{TS: p.At.UnixMilli(), HashSize: 1, Path: path, OK: p.OK, SNRs: p.SNRs, DurationMS: &dur}
+		t := store.TraceRecord{TS: p.At.UnixMilli(), HashSize: 1, Path: path, OK: p.OK, SNRs: p.SNRs, DurationMS: &dur, SF: &sf}
 		if !p.OK {
 			t.Error = noReply
 		}
@@ -92,6 +96,14 @@ func Seed(ctx context.Context, st *store.Store, r *sim.Radio, span time.Duration
 	}
 	if err := st.InsertHistory(ctx, b); err != nil {
 		return false, err
+	}
+	// One marker where the scenario's antenna moves, so a before/after
+	// comparison shows on a fresh instance.
+	if info, ok := r.Scenario(); ok && !info.AntennaMoveAt.IsZero() && info.AntennaMoveAt.After(now.Add(-span)) && !info.AntennaMoveAt.After(now) {
+		if _, err := st.CreateMarker(ctx, store.Marker{PublicKey: key(info.Direct.PublicKey), At: info.AntennaMoveAt, Kind: "antenna", Label: AntennaMarkerLabel,
+			Note: "Seeded by the simulator: two neighbour links gain about 5 to 6 dB at this time."}); err != nil {
+			return false, err
+		}
 	}
 	return true, nil
 }

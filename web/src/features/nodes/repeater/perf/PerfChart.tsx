@@ -5,8 +5,10 @@ import clsx from 'clsx'
 import { Table2 } from 'lucide-react'
 import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
+import type { Marker } from '../../../../api/types'
 import { chart } from '../../../../components/chartTheme'
 import { absoluteTime } from '../../../../lib/format'
+import { markerLines } from '../../workbench/MarkerLines'
 import type { Row } from '../historySeries'
 
 /** Categorical series colours, in fixed order. Checked with the dataviz
@@ -89,6 +91,8 @@ interface Props {
   rows: Row[]
   domain: [number, number]
   reboots: number[]
+  /** Operator markers, drawn as labelled vertical lines (see MarkerLegend). */
+  markers?: Marker[]
   syncId: string
   onZoom: (from: number, to: number) => void
 }
@@ -97,9 +101,9 @@ interface Props {
  * One chart of the repeater page. Hover shows every series at that time and
  * moves a crosshair on the other charts; drag across the plot to zoom every
  * chart to that span; click a legend entry to hide or show its series.
- * Reboots are dashed vertical lines. "Table" lists the plotted values.
+ * Reboots are dashed vertical lines; markers are labelled lines. "Table" lists the plotted values.
  */
-export function PerfChart({ def, rows, domain, reboots, syncId, onZoom }: Props) {
+export function PerfChart({ def, rows, domain, reboots, markers, syncId, onZoom }: Props) {
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [table, setTable] = useState(false)
   const [drag, setDrag] = useState<{ a: number; b: number } | null>(null)
@@ -236,6 +240,7 @@ export function PerfChart({ def, rows, domain, reboots, syncId, onZoom }: Props)
                 .map((t) => (
                   <ReferenceLine key={t} x={t} stroke="#71717a" strokeDasharray="3 3" label={{ value: 'reboot', position: 'insideTopLeft', fill: '#a1a1aa', fontSize: 10 }} />
                 ))}
+              {markerLines(markers, domain)}
               {visible.map((s) => (
                 <Line
                   key={s.key}

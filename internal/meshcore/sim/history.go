@@ -239,3 +239,11 @@ func (r *Radio) History(now time.Time, span time.Duration) *History {
 	}
 	return h
 }
+
+// SpreadingFactor is the radio's LoRa spreading factor, the one the generated
+// history was "recorded" at.
+func (r *Radio) SpreadingFactor() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return int(r.prefs.sf)
+}

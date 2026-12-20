@@ -297,6 +297,8 @@ export const api = {
   startRepeatTrace: (p: Partial<RepeatTraceParams> & { hops: string[] }) =>
     request<{ id: number }>(`${V1}/diag/repeat-trace`, { method: 'POST', body: p }),
   diagRuns: (limit = 50) => request<DiagRun[]>(`${V1}/diag/runs`, { query: { limit } }),
+  /** Link tests of this repeater and repeat traces that target it, newest first. */
+  diagRunsFor: (repeater: string, limit = 50) => request<DiagRun[]>(`${V1}/diag/runs`, { query: { repeater, limit } }),
   diagRun: (id: number) => request<DiagRun>(`${V1}/diag/runs/${id}`),
   cancelDiagRun: (id: number) => request<void>(`${V1}/diag/runs/${id}/cancel`, { method: 'POST' }),
   diagPolicy: () => request<DiagPolicy>(`${V1}/diag/policy`),

@@ -4,15 +4,18 @@
 package api
 
 import (
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/vavallee/hoplight/internal/auth"
 	"github.com/vavallee/hoplight/internal/diag"
+	"github.com/vavallee/hoplight/internal/store"
 )
 
 func (s *Server) mountDiag(r chi.Router) {
@@ -82,7 +85,18 @@ func (s *Server) startRepeatTrace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) listDiagRuns(w http.ResponseWriter, r *http.Request) {
-	runs, err := s.store.ListDiagRuns(r.Context(), queryInt(r, "limit", 50))
+	limit := queryInt(r, "limit", 50)
+	var runs []store.DiagRun
+	var err error
+	if rep := strings.TrimSpace(r.URL.Query().Get("repeater")); rep != "" {
+		if b, err := hex.DecodeString(rep); err != nil || len(b) != 32 {
+			writeError(w, http.StatusBadRequest, "repeater must be a full public key (64 hex characters)")
+			return
+		}
+		runs, err = s.store.ListDiagRunsFor(r.Context(), rep, limit)
+	} else {
+		runs, err = s.store.ListDiagRuns(r.Context(), limit)
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
