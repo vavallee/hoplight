@@ -69,7 +69,6 @@ type Service struct {
 	state   State
 	paused  bool
 	wake    chan struct{}
-	pushes  chan []byte
 	syncing bool
 	resync  bool
 
@@ -224,14 +223,8 @@ func (s *Service) session(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("connect %s: %w", endpoint(s.cfg), err)
 	}
-	pushes := make(chan []byte, 256)
-	cli := client.New(conn, s.log.With("radio", conn.Describe()), func(f []byte) {
-		select {
-		case pushes <- f:
-		default:
-			s.log.Warn("push queue full; dropping push", "code", fmt.Sprintf("0x%02x", f[0]))
-		}
-	})
+	pushes := newPushQueue(256, s.log)
+	cli := client.New(conn, s.log.With("radio", conn.Describe()), pushes.offer)
 	// Deferred first so that it runs last: the session's goroutines are done
 	// with the store before the session returns.
 	var wg sync.WaitGroup
@@ -250,7 +243,6 @@ func (s *Service) session(ctx context.Context) error {
 
 	s.mu.Lock()
 	s.cli = cli
-	s.pushes = pushes
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()

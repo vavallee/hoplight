@@ -24,14 +24,13 @@ func jsonMarshal(v any) ([]byte, error) { return json.Marshal(v) }
 
 // pushWorker processes pushes sequentially. It may issue radio commands
 // (the read loop that delivered the push keeps running independently).
-func (s *Service) pushWorker(ctx context.Context, cli *client.Client, pushes <-chan []byte) {
+func (s *Service) pushWorker(ctx context.Context, cli *client.Client, pushes *pushQueue) {
 	for {
-		select {
-		case <-ctx.Done():
+		f, ok := pushes.next(ctx)
+		if !ok {
 			return
-		case f := <-pushes:
-			s.safely("radio push", f, func() { s.handlePush(ctx, cli, f) })
 		}
+		s.safely("radio push", f, func() { s.handlePush(ctx, cli, f) })
 	}
 }
 

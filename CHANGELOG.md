@@ -8,6 +8,10 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 - An About page under Settings shows the running version, build type and commit, with links to the release notes, source, issue tracker and API description
 
+### Fixed
+
+- Under load the push worker could fall behind the radio and drop pushes it was told to wait for: a MSG_WAITING push (leaving queued messages unread on the radio) or a node-discover or trace result (the caller's window closed first). MSG_WAITING now evicts the oldest packet push instead of being dropped, and discover and trace results are handled before packet pushes.
+
 ## 0.1.0-alpha.1 - 2026-12-19
 
 ### Added
