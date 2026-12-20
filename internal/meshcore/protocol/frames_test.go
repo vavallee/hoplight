@@ -103,6 +103,9 @@ func TestCommandEncoders(t *testing.T) {
 		{"path hash mode", SetPathHashMode(2), []byte{CmdSetPathHashMode, 0, 2}},
 		{"clear scope", SetFloodScopeKey(nil), []byte{CmdSetFloodScopeKey, 0}},
 		{"autoadd", SetAutoaddConfig(5, 3), []byte{CmdSetAutoaddConfig, 5, 3}},
+		{"default scope clear", SetDefaultFloodScope("", [16]byte{}), []byte{CmdSetDefaultFloodScope}},
+		{"default scope", SetDefaultFloodScope("pine", [16]byte{1, 2, 3}), append(append(append([]byte{CmdSetDefaultFloodScope}, "pine"...), make([]byte, 27)...), 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)},
+		{"allowed freq", Simple(CmdGetAllowedRepeatFreq), []byte{CmdGetAllowedRepeatFreq}},
 		{"cli", RunCLICommand("ver"), append([]byte{CmdRunCLICommand}, "ver"...)},
 		{"custom var", SetCustomVar("gps", "1"), append([]byte{CmdSetCustomVar}, "gps:1"...)},
 		{"pin", SetDevicePin(123456), append([]byte{CmdSetDevicePin}, le4(123456)...)},
@@ -496,6 +499,75 @@ func TestCodeHelpers(t *testing.T) {
 	for typ, want := range map[byte]string{AdvTypeChat: "chat", AdvTypeRepeater: "repeater", AdvTypeRoom: "room", AdvTypeSensor: "sensor", AdvTypeNone: "unknown", 9: "unknown"} {
 		if AdvTypeName(typ) != want {
 			t.Errorf("AdvTypeName(%d) = %s", typ, AdvTypeName(typ))
+		}
+	}
+}
+
+func TestParseAllowedRepeatFreq(t *testing.T) {
+	f := append([]byte{RespAllowedRepeatFreq}, le4(902000)...)
+	f = append(f, le4(928000)...)
+	f = append(f, le4(869495)...)
+	f = append(f, le4(869495)...)
+	got, err := ParseAllowedRepeatFreq(f)
+	want := []FreqRange{{LowKHz: 902000, HighKHz: 928000}, {LowKHz: 869495, HighKHz: 869495}}
+	if err != nil || len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	if got, err := ParseAllowedRepeatFreq(append(f, 1, 2, 3)); err != nil || len(got) != 2 {
+		t.Fatalf("a trailing partial range is ignored: %v, %v", got, err)
+	}
+	if got, err := ParseAllowedRepeatFreq([]byte{RespAllowedRepeatFreq}); err != nil || len(got) != 0 {
+		t.Fatalf("empty list: %v, %v", got, err)
+	}
+	if _, err := ParseAllowedRepeatFreq([]byte{RespOK}); err == nil {
+		t.Fatal("a reply of the wrong type was accepted")
+	}
+	if _, err := ParseAllowedRepeatFreq(nil); err == nil {
+		t.Fatal("an empty frame was accepted")
+	}
+}
+
+func TestFreqRangeContains(t *testing.T) {
+	r := []FreqRange{{LowKHz: 902000, HighKHz: 928000}, {LowKHz: 869495, HighKHz: 869495}}
+	for f, want := range map[uint32]bool{902000: true, 915000: true, 928000: true, 928001: false, 869495: true, 869496: false, 433000: false} {
+		if got := FreqAllowed(r, f); got != want {
+			t.Errorf("FreqAllowed(%d) = %v, want %v", f, got, want)
+		}
+	}
+}
+
+func TestAdvertPathView(t *testing.T) {
+	// two hops of two-byte hashes: encoded length 0x40|2
+	f := append([]byte{RespAdvertPath}, le4(1700000000)...)
+	f = append(f, 0x42, 0xAA, 0xBB, 0xCC, 0xDD)
+	a, err := ParseAdvertPath(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := a.View()
+	if v.RecvTS != 1700000000 || v.HashSize != 2 || len(v.Hops) != 2 || v.Hops[0] != "aabb" || v.Hops[1] != "ccdd" {
+		t.Fatalf("view %+v", v)
+	}
+	direct, err := ParseAdvertPath(append(append([]byte{RespAdvertPath}, le4(5)...), 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := direct.View(); v.Hops == nil || len(v.Hops) != 0 || v.HashSize != 1 {
+		t.Fatalf("direct view %+v (hops must be an empty list, not null)", v)
+	}
+}
+
+// A value read from the radio and written back must not change: the radio
+// stores milli-units, and the float conversion must not truncate.
+func TestTuningParamsRoundTripEveryMilliUnit(t *testing.T) {
+	for m := uint32(0); m <= 1000000; m++ {
+		got, err := ParseTuningParams(append([]byte{RespTuningParams}, SetTuningParams(float64(m)/1000, float64(m)/1000)[1:]...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := float64(m) / 1000
+		if got.RxDelayBase != want || got.AirtimeFactor != want {
+			t.Fatalf("%d milli-units came back as %v / %v", m, got.RxDelayBase, got.AirtimeFactor)
 		}
 	}
 }

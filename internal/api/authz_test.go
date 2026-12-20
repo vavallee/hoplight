@@ -130,6 +130,9 @@ func TestRolePermissions(t *testing.T) {
 		{"POST", "/api/v1/contacts/" + key + "/login", `{}`, false, false, true},
 		{"POST", "/api/v1/contacts/" + key + "/cli", `{"command":"ver"}`, false, false, true},
 		{"PATCH", "/api/v1/radio/config", `{}`, false, false, true},
+		{"PATCH", "/api/v1/radio/advanced", `{}`, false, false, true},
+		{"GET", "/api/v1/radio/allowed-repeat-freq", "", true, true, true},
+		{"GET", "/api/v1/contacts/" + key + "/advert-path", "", true, true, true},
 		{"POST", "/api/v1/radio/private-key/export", "", false, false, true},
 		{"GET", "/api/v1/channels?reveal=1", "", false, false, true},
 		{"GET", "/api/v1/admin/audit", "", false, false, true},
@@ -205,5 +208,30 @@ func TestRedactCommand(t *testing.T) {
 		if got := redactCommand(in); got != want {
 			t.Errorf("%q -> %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestRadioAdvancedValidation(t *testing.T) {
+	e := newEnv(t)
+	admin := e.login(t, "a", "admin")
+	for body, want := range map[string]int{
+		`{}`:                         400, // nothing to change
+		`{"rx_delay_base":-1}`:       400,
+		`{"autoadd_config":255}`:     400,
+		`{"unknown":1}`:              400,
+		`{"airtime_factor":1}`:       503, // valid, but the radio is disabled
+		`{"default_flood_scope":""}`: 503,
+	} {
+		if code, resp := admin.do(t, "PATCH", "/api/v1/radio/advanced", body, nil); code != want {
+			t.Errorf("PATCH %s: %d %s, want %d", body, code, resp, want)
+		}
+	}
+	for _, path := range []string{"/api/v1/radio/allowed-repeat-freq", "/api/v1/contacts/" + key + "/advert-path"} {
+		if code, resp := admin.do(t, "GET", path, "", nil); code != 503 {
+			t.Errorf("GET %s: %d %s, want 503", path, code, resp)
+		}
+	}
+	if code, resp := admin.do(t, "GET", "/api/v1/contacts/zz/advert-path", "", nil); code != 400 {
+		t.Errorf("malformed key: %d %s, want 400", code, resp)
 	}
 }

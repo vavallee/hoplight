@@ -234,6 +234,26 @@ export interface RadioAdvanced {
   battery?: BattStorage
 }
 
+export interface RadioAdvancedPatch {
+  rx_delay_base?: number
+  airtime_factor?: number
+  autoadd_config?: number
+  autoadd_max_hops?: number
+  /** Empty clears the default scope. */
+  default_flood_scope?: string
+}
+
+export interface AllowedRepeatRange {
+  low_khz: number
+  high_khz: number
+}
+
+export interface AdvertPathView {
+  recv_ts: number
+  hash_size: number
+  hops: string[]
+}
+
 export interface ContactExport {
   hex: string
   uri: string

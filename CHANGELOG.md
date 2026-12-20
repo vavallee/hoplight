@@ -6,6 +6,7 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Added
 
+- Radio page: client repeat is checked against the frequency ranges the radio reports it may repeat on (`CMD_GET_ALLOWED_REPEAT_FREQ`), with a clear message instead of a bare device error, and the Advanced card can change RX delay base, airtime factor, the default flood scope and which contact types are auto-added (and their maximum hops). API: `PATCH /api/v1/radio/advanced`, `GET /api/v1/radio/allowed-repeat-freq` and `GET /api/v1/contacts/{key}/advert-path` (the path the radio last heard that contact's advert over).
 - An About page under Settings shows the running version, build type and commit, with links to the release notes, source, issue tracker and API description
 
 ## 0.1.0-alpha.1 - 2026-12-19

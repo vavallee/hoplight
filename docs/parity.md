@@ -28,7 +28,7 @@ Legend: ✅ done · 🟡 partial or different by design · ❌ not yet · ⛔ in
 | Server-side read state and unread counts | ✅ | Per user rather than global |
 | WebSocket events | 🟡 | Event set and payloads differ from RemoteTerm (documented in api.md). Not wire-compatible with RemoteTerm clients. |
 | Health / radio stats sampling | ✅ | 60 s stats samples stored, charted and exported to Prometheus |
-| Radio config GET/PATCH | ✅ | Name, location, TX power, frequency/bandwidth/SF/CR, client repeat, telemetry modes, advert location sharing, manual add, multi-ACKs, path hash mode |
+| Radio config GET/PATCH | ✅ | Name, location, TX power, frequency/bandwidth/SF/CR, client repeat (checked against the radio's allowed repeat ranges), telemetry modes, advert location sharing, manual add, multi-ACKs, path hash mode. `PATCH /radio/advanced` sets tuning, auto-add and the default flood scope |
 | Manual advert | ✅ | |
 | Periodic advert | ❌ | |
 | Clock sync | 🟡 | At connect and on demand. No periodic re-sync. |

@@ -157,7 +157,25 @@ paths:
   /radio/advanced:
     get:
       tags: [radio]
-      summary: "Tuning params, custom vars, auto-add config, battery/storage"
+      summary: "Tuning params, custom vars, auto-add config, default flood scope, battery/storage"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+    patch:
+      tags: [radio]
+      summary: "Change tuning params, auto-add config or the default flood scope (only fields sent are applied); returns the same body as GET. Parts are sent one after another (tuning, auto-add, scope) and not rolled back: if a later one fails the error names the parts already applied. default_flood_scope: empty string clears, whitespace only is refused"
+      x-permission: "radio:config"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/RadioAdvancedConfig"}}}
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /radio/allowed-repeat-freq:
+    get:
+      tags: [radio]
+      summary: "Frequency ranges (kHz) the radio firmware allows client repeat on; PATCH /radio/config refuses client_repeat outside them"
       x-permission: "read"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
@@ -319,6 +337,16 @@ paths:
     get:
       tags: [contacts]
       summary: "Advert observations with paths (since=7d)"
+      x-permission: "read"
+      responses:
+        "2XX": {description: Success, content: {application/json: {schema: {}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /contacts/{key}/advert-path:
+    parameters:
+      - {name: key, in: path, required: true, description: "64-hex public key", schema: {type: string}}
+    get:
+      tags: [contacts]
+      summary: "Path the radio last received an advert from this key over ({recv_ts, hash_size, hops}); 404 when the radio has none"
       x-permission: "read"
       responses:
         "2XX": {description: Success, content: {application/json: {schema: {}}}}
@@ -876,6 +904,15 @@ components:
         advert_loc_share: {type: boolean}
         multi_acks: {type: integer}
         path_hash_mode: {type: integer}
+    RadioAdvancedConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        rx_delay_base: {type: number, minimum: 0, maximum: 1000}
+        airtime_factor: {type: number, minimum: 0, maximum: 1000}
+        autoadd_config: {type: integer, minimum: 0, maximum: 31, description: "Bits: 1 overwrite oldest, 2 chat, 4 repeater, 8 room server, 16 sensor"}
+        autoadd_max_hops: {type: integer, minimum: 0, maximum: 64}
+        default_flood_scope: {type: string, maxLength: 30, description: "Region name; empty clears. The scope key is derived from the name."}
     Command:
       type: object
       additionalProperties: false
