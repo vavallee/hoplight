@@ -20,6 +20,10 @@ import (
 
 // noReply is the error stored for a lost trace; it is the text the live
 // service stores when a trace goes unanswered.
+// simSF is the spreading factor the simulated radio runs at (sim.Radio's
+// default), stored with seeded traces and neighbour tables.
+const simSF = 7
+
 const noReply = "no reply to the trace (a hop is out of range, busy or not forwarding)"
 
 // Seed stores span of history ending at now, if the database holds no
@@ -44,7 +48,7 @@ func Seed(ctx context.Context, st *store.Store, r *sim.Radio, span time.Duration
 	}
 	for _, p := range h.Neighbours {
 		snr, ago := p.SNR, p.HeardSecsAgo
-		b.Neighbors = append(b.Neighbors, store.Neighbor{RepeaterKey: key(p.Key), Neighbor: key(p.Neighbour), SNR: &snr, HeardSecsAgo: &ago, TS: p.At.UnixMilli()})
+		b.Neighbors = append(b.Neighbors, store.Neighbor{RepeaterKey: key(p.Key), Neighbor: key(p.Neighbour), SNR: &snr, HeardSecsAgo: &ago, TS: p.At.UnixMilli(), SF: ptr(simSF)})
 	}
 	for _, p := range h.Traces {
 		path := make([]string, len(p.Path))
@@ -52,7 +56,7 @@ func Seed(ctx context.Context, st *store.Store, r *sim.Radio, span time.Duration
 			path[i] = hex.EncodeToString([]byte{c})
 		}
 		dur := p.DurationMS
-		t := store.TraceRecord{TS: p.At.UnixMilli(), HashSize: 1, Path: path, OK: p.OK, SNRs: p.SNRs, DurationMS: &dur}
+		t := store.TraceRecord{TS: p.At.UnixMilli(), HashSize: 1, Path: path, OK: p.OK, SNRs: p.SNRs, DurationMS: &dur, SF: ptr(simSF)}
 		if !p.OK {
 			t.Error = noReply
 		}
@@ -95,3 +99,5 @@ func Seed(ctx context.Context, st *store.Store, r *sim.Radio, span time.Duration
 	}
 	return true, nil
 }
+
+func ptr(v int) *int { return &v }

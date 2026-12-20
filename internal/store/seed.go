@@ -94,8 +94,8 @@ func (s *Store) InsertHistory(ctx context.Context, b HistoryBatch) error {
 		if n.HeardSecsAgo != nil {
 			ago = *n.HeardSecsAgo
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO neighbors(repeater_key, neighbor, snr, heard_secs_ago, ts) VALUES (?,?,?,?,?)`,
-			strings.ToLower(n.RepeaterKey), strings.ToLower(n.Neighbor), nullFloat(n.SNR), ago, n.TS); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO neighbors(repeater_key, neighbor, snr, heard_secs_ago, ts, sf) VALUES (?,?,?,?,?,?)`,
+			strings.ToLower(n.RepeaterKey), strings.ToLower(n.Neighbor), nullFloat(n.SNR), ago, n.TS, nullInt(n.SF)); err != nil {
 			return err
 		}
 	}
@@ -104,8 +104,8 @@ func (s *Store) InsertHistory(ctx context.Context, b HistoryBatch) error {
 		if t.SNRs == nil {
 			snrs = []byte("[]")
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO traces(ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error) VALUES (?,?,?,?,?,?,?,?,?)`,
-			t.TS, t.UserID, t.RunID, t.HashSize, strings.Join(t.Path, ","), t.OK, string(snrs), t.DurationMS, t.Error); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO traces(ts, user_id, run_id, hash_size, path, ok, snrs, duration_ms, error, sf) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+			t.TS, t.UserID, t.RunID, t.HashSize, strings.Join(t.Path, ","), t.OK, string(snrs), t.DurationMS, t.Error, nullInt(t.SF)); err != nil {
 			return err
 		}
 	}
