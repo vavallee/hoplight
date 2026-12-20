@@ -12,7 +12,7 @@ RUN mkdir -p /app/internal/webui && npm run build
 
 # Stage 2: Go binary, cross-compiled from the native platform. CGO-free
 # (pure-Go SQLite), so the result is fully static.
-FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine@sha256:e48d0fb2a2d1aa6959b08cc4424ac6ec0f166af3812b6beec13b56dfc401c674 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
