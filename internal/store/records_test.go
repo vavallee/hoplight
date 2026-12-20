@@ -146,16 +146,25 @@ func TestDiagRunLifecycle(t *testing.T) {
 		t.Errorf("%+v", run)
 	}
 	stale, _ := s.CreateDiagRun(ctx, "linktest", nil, nil)
+	if err := s.UpdateDiagRun(ctx, stale, "running", map[string]any{"kind": "link_test", "log": []string{"login ok"}}, false); err != nil {
+		t.Fatal(err)
+	}
+	bare, _ := s.CreateDiagRun(ctx, "linktest", nil, nil) // never wrote progress: result is the column default
 	if err := s.FailStaleDiagRuns(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.DiagRunByID(ctx, stale); got.Status != "failed" || got.FinishedAt == 0 {
 		t.Errorf("a run left running by a crash: %+v", got)
+	} else if string(got.Result) != `{"kind":"link_test","log":["login ok"],"error":"`+StaleDiagRunError+`"}` {
+		t.Errorf("progress must be kept and the reason added: %s", got.Result)
+	}
+	if got, _ := s.DiagRunByID(ctx, bare); string(got.Result) != `{"error":"`+StaleDiagRunError+`"}` {
+		t.Errorf("run without progress: %s", got.Result)
 	}
 	if got, _ := s.DiagRunByID(ctx, id); got.Status != "done" {
 		t.Error("a finished run must not be failed")
 	}
-	if list, _ := s.ListDiagRuns(ctx, 0); len(list) != 2 || list[0].ID != stale {
+	if list, _ := s.ListDiagRuns(ctx, 0); len(list) != 3 || list[0].ID != bare {
 		t.Errorf("list: %+v", list)
 	}
 	if _, err := s.DiagRunByID(ctx, 999); !errors.Is(err, ErrNotFound) {

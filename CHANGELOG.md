@@ -23,6 +23,10 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 - Under load the push worker could fall behind the radio and drop pushes it was told to wait for: a MSG_WAITING push (leaving queued messages unread on the radio) or a node-discover or trace result (the caller's window closed first). MSG_WAITING now evicts the oldest packet push instead of being dropped, and discover and trace results are handled before packet pushes.
 
+### Fixed
+
+- A link test or other diagnostic run that was in progress when HopLight restarted is now marked failed with the reason "interrupted: HopLight restarted while this run was in progress", which the run page shows. It was marked failed with no explanation.
+
 ## 0.1.0-alpha.1 - 2026-12-19
 
 ### Added
