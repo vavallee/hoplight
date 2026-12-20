@@ -533,6 +533,10 @@ export interface PacketDetail {
 export interface TraceRequest {
   hops: string[]
   hash_size: number
+  /** Key or hash prefix of the node being measured; a target with no `via` is recorded as a direct trace. */
+  target?: string
+  /** Relays before the target: the first hops of `hops`. */
+  via?: string[]
 }
 
 export interface TraceResult {
