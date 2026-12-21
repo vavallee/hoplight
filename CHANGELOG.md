@@ -10,6 +10,7 @@ Notable changes to HopLight. The format loosely follows [Keep a Changelog](https
 
 ### Fixed
 
+- The two half labels on the margin gauge ran into each other at the centre line when both repeater names were long. They now show at most 15 characters of each name; the whole name stays in the tooltip and in the readout below. (#85)
 - Traces from the Workbench failed with "hash size must be 1, 2, 4 or 8" on a repeater whose route uses 3-byte hop hashes. A path can use 3 bytes per hop; a trace packet cannot, so the Trace button in the header, the Direct lane's Trace, the command palette and the aiming view now trace with the next size up (4 bytes). Relays are widened from their known keys; a relay that is not identified cannot be widened, so that trace is refused with the reason instead of being sent.
 
 ### Added

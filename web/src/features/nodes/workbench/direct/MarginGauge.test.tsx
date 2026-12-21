@@ -64,6 +64,15 @@ describe('MarginGauge side labels', () => {
   })
 })
 
+describe('MarginGauge label width', () => {
+  it('keeps each half label short enough that the two never meet at the centre line', () => {
+    // 108 units per half at 7.5 px bold is about 21 characters; real names run to 23 and 18.
+    const { container } = render(<MarginGauge rx={side(5)} tx={side(5)} limitDb={-7.5} sf={7} name="K1LRGR4M_CARPeater" self="NS-HRM-TIMBERLEA-BRUNEL" />)
+    expect(drawn(container.querySelector('[data-label="rx"]')).length).toBeLessThanOrEqual(21)
+    expect(drawn(container.querySelector('[data-label="tx"]')).length).toBeLessThanOrEqual(21)
+  })
+})
+
 describe('GaugeReadout', () => {
   it('names who hears whom, and marks this repeater, for each side', () => {
     const { container } = render(<GaugeReadout rx={side(5)} tx={side(5)} now={6 * 60_000} self="Hilltop" name="Alder" />)

@@ -108,11 +108,11 @@ export function MarginGauge({ rx, tx, limitDb, sf, name, self, className }: { rx
       <Patterns id={id} />
       <text data-label="rx" x={MID - HALF} y={LABEL_Y} textAnchor="start" fontSize="7.5" fontWeight="600" fill="#7dd3fc">
         <title>{`${self} hears ${name}`}</title>
-        {`${clip(self, 22)} hears`}
+        {`${clip(self, 15)} hears`}
       </text>
       <text data-label="tx" x={MID + HALF} y={LABEL_Y} textAnchor="end" fontSize="7.5" fontWeight="600" fill="#d4d4d8">
         <title>{`${name} hears ${self}`}</title>
-        {`${clip(name, 22)} hears`}
+        {`${clip(name, 15)} hears`}
       </text>
       <text x={MID} y="18" textAnchor="middle" fontSize="8" fill="#a1a1aa">
         {limitDb === null ? 'limit unknown' : `limit ${limitDb.toFixed(1)} dB${sf ? `, SF${sf}` : ''}`}
