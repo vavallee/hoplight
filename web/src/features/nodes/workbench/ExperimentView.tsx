@@ -61,6 +61,7 @@ const WORDS_MARGIN = { up: 'stronger', down: 'weaker' }
  */
 export function ExperimentView({ contact }: { contact: Contact }) {
   const key = contact.public_key
+  const self = contact.name || key.slice(0, 8)
   const { state, set } = useWorkbenchState()
   const label = usePeerLabel()
   const [now] = useState(() => Date.now())
@@ -129,7 +130,7 @@ export function ExperimentView({ contact }: { contact: Contact }) {
     return (
       <CompareChart
         key={dir}
-        title={dir === 'rx_snr' ? `Repeater hears ${label(peer)}` : `${label(peer)} hears the repeater`}
+        title={dir === 'rx_snr' ? `${self} hears ${label(peer)}` : `${label(peer)} hears ${self}`}
         hint="Margin over the decode limit; higher is a stronger link"
         unit="dB"
         digits={1}
@@ -169,7 +170,7 @@ export function ExperimentView({ contact }: { contact: Contact }) {
                   : `Heard in B and not in A: ${gained.length ? gained.map(label).join(', ') : 'none'}. Heard in A and not in B: ${lost.length ? lost.map(label).join(', ') : 'none'}.`}{' '}
                 <span className="text-zinc-400">Hearing more neighbours is not better by itself: it can come with more interference as well as more reach.</span>
               </p>
-              <ChangeTable changes={changes} selected={peer} onSelect={(p) => set({ sel: p })} />
+              <ChangeTable changes={changes} selected={peer} onSelect={(p) => set({ sel: p })} self={self} />
             </div>
           </Card>
           <Card
@@ -200,7 +201,7 @@ export function ExperimentView({ contact }: { contact: Contact }) {
           </Card>
         </>
       )}
-      {!status.isLoading && !links.isLoading && !noData && <Heatmaps rows={rows} links={allLinks} peers={peers} peer={peer} onPeer={(p) => set({ sel: p })} range={heat} widened={heat.widened} markers={markers} />}
+      {!status.isLoading && !links.isLoading && !noData && <Heatmaps rows={rows} links={allLinks} peers={peers} peer={peer} onPeer={(p) => set({ sel: p })} range={heat} widened={heat.widened} markers={markers} self={self} />}
       <RunList contactKey={key} />
       <div>
         <h3 className="mb-2 text-sm font-medium text-zinc-200">Reported by the repeater</h3>

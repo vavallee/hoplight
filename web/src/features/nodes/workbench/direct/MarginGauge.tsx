@@ -1,17 +1,19 @@
 // Copyright (C) 2026 vavallee
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { relativeTime } from '../../../../lib/format'
 import { MARGIN_SOLID_DB, MARGIN_THIN_DB, MARGIN_WORD, type MarginBand } from '../../../../lib/signal'
 import { bandColor } from '../RouteStrip'
+import { SelfName } from '../SelfName'
 import { GAUGE_SCALE_DB, gaugeBar, type Side } from './model'
 
 const W = 240
-const H = 32
+const H = 42
 const MID = W / 2
 const HALF = 108
-const BAR_Y = 12
+const LABEL_Y = 8
+const BAR_Y = 23
 const BAR_H = 14
 const DARK = '#18181b' // zinc-900
 
@@ -21,10 +23,13 @@ export const signed = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}`
 export const BAND_GLYPH: Record<MarginBand, string> = { solid: '✓', thin: '~', marginal: '!', below: '✕', none: '?' }
 
 /** The accessible name of a gauge. */
-export function gaugeLabel(name: string, rx: Side, tx: Side): string {
+export function gaugeLabel(name: string, self: string, rx: Side, tx: Side): string {
   const part = (lead: string, s: Side, first: boolean) => (s.margin === null ? `${lead}: no reading` : `${lead} at ${signed(s.margin)} dB${first ? ' over the decode limit' : ''}, ${MARGIN_WORD[s.band]}`)
-  return `${name}: ${part('repeater hears it', rx, true)}; ${part('it hears the repeater', tx, false)}`
+  return `${part(`${self} hears ${name}`, rx, true)}; ${part(`${name} hears ${self}`, tx, false)}`
 }
+
+/** A name that fits a label in the drawing; the whole name goes in a title. */
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 
 /** Fill for each band. Solid is plain; the others carry a texture so the band shows without colour. */
 function Patterns({ id }: { id: string }) {
@@ -95,13 +100,21 @@ function Half({ id, dir, side }: { id: string; dir: 'rx' | 'tx'; side: Side }) {
  * the neighbour hears the repeater. Both halves share one 20 dB scale. A
  * missing side is a dotted outline marked "no reading", never a zero bar.
  */
-export function MarginGauge({ rx, tx, limitDb, sf, name, className }: { rx: Side; tx: Side; limitDb: number | null; sf: number | null; name: string; className?: string }) {
+export function MarginGauge({ rx, tx, limitDb, sf, name, self, className }: { rx: Side; tx: Side; limitDb: number | null; sf: number | null; name: string; self: string; className?: string }) {
   const id = useId().replace(/:/g, '')
   const tick = (db: number, s: 1 | -1) => MID + s * (db / GAUGE_SCALE_DB) * HALF
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={gaugeLabel(name, rx, tx)} className={className ?? 'block w-full'}>
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={gaugeLabel(name, self, rx, tx)} className={className ?? 'block w-full'}>
       <Patterns id={id} />
-      <text x={MID} y="8" textAnchor="middle" fontSize="8.5" fill="#a1a1aa">
+      <text data-label="rx" x={MID - HALF} y={LABEL_Y} textAnchor="start" fontSize="7.5" fontWeight="600" fill="#7dd3fc">
+        <title>{`${self} hears ${name}`}</title>
+        {`${clip(self, 22)} hears`}
+      </text>
+      <text data-label="tx" x={MID + HALF} y={LABEL_Y} textAnchor="end" fontSize="7.5" fontWeight="600" fill="#d4d4d8">
+        <title>{`${name} hears ${self}`}</title>
+        {`${clip(name, 22)} hears`}
+      </text>
+      <text x={MID} y="18" textAnchor="middle" fontSize="8" fill="#a1a1aa">
         {limitDb === null ? 'limit unknown' : `limit ${limitDb.toFixed(1)} dB${sf ? `, SF${sf}` : ''}`}
       </text>
       {[MARGIN_THIN_DB, MARGIN_SOLID_DB].flatMap((db) =>
@@ -109,14 +122,14 @@ export function MarginGauge({ rx, tx, limitDb, sf, name, className }: { rx: Side
       )}
       <Half id={id} dir="rx" side={rx} />
       <Half id={id} dir="tx" side={tx} />
-      <line x1={MID} x2={MID} y1="9" y2={BAR_Y + BAR_H + 3} stroke="#e4e4e7" strokeWidth="1.5" />
+      <line x1={MID} x2={MID} y1={BAR_Y - 3} y2={BAR_Y + BAR_H + 3} stroke="#e4e4e7" strokeWidth="1.5" />
     </svg>
   )
 }
 
 const SRC: Record<'neighbours' | 'trace', string> = { neighbours: 'neighbour table', trace: 'trace' }
 
-function ReadoutSide({ who, s, now }: { who: string; s: Side; now: number }) {
+function ReadoutSide({ who, s, now }: { who: ReactNode; s: Side; now: number }) {
   return (
     <div className="min-w-0">
       <p className="text-[11px] text-zinc-400">{who}</p>
@@ -141,13 +154,35 @@ function ReadoutSide({ who, s, now }: { who: string; s: Side; now: number }) {
   )
 }
 
-/** The numbers under a gauge: margin, band word, source and age for each side. */
-export function GaugeReadout({ rx, tx, now }: { rx: Side; tx: Side; now: number }) {
+/**
+ * The numbers under a gauge: margin, band word, source and age for each side.
+ * Each side is headed by who hears whom, with this repeater's name in its own
+ * colour, so neither side is "it".
+ */
+export function GaugeReadout({ rx, tx, now, self, name }: { rx: Side; tx: Side; now: number; self: string; name: string }) {
   return (
     <div className="grid grid-cols-2 gap-x-3">
-      <ReadoutSide who="Repeater hears it" s={rx} now={now} />
+      <ReadoutSide
+        who={
+          <>
+            <span aria-hidden="true">← </span>
+            <SelfName>{self}</SelfName> hears {name}
+          </>
+        }
+        s={rx}
+        now={now}
+      />
       <div className="text-right [&>div]:ml-auto">
-        <ReadoutSide who="It hears the repeater" s={tx} now={now} />
+        <ReadoutSide
+          who={
+            <>
+              {name} hears <SelfName>{self}</SelfName>
+              <span aria-hidden="true"> →</span>
+            </>
+          }
+          s={tx}
+          now={now}
+        />
       </div>
     </div>
   )

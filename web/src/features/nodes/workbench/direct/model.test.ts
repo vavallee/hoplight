@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { LinkSample, Neighbor, TraceRecord } from '../../../../api/types'
-import { boxStats, buildDirectRows, gaugeBar, selfMargins, sortRows, sparkSeries, tracesToPeer, type BuildInput } from './model'
+import { DEFAULT_SORT, SORT_KEYS, boxStats, buildDirectRows, gaugeBar, parseSort, selfMargins, sortDirLabel, sortRows, sparkSeries, tracesToPeer, type BuildInput } from './model'
 
 const H = 3_600_000
 const NOW = 1_000 * H
@@ -151,22 +151,70 @@ describe('sortRows', () => {
       [{ repeater_key: 'r', neighbor: C, snr: 3, heard_secs_ago: 1, ts: NOW - 400 * H, sf: 7 }],
     ),
   )
-  it('puts the weakest margin first and never-heard rows last', () => {
-    expect(sortRows(rows, 'weakest').map((r) => r.key)).toEqual([B, A, C])
+  const keys = (key: Parameters<typeof sortRows>[1]['key'], dir: 'asc' | 'desc') => sortRows(rows, { key, dir }).map((r) => r.key)
+  // Fixture: Alder margin 3.5 (rx 12.5, tx 3.5), 3 h old, 2 traces; Birch margin 1.5 (rx 1.5, no tx), 1 h old, 1 trace; Cedar has no reading in range.
+  it('margin: weakest first when ascending, strongest first when descending', () => {
+    expect(keys('margin', 'asc')).toEqual([B, A, C])
+    expect(keys('margin', 'desc')).toEqual([A, B, C])
   })
-  it('sorts by name', () => {
-    expect(sortRows(rows, 'name').map((r) => r.name)).toEqual(['Alder', 'Birch', 'Cedar'])
+  it('rx and tx order by that side alone', () => {
+    expect(keys('rx', 'asc')).toEqual([B, A, C])
+    expect(keys('rx', 'desc')).toEqual([A, B, C])
+    expect(keys('tx', 'asc')).toEqual([A, B, C]) // only Alder has a tx reading; the rest keep name order
   })
-  it('sorts by newest reading first', () => {
-    expect(sortRows(rows, 'age').map((r) => r.key)).toEqual([B, A, C])
+  it('rows with no value for the key come last in both directions', () => {
+    expect(keys('tx', 'desc')).toEqual([A, B, C])
+    for (const key of ['margin', 'rx', 'age', 'replies'] as const) {
+      expect(keys(key, 'asc').at(-1)).toBe(C)
+      expect(keys(key, 'desc').at(-1)).toBe(C)
+    }
   })
-  it('sorts by lowest reply rate first, unknown last', () => {
-    expect(sortRows(rows, 'replies').map((r) => r.key)).toEqual([A, B, C])
+  it('age: newest first when descending, oldest first when ascending', () => {
+    expect(keys('age', 'desc')).toEqual([B, A, C])
+    expect(keys('age', 'asc')).toEqual([A, B, C])
+  })
+  it('replies: lowest first when ascending', () => {
+    expect(keys('replies', 'asc')).toEqual([A, B, C])
+    expect(keys('replies', 'desc')).toEqual([B, A, C])
+  })
+  it('traces: by how many were sent', () => {
+    expect(keys('traces', 'desc')).toEqual([A, B, C])
+    expect(keys('traces', 'asc')).toEqual([C, B, A])
+  })
+  it('name: A to Z and Z to A', () => {
+    expect(sortRows(rows, { key: 'name', dir: 'asc' }).map((r) => r.name)).toEqual(['Alder', 'Birch', 'Cedar'])
+    expect(sortRows(rows, { key: 'name', dir: 'desc' }).map((r) => r.name)).toEqual(['Cedar', 'Birch', 'Alder'])
+  })
+  it('has a label for every key and direction, worded for what it sorts', () => {
+    for (const k of SORT_KEYS) for (const d of ['asc', 'desc'] as const) expect(sortDirLabel(k, d).length).toBeGreaterThan(0)
+    expect(sortDirLabel('margin', 'asc')).toBe('Weakest first')
+    expect(sortDirLabel('age', 'desc')).toBe('Newest first')
+    expect(sortDirLabel('name', 'desc')).toBe('Z to A')
   })
   it('does not mutate its input', () => {
     const before = rows.map((r) => r.key)
-    sortRows(rows, 'name')
+    sortRows(rows, { key: 'name', dir: 'asc' })
     expect(rows.map((r) => r.key)).toEqual(before)
+  })
+})
+
+describe('parseSort', () => {
+  it('defaults to the weakest margin first', () => {
+    expect(DEFAULT_SORT).toEqual({ key: 'margin', dir: 'asc' })
+    expect(parseSort(null, null, null)).toEqual(DEFAULT_SORT)
+  })
+  it('the URL wins over the remembered choice', () => {
+    expect(parseSort('name', 'desc', 'age:asc')).toEqual({ key: 'name', dir: 'desc' })
+  })
+  it('a key alone takes that key\'s natural direction', () => {
+    expect(parseSort('age', null, null)).toEqual({ key: 'age', dir: 'desc' })
+  })
+  it('uses the remembered choice when the URL has none', () => {
+    expect(parseSort(null, null, 'replies:desc')).toEqual({ key: 'replies', dir: 'desc' })
+  })
+  it('ignores invalid values', () => {
+    expect(parseSort('nope', 'sideways', 'also:bad')).toEqual(DEFAULT_SORT)
+    expect(parseSort('name', 'sideways', null)).toEqual({ key: 'name', dir: 'asc' })
   })
 })
 

@@ -12,7 +12,7 @@ import { HourDayHeatmap } from './HourDayHeatmap'
 import { usePeerLabel } from './usePeerLabel'
 
 
-/** Margin samples of one neighbour in one direction (rx: the repeater hears it; tx: it hears the repeater). */
+/** Margin samples of one neighbour in one direction (rx: this repeater hears it; tx: it hears this repeater). */
 function marginSamples(links: LinkSample[], peer: string, dir: 'rx_snr' | 'tx_snr'): HeatSample[] {
   return links.flatMap((l) => {
     if (l.peer !== peer) return []
@@ -36,6 +36,7 @@ export function Heatmaps({
   range,
   widened,
   markers,
+  self,
 }: {
   rows: Row[]
   links: LinkSample[]
@@ -47,6 +48,8 @@ export function Heatmaps({
   /** The page range was shorter than hour-of-day maps need, so more days are shown. */
   widened?: boolean
   markers: Marker[]
+  /** The name of this page's repeater. */
+  self: string
 }) {
   const label = usePeerLabel()
   const noise = useMemo(() => hourDayGrid(rows.flatMap((r) => (typeof r.noise === 'number' ? [{ ts: r.ts, v: r.noise }] : [])), range), [rows, range])
@@ -73,8 +76,8 @@ export function Heatmaps({
           )}
         </Field>
         <div className="grid gap-3 xl:grid-cols-2">
-          <HourDayHeatmap title={`Repeater hears ${name}`} hint="Margin over the decode limit, from trace and neighbour-table readings" grid={rx} kind="margin" unit="dB" markers={markers} />
-          <HourDayHeatmap title={`${name} hears the repeater`} hint="Margin over the decode limit at the neighbour" grid={tx} kind="margin" unit="dB" markers={markers} />
+          <HourDayHeatmap title={`${self} hears ${name}`} hint="Margin over the decode limit, from trace and neighbour-table readings" grid={rx} kind="margin" unit="dB" markers={markers} />
+          <HourDayHeatmap title={`${name} hears ${self}`} hint="Margin over the decode limit at the neighbour" grid={tx} kind="margin" unit="dB" markers={markers} />
         </div>
       </div>
     </Card>
