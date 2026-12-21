@@ -54,7 +54,8 @@ function Reply({ r }: { r: RateDifference }) {
  * reply rate; whether the neighbour was heard in each window. On a phone each
  * row is a card. "Details" gives the full sentence for each difference.
  */
-export function ChangeTable({ changes, selected, onSelect }: { changes: NeighbourChange[]; selected: string | null; onSelect: (peer: string) => void }) {
+/** `self` is the name of this page's repeater: "I" and "me" in a table are not clear when several repeaters are open. */
+export function ChangeTable({ changes, selected, onSelect, self }: { changes: NeighbourChange[]; selected: string | null; onSelect: (peer: string) => void; self: string }) {
   const label = usePeerLabel()
   const [open, setOpen] = useState<string | null>(null)
   if (changes.length === 0) return <p className="text-sm text-zinc-400">No neighbour readings in either window.</p>
@@ -64,8 +65,8 @@ export function ChangeTable({ changes, selected, onSelect }: { changes: Neighbou
         <THead>
           <tr>
             <Th>Neighbour</Th>
-            <Th>I hear it (margin, dB)</Th>
-            <Th>It hears me (margin, dB)</Th>
+            <Th>{self} hears it (margin, dB)</Th>
+            <Th>It hears {self} (margin, dB)</Th>
             <Th>Trace replies</Th>
             <Th>Heard</Th>
           </tr>
@@ -111,11 +112,11 @@ export function ChangeTable({ changes, selected, onSelect }: { changes: Neighbou
                     <Td colSpan={5} className="bg-zinc-950/40 text-xs text-zinc-300">
                       <ul className="space-y-1">
                         <li>
-                          <span className="font-medium text-zinc-100">I hear it. </span>
+                          <span className="font-medium text-zinc-100">{self} hears it. </span>
                           {describeDifference(c.rx, 'dB', WORDS)}
                         </li>
                         <li>
-                          <span className="font-medium text-zinc-100">It hears me. </span>
+                          <span className="font-medium text-zinc-100">It hears {self}. </span>
                           {describeDifference(c.tx, 'dB', WORDS)}
                         </li>
                         <li>

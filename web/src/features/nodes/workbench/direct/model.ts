@@ -206,25 +206,98 @@ export function buildDirectRows(inp: BuildInput): DirectRow[] {
   return rows
 }
 
-export type SortKey = 'weakest' | 'name' | 'age' | 'replies'
+export const SORT_KEYS = ['margin', 'rx', 'tx', 'age', 'replies', 'traces', 'name'] as const
+export type SortKey = (typeof SORT_KEYS)[number]
+export type SortDir = 'asc' | 'desc'
+export interface SortSpec {
+  key: SortKey
+  dir: SortDir
+}
 
-export const SORT_LABEL: Record<SortKey, string> = { weakest: 'Weakest margin', name: 'Name', age: 'Newest reading', replies: 'Reply rate' }
-
-/** Rows with nothing to compare (no margin, no reading, no traces) sort last. A new array. */
-export function sortRows(rows: DirectRow[], by: SortKey): DirectRow[] {
-  const nullsLast = (a: number | null, b: number | null, sign = 1) => (a === null && b === null ? 0 : a === null ? 1 : b === null ? -1 : sign * (a - b))
-  const out = [...rows]
-  const tie = (a: DirectRow, b: DirectRow) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key)
-  switch (by) {
-    case 'name':
-      return out.sort(tie)
+/** The key's name in the sort dropdown. `self` is the page's own repeater, named so a side reads without guessing. */
+export function sortKeyLabel(key: SortKey, self: string): string {
+  switch (key) {
+    case 'margin':
+      return 'Margin (weaker side)'
+    case 'rx':
+      return `${self} hears the neighbour`
+    case 'tx':
+      return `Neighbour hears ${self}`
     case 'age':
-      return out.sort((a, b) => nullsLast(a.newest, b.newest, -1) || tie(a, b))
+      return 'Last heard'
     case 'replies':
-      return out.sort((a, b) => nullsLast(a.replyRate, b.replyRate) || tie(a, b))
-    default:
-      return out.sort((a, b) => nullsLast(a.weakest, b.weakest) || tie(a, b))
+      return 'Reply rate'
+    case 'traces':
+      return 'Traces sent'
+    case 'name':
+      return 'Name'
   }
+}
+
+/** The direction each key starts in: the one that surfaces the problem first, or the newest. */
+export const NATURAL_DIR: Record<SortKey, SortDir> = { margin: 'asc', rx: 'asc', tx: 'asc', age: 'desc', replies: 'asc', traces: 'desc', name: 'asc' }
+
+export const DEFAULT_SORT: SortSpec = { key: 'margin', dir: 'asc' }
+
+const DIR_WORDS: Record<SortKey, [asc: string, desc: string]> = {
+  margin: ['Weakest first', 'Strongest first'],
+  rx: ['Weakest first', 'Strongest first'],
+  tx: ['Weakest first', 'Strongest first'],
+  age: ['Oldest first', 'Newest first'],
+  replies: ['Lowest first', 'Highest first'],
+  traces: ['Fewest first', 'Most first'],
+  name: ['A to Z', 'Z to A'],
+}
+
+/** What a direction means for a key, in words. */
+export const sortDirLabel = (key: SortKey, dir: SortDir): string => DIR_WORDS[key][dir === 'asc' ? 0 : 1]
+
+const isKey = (v: string | null | undefined): v is SortKey => (SORT_KEYS as readonly string[]).includes(v ?? '')
+const isDir = (v: string | null | undefined): v is SortDir => v === 'asc' || v === 'desc'
+
+/**
+ * The sort from the URL's `sort` and `dir`, else the remembered "key:dir", else
+ * the default. A key without a direction takes the key's natural one.
+ */
+export function parseSort(key: string | null, dir: string | null, stored: string | null): SortSpec {
+  if (isKey(key)) return { key, dir: isDir(dir) ? dir : NATURAL_DIR[key] }
+  const [sk, sd] = (stored ?? '').split(':')
+  if (isKey(sk)) return { key: sk, dir: isDir(sd) ? sd : NATURAL_DIR[sk] }
+  return DEFAULT_SORT
+}
+
+const sortValue = (r: DirectRow, key: SortKey): number | string | null => {
+  switch (key) {
+    case 'margin':
+      return r.weakest
+    case 'rx':
+      return r.rx.margin
+    case 'tx':
+      return r.tx.margin
+    case 'age':
+      return r.newest
+    case 'replies':
+      return r.replyRate
+    case 'traces':
+      return r.sent
+    case 'name':
+      return r.name
+  }
+}
+
+/** Rows with no value for the key come last in either direction; ties break by name, then key. A new array. */
+export function sortRows(rows: DirectRow[], by: SortSpec): DirectRow[] {
+  const sign = by.dir === 'asc' ? 1 : -1
+  const tie = (a: DirectRow, b: DirectRow) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key)
+  return [...rows].sort((a, b) => {
+    const x = sortValue(a, by.key)
+    const y = sortValue(b, by.key)
+    if (x === null && y === null) return tie(a, b)
+    if (x === null) return 1
+    if (y === null) return -1
+    const c = typeof x === 'string' ? x.localeCompare(y as string) : x - (y as number)
+    return sign * c || tie(a, b)
+  })
 }
 
 export interface SparkPoint {

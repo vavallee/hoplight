@@ -35,7 +35,7 @@ export function useAimTargets(contact: Contact) {
         now,
         staleMs: 6 * H,
       }),
-      'weakest',
+      { key: 'margin', dir: 'asc' },
     )
   }, [links.data, stored.data, idx, radioSf])
   return { rows, reach: reach.data ?? null, radioSf, radioName, loading: links.isLoading || stored.isLoading || reach.isLoading }

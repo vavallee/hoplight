@@ -3,7 +3,11 @@
 
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
+import { readStoredPref, writeStoredPref } from '../../../lib/storedPref'
 import { DEFAULT_PRESET, isPreset, type PresetId } from './page/range'
+
+/** Where this browser keeps the last range preset the user chose. */
+export const RANGE_STORE = 'hoplight.workbench.range'
 
 export const VIEWS = ['links', 'experiment', 'manage', 'aim'] as const
 export type WorkbenchView = (typeof VIEWS)[number]
@@ -27,8 +31,12 @@ const num = (v: string | null): number | null => {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : null
 }
 
-/** Read the workbench state from URL search params; invalid values fall back to defaults. */
-export function parseWorkbenchState(p: URLSearchParams): WorkbenchState {
+/**
+ * Read the workbench state from URL search params; invalid values fall back to
+ * defaults. `storedRange` is the preset this browser remembers: it applies only
+ * when the URL names no range, so a shared link shows what its sender saw.
+ */
+export function parseWorkbenchState(p: URLSearchParams, storedRange?: string | null): WorkbenchState {
   const v = p.get('view')
   const view = (VIEWS as readonly string[]).includes(v ?? '') ? (v as WorkbenchView) : 'links'
   let from = num(p.get('from'))
@@ -39,10 +47,11 @@ export function parseWorkbenchState(p: URLSearchParams): WorkbenchState {
   }
   const sel = p.get('sel')
   const r = p.get('range')
-  return { view, range: isPreset(r) ? r : DEFAULT_PRESET, from, to, sel: sel ? sel : null, cursor: num(p.get('cursor')) }
+  const fallback = r === null && isPreset(storedRange) ? storedRange : DEFAULT_PRESET
+  return { view, range: isPreset(r) ? r : fallback, from, to, sel: sel ? sel : null, cursor: num(p.get('cursor')) }
 }
 
-/** Write a patch into search params, leaving every other param alone and omitting defaults. */
+/** Write a patch into search params, leaving every other param alone. The range is always written, so a link carries it. */
 export function applyWorkbenchPatch(p: URLSearchParams, patch: Partial<WorkbenchState>): URLSearchParams {
   const next = new URLSearchParams(p)
   const put = (k: string, v: string | number | null | undefined) => {
@@ -53,7 +62,7 @@ export function applyWorkbenchPatch(p: URLSearchParams, patch: Partial<Workbench
   if ('from' in patch) put('from', patch.from)
   if ('to' in patch) put('to', patch.to)
   if ('sel' in patch) put('sel', patch.sel)
-  if ('range' in patch) put('range', patch.range === DEFAULT_PRESET ? null : patch.range)
+  if ('range' in patch) put('range', patch.range)
   if ('cursor' in patch) put('cursor', patch.cursor)
   return next
 }
@@ -64,9 +73,12 @@ export function applyWorkbenchPatch(p: URLSearchParams, patch: Partial<Workbench
  */
 export function useWorkbenchState() {
   const [params, setParams] = useSearchParams()
-  const state = useMemo(() => parseWorkbenchState(params), [params])
+  const state = useMemo(() => parseWorkbenchState(params, readStoredPref(RANGE_STORE)), [params])
   const set = useCallback(
-    (patch: Partial<WorkbenchState>) => setParams((cur) => applyWorkbenchPatch(cur, patch), { replace: true }),
+    (patch: Partial<WorkbenchState>) => {
+      if (patch.range) writeStoredPref(RANGE_STORE, patch.range)
+      setParams((cur) => applyWorkbenchPatch(cur, patch), { replace: true })
+    },
     [setParams],
   )
   const link = useCallback(() => (typeof window === 'undefined' ? '' : window.location.href), [])

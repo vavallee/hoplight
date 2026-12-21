@@ -145,7 +145,7 @@ export function CommandPalette({ contact, views }: { contact: Contact; views: { 
           },
           openRepeater: (k) => {
             const p = new URLSearchParams()
-            if (state.range !== '7d') p.set('range', state.range)
+            p.set('range', state.range)
             if (state.from !== null) p.set('from', String(state.from))
             if (state.to !== null) p.set('to', String(state.to))
             navigate(`/nodes/${k}/admin${p.size ? `?${p}` : ''}`)

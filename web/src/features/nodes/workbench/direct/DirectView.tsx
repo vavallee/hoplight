@@ -25,8 +25,9 @@ import { useTimeline } from '../page/useTimeline'
 import { useMediaQuery } from '../useMediaQuery'
 import { useWorkbenchState } from '../useWorkbenchState'
 import { DirectLaneView } from './DirectLane'
-import { buildDirectRows, selfMargins, type DirectRow, type SortKey } from './model'
+import { buildDirectRows, selfMargins, type DirectRow } from './model'
 import { NeighbourDrawer } from './NeighbourDrawer'
+import { useDirectSort } from './useDirectSort'
 import { PolarPanelView } from './PolarPanel'
 import { TopologyPanelView } from './TopologyPanel'
 import { polarMarks, topologyModel } from './topology'
@@ -51,7 +52,7 @@ export function DirectView({ contact }: { contact: Contact }) {
   const { state, set } = useWorkbenchState()
   const tl = useTimeline(key)
   const asOf = tl.asOf
-  const [sort, setSort] = useState<SortKey>('weakest')
+  const { sort, setSort } = useDirectSort()
   const [panel, setPanel] = useState<'ring' | 'polar'>('ring')
   const wide = useMediaQuery('(min-width: 1280px)')
   const twoPanels = useMediaQuery('(min-width: 1024px)')
@@ -171,6 +172,7 @@ export function DirectView({ contact }: { contact: Contact }) {
   const drawer = sel && (
     <NeighbourDrawer
       row={sel}
+      self={contact.name || key.slice(0, 8)}
       radioSf={radioSf}
       now={now}
       from={from}
@@ -190,6 +192,7 @@ export function DirectView({ contact }: { contact: Contact }) {
             rows={rows}
             sel={sel?.key ?? null}
             onSelect={(k) => set({ sel: k })}
+            self={contact.name || key.slice(0, 8)}
             sort={sort}
             onSort={setSort}
             now={now}

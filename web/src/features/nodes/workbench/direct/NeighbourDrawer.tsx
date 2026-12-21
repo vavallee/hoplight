@@ -26,7 +26,7 @@ const dayTick = (span: number) => (ms: number) => {
 }
 
 /** History of both directions: SNR in dB over time, with the decode limit as a dashed line. Dots are single readings. */
-export function HistoryChart({ samples, limitDb, from, to, syncId, onBrush }: { samples: LinkSample[]; limitDb: number | null; from: number; to: number; syncId?: string; onBrush?: (from: number, to: number) => void }) {
+export function HistoryChart({ samples, limitDb, from, to, syncId, onBrush, labels }: { samples: LinkSample[]; limitDb: number | null; from: number; to: number; labels: SideLabels; syncId?: string; onBrush?: (from: number, to: number) => void }) {
   const brush = useBrush([from, to], onBrush)
   const data = samples.filter((s) => s.rx_snr !== undefined || s.tx_snr !== undefined).map((s) => ({ ts: s.ts, rx: s.rx_snr, tx: s.tx_snr }))
   if (data.length === 0) return <p className="text-xs text-zinc-400">No SNR readings in this range.</p>
@@ -41,8 +41,8 @@ export function HistoryChart({ samples, limitDb, from, to, syncId, onBrush }: { 
           <Tooltip {...chart.tooltip} labelFormatter={(v) => absoluteTime(Number(v))} formatter={(v) => `${Number(v).toFixed(1)} dB`} />
           <Legend wrapperStyle={{ fontSize: 11 }} />
           {limitDb !== null && <ReferenceLine y={limitDb} stroke="#f87171" strokeDasharray="5 4" label={{ value: 'decode limit', fill: '#fca5a5', fontSize: 10, position: 'insideBottomRight' }} />}
-          <Line type="linear" dataKey="rx" name="Repeater hears it" stroke={SERIES_COLORS[0]} strokeWidth={1.5} dot={{ r: 3 }} connectNulls isAnimationActive={false} />
-          <Line type="linear" dataKey="tx" name="It hears the repeater" stroke={SERIES_COLORS[1]} strokeWidth={1.5} strokeDasharray="6 3" dot={{ r: 3, strokeWidth: 0 }} connectNulls isAnimationActive={false} />
+          <Line type="linear" dataKey="rx" name={labels.rx} stroke={SERIES_COLORS[0]} strokeWidth={1.5} dot={{ r: 3 }} connectNulls isAnimationActive={false} />
+          <Line type="linear" dataKey="tx" name={labels.tx} stroke={SERIES_COLORS[1]} strokeWidth={1.5} strokeDasharray="6 3" dot={{ r: 3, strokeWidth: 0 }} connectNulls isAnimationActive={false} />
           {brush.area}
         </LineChart>
       </ResponsiveContainer>
@@ -51,7 +51,7 @@ export function HistoryChart({ samples, limitDb, from, to, syncId, onBrush }: { 
 }
 
 /** Every sample in range as a table. */
-export function SamplesTable({ samples, radioSf }: { samples: LinkSample[]; radioSf: number | null }) {
+export function SamplesTable({ samples, radioSf, labels }: { samples: LinkSample[]; radioSf: number | null; labels: SideLabels }) {
   const rows = [...samples].sort((a, b) => b.ts - a.ts)
   if (rows.length === 0) return <p className="text-xs text-zinc-400">No samples in this range.</p>
   const cell = (snr: number | undefined, s: LinkSample) => {
@@ -71,8 +71,8 @@ export function SamplesTable({ samples, radioSf }: { samples: LinkSample[]; radi
           <tr>
             <th scope="col" className="py-1 pr-2 font-medium">Time</th>
             <th scope="col" className="py-1 pr-2 font-medium">Source</th>
-            <th scope="col" className="py-1 pr-2 font-medium">Repeater hears it</th>
-            <th scope="col" className="py-1 font-medium">It hears the repeater</th>
+            <th scope="col" className="py-1 pr-2 font-medium">{labels.rx}</th>
+            <th scope="col" className="py-1 font-medium">{labels.tx}</th>
           </tr>
         </thead>
         <tbody>
@@ -121,8 +121,18 @@ export function TraceList({ traces, now }: { traces: TraceRecord[]; now: number 
   )
 }
 
+/** Who hears whom, by name: "<this repeater> hears <neighbour>" and the reverse. */
+export interface SideLabels {
+  rx: string
+  tx: string
+}
+
+export const sideLabels = (self: string, name: string): SideLabels => ({ rx: `${self} hears ${name}`, tx: `${name} hears ${self}` })
+
 export interface DrawerProps {
   row: DirectRow
+  /** The name of this page's repeater. */
+  self: string
   radioSf: number | null
   now: number
   from: number
@@ -141,8 +151,9 @@ export interface DrawerProps {
  * distribution per direction, past traces, and the samples as a table. Closes
  * with Escape or the close button; focus moves to the close button on open.
  */
-export function NeighbourDrawer({ row, radioSf, now, from, to, onClose, actions, syncId, onBrush }: DrawerProps) {
+export function NeighbourDrawer({ row, self, radioSf, now, from, to, onClose, actions, syncId, onBrush }: DrawerProps) {
   const [view, setView] = useState<'chart' | 'table'>('chart')
+  const labels = sideLabels(self, row.name)
   const closeRef = useRef<HTMLButtonElement>(null)
   // Closing returns focus to whatever opened the drawer (a row's Details button, a ring node, the palette).
   useEffect(() => {
@@ -183,8 +194,8 @@ export function NeighbourDrawer({ row, radioSf, now, from, to, onClose, actions,
         </button>
       </div>
       <div className="space-y-1">
-        <MarginGauge rx={row.rx} tx={row.tx} limitDb={limit} sf={row.rx.ts !== null && (row.tx.ts === null || row.rx.ts >= row.tx.ts) ? row.rx.sf : row.tx.sf} name={row.name} />
-        <GaugeReadout rx={row.rx} tx={row.tx} now={now} />
+        <MarginGauge rx={row.rx} tx={row.tx} limitDb={limit} sf={row.rx.ts !== null && (row.tx.ts === null || row.rx.ts >= row.tx.ts) ? row.rx.sf : row.tx.sf} name={row.name} self={self} />
+        <GaugeReadout rx={row.rx} tx={row.tx} now={now} self={self} name={row.name} />
       </div>
       <div className="flex flex-wrap items-center gap-2">{actions}</div>
       <section className="space-y-2" aria-label="History">
@@ -192,11 +203,11 @@ export function NeighbourDrawer({ row, radioSf, now, from, to, onClose, actions,
           <h4 className="text-xs font-medium text-zinc-200">History</h4>
           <Segmented label="History view" size="xs" value={view} onChange={setView} options={[{ value: 'chart', label: 'Chart' }, { value: 'table', label: 'Table' }]} />
         </div>
-        {view === 'chart' ? <HistoryChart samples={row.samples} limitDb={limit} from={from} to={to} syncId={syncId} onBrush={onBrush} /> : <SamplesTable samples={row.samples} radioSf={radioSf} />}
+        {view === 'chart' ? <HistoryChart samples={row.samples} limitDb={limit} from={from} to={to} labels={labels} syncId={syncId} onBrush={onBrush} /> : <SamplesTable samples={row.samples} radioSf={radioSf} labels={labels} />}
       </section>
       <section className="space-y-2" aria-label="Distribution">
         <h4 className="text-xs font-medium text-zinc-200">Distribution of SNR</h4>
-        <SnrDistribution series={[{ label: 'Repeater hears it', values: rxVals }, { label: 'It hears the repeater', values: txVals }]} limitDb={limit} />
+        <SnrDistribution series={[{ label: labels.rx, values: rxVals }, { label: labels.tx, values: txVals }]} limitDb={limit} />
       </section>
       <section className="space-y-2" aria-label="Past traces">
         <h4 className="text-xs font-medium text-zinc-200">Past traces to this neighbour</h4>

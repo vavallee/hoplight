@@ -6,18 +6,17 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Card } from '../../../../components/Card'
 import { EmptyState } from '../../../../components/EmptyState'
-import { Segmented } from '../../../../components/Field'
+import { SortControl } from '../../../../components/SortControl'
 import { absoluteTime, relativeTime } from '../../../../lib/format'
 import { GaugeReadout, MarginGauge } from './MarginGauge'
-import { SORT_LABEL, sortRows, sparkSeries, type DirectRow, type SortKey } from './model'
+import { NATURAL_DIR, SORT_KEYS, sortDirLabel, sortKeyLabel, sortRows, sparkSeries, type DirectRow, type SortKey, type SortSpec } from './model'
+import { SelfName } from '../SelfName'
 import { SnrSparkline } from './SnrSparkline'
-
-const SORTS = (Object.keys(SORT_LABEL) as SortKey[]).map((value) => ({ value, label: SORT_LABEL[value] }))
 
 /** Spreading factor of the newer reading of a row: the limit on the gauge belongs to it. */
 const rowSf = (r: DirectRow) => (r.rx.ts !== null && (r.tx.ts === null || r.rx.ts >= r.tx.ts) ? r.rx.sf : r.tx.sf)
 
-function Row({ r, selected, onSelect, now, from, to, radioSf, actions }: { r: DirectRow; selected: boolean; onSelect: (k: string | null) => void; now: number; from: number; to: number; radioSf: number | null; actions: ReactNode }) {
+function Row({ r, self, selected, onSelect, now, from, to, radioSf, actions }: { r: DirectRow; self: string; selected: boolean; onSelect: (k: string | null) => void; now: number; from: number; to: number; radioSf: number | null; actions: ReactNode }) {
   const spark = sparkSeries(r.samples, from, to, 24, radioSf)
   return (
     <li
@@ -53,8 +52,8 @@ function Row({ r, selected, onSelect, now, from, to, radioSf, actions }: { r: Di
         </div>
       </div>
       <div className={clsx('min-w-0 max-w-md space-y-1', r.stale && '[&_svg]:opacity-60')}>
-        <MarginGauge rx={r.rx} tx={r.tx} limitDb={r.limitDb} sf={rowSf(r)} name={r.name} />
-        {r.neverHeard ? <p className="text-xs text-zinc-400">No reading from either side in this range.</p> : <GaugeReadout rx={r.rx} tx={r.tx} now={now} />}
+        <MarginGauge rx={r.rx} tx={r.tx} limitDb={r.limitDb} sf={rowSf(r)} name={r.name} self={self} />
+        {r.neverHeard ? <p className="text-xs text-zinc-400">No reading from either side in this range.</p> : <GaugeReadout rx={r.rx} tx={r.tx} now={now} self={self} name={r.name} />}
       </div>
       <div className="grid grid-cols-[1fr_auto] items-end gap-3 md:contents">
         <div className="min-w-0">
@@ -100,8 +99,10 @@ export interface DirectLaneViewProps {
   rows: DirectRow[]
   sel: string | null
   onSelect: (key: string | null) => void
-  sort: SortKey
-  onSort: (s: SortKey) => void
+  /** The name of this page's repeater, so each side says who hears whom. */
+  self: string
+  sort: SortSpec
+  onSort: (s: SortSpec) => void
   now: number
   from: number
   to: number
@@ -122,24 +123,32 @@ export interface DirectLaneViewProps {
  */
 export function DirectLaneView(p: DirectLaneViewProps) {
   const rows = sortRows(p.rows, p.sort)
+  const sortOptions = SORT_KEYS.map((value) => ({ value, label: sortKeyLabel(value, p.self) }))
   return (
     <Card title="Direct links" subtitle={p.subtitle ?? 'Every zero-hop neighbour of this repeater: one radio hop, measured in both directions'} actions={p.toolbar}>
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-300">
-          <span id="direct-sort-label">Sort by</span>
-          <Segmented label="Sort by" size="xs" value={p.sort} onChange={p.onSort} options={SORTS} />
+        <div>
+          <SortControl
+            label="Sort by"
+            options={sortOptions}
+            value={p.sort.key}
+            dirLabel={sortDirLabel(p.sort.key, p.sort.dir)}
+            descending={p.sort.dir === 'desc'}
+            onKey={(key) => p.onSort({ key: key as SortKey, dir: NATURAL_DIR[key as SortKey] })}
+            onToggle={() => p.onSort({ key: p.sort.key, dir: p.sort.dir === 'asc' ? 'desc' : 'asc' })}
+          />
         </div>
         {p.notice}
         {rows.length === 0 ? (
           <EmptyState title="No zero-hop neighbour known" hint="Fetch the neighbour table from the repeater, or run a link test or trace to a neighbour." />
         ) : (
           <>
-            <p className="hidden text-[11px] text-zinc-400 md:block">
-              Gauge: the line is the decode limit; bars to the left are how well the repeater hears the neighbour, to the right how well the neighbour hears the repeater, up to 20 dB each. Dotted ticks mark 3 and 10 dB.
+            <p className="text-[11px] text-zinc-400">
+              Gauge: the line is the decode limit. Bars to the left are how well <SelfName>{p.self}</SelfName> (this repeater, in blue) hears each neighbour; bars to the right are how well that neighbour hears {p.self}. Up to 20 dB each; dotted ticks mark 3 and 10 dB.
             </p>
             <ul className="space-y-2" aria-label="Direct neighbours">
               {rows.map((r) => (
-                <Row key={r.key} r={r} selected={p.sel === r.key} onSelect={p.onSelect} now={p.now} from={p.from} to={p.to} radioSf={p.radioSf} actions={p.rowActions(r)} />
+                <Row key={r.key} r={r} self={p.self} selected={p.sel === r.key} onSelect={p.onSelect} now={p.now} from={p.from} to={p.to} radioSf={p.radioSf} actions={p.rowActions(r)} />
               ))}
             </ul>
           </>
