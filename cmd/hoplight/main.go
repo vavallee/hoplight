@@ -56,6 +56,8 @@ func main() {
 		err = addIntegration(os.Args[2:])
 	case "reset-password":
 		err = resetPassword(os.Args[2:], os.Stdin)
+	case "mcp":
+		err = runMCP(os.Args[2:])
 	case "help", "--help", "-h":
 		usage()
 	default:
@@ -81,6 +83,10 @@ commands:
                               packet feed; takes effect at the next start
   reset-password <username>   set a local account's password, read from standard
                               input; re-enables it and ends its sessions
+  mcp --url <base> [--token-file <path>]
+                              serve MCP tools on standard input/output for an
+                              AI agent, calling the HopLight API at <base> with
+                              the token in HOPLIGHT_TOKEN or the file
   version                     print version
 
 Configuration is read from HOPLIGHT_* environment variables; see README.

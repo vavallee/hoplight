@@ -209,6 +209,7 @@ Every setting is in [docs/configuration.md](docs/configuration.md).
 | **Single sign-on** with Authentik and other OIDC providers | [docs/authentik.md](docs/authentik.md) |
 | **Security model** | [docs/security.md](docs/security.md) |
 | **API** | [docs/api.md](docs/api.md) |
+| **MCP server** for AI agents (`hoplight mcp`) | [docs/mcp.md](docs/mcp.md) |
 | **RemoteTerm parity** | [docs/parity.md](docs/parity.md) |
 | **Changelog** | [CHANGELOG.md](CHANGELOG.md) |
 
