@@ -123,6 +123,7 @@ func safeReturn(p string) string {
 func (s *Service) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 	fail := func(_ int, msg string, err error) {
 		s.log.Warn("oidc callback failed", "reason", msg, "err", err, "ip", s.ClientIP(r).String())
+		//nolint:gosec // G710: the target is the fixed local path /login; msg is a query-escaped constant message
 		http.Redirect(w, r, "/login?error="+urlQueryEscape(msg), http.StatusFound)
 	}
 	if s.oidc == nil {
